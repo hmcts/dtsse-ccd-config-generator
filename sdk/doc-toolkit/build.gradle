@@ -18,7 +18,7 @@ dependencies {
     // Same PDFBox version as em-stitching-api, which the bundle assembly was ported from.
     implementation 'org.apache.pdfbox:pdfbox:3.0.8'
     // Renders HtmlPage sources in-process; built on the same PDFBox version.
-    implementation 'io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.1.110'
+    implementation 'io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.2.0'
     // Parses HtmlPage bodies, which need not be well-formed XHTML.
     implementation 'org.jsoup:jsoup:1.21.2'
 
