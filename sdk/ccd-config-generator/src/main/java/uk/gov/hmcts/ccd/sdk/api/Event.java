@@ -199,7 +199,7 @@ public class Event<T, R extends HasRole, S> {
           // The runtime has already read the payload as submitType; a cast through the class would
           // reject a boxed value for a primitive payload type.
           submit.submit(new ExternalSubmitRequest<>(event.caseReference(), (I) payload, user,
-              event.afterCommitActions()))));
+              event.afterCommitActions(), enumState(event)))));
       return this;
     }
 
@@ -207,8 +207,13 @@ public class Event<T, R extends HasRole, S> {
     public EventBuilder<T, R, S> externalStartHandler(ExternalStartHandler<?> start) {
       rejectCallbackUrl(Webhook.AboutToStart, true);
       this.onStart = (event, user, clientContext) -> rejectingOnThrow(() ->
-          start.start(new ExternalStartRequest(event.caseReference(), user, clientContext)));
+          start.start(new ExternalStartRequest(event.caseReference(), user, clientContext, enumState(event))));
       return this;
+    }
+
+    /** The payload's state as the enum constant an external handler is given; a case's states are an enum. */
+    private static Enum<?> enumState(EventPayload<?, ?> event) {
+      return event.state() instanceof Enum<?> state ? state : null;
     }
 
     /** A handler may throw its rejection from deeper code rather than return it; both mean the same. */
