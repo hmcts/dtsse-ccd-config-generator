@@ -74,9 +74,15 @@ class DecentralisedSubmissionHandler implements CaseSubmissionHandler {
     // TODO: revisit when CCD resumes sending query params; referer header is absent at the moment.
     var urlParams = new LinkedMultiValueMap<String, String>();
     // Read under the case lock the submission already holds, so it is the state this event changes.
-    Object state = caseDataRepository.findState(caseRef)
-        .map(stored -> mapper.convertValue(stored, registry.getRequired(caseType).getStateClass()))
-        .orElse(null);
+    // A state the enum no longer has is given as null, so an event can still move the case out of it.
+    Object state = caseDataRepository.findState(caseRef).flatMap(stored -> {
+      Optional<?> known = registry.getRequired(caseType).findState(stored);
+      if (known.isEmpty()) {
+        log.warn("Case {} is in state {}, which {} does not have; its submit handler is given no state",
+            caseRef, stored, registry.getRequired(caseType).getStateClass().getSimpleName());
+      }
+      return known;
+    }).orElse(null);
 
     // An external event's handler is given its payload, never the case, so the case is not read.
     if (eventConfig.isExternal()) {

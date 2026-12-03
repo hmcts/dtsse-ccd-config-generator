@@ -6,6 +6,7 @@ import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Table;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -116,5 +117,17 @@ public class ResolvedCCDConfig<T, S, R extends HasRole> {
       // Fall back to the state id if reflection cannot resolve the enum field.
     }
     return stateId;
+  }
+
+  /**
+   * The state CCD knows by this id, empty when the state enum has none by it, such as a state since
+   * renamed or removed while cases still sit in it.
+   */
+  public Optional<S> findState(String id) {
+    if (id == null || !stateClass.isEnum()) {
+      return Optional.empty();
+    }
+    // A state's CCD id is its enum constant's toString, as the definition and the runtime write it.
+    return Arrays.stream(stateClass.getEnumConstants()).filter(state -> state.toString().equals(id)).findFirst();
   }
 }
