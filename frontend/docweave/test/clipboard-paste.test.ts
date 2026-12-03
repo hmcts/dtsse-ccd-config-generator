@@ -160,18 +160,33 @@ describe("rich-text clipboard paste", () => {
   }
 });
 
-async function pasteHtml(html: string): Promise<string> {
+/** Pastes each clipboard's HTML in turn, over all the wording when it says so. */
+async function pasteHtml(
+  ...clipboards: (string | { html: string; overEverything: true })[]
+): Promise<string> {
   const { createDocEditor, renderHtml } = await import("../src/index.js");
   const controller = createDocEditor({ mount: "#editor" });
+  const editor = dom.window.document.querySelector(".ProseMirror")!;
   try {
-    const paste = new dom.window.Event("paste", { bubbles: true, cancelable: true });
-    Object.defineProperty(paste, "clipboardData", {
-      value: {
-        getData: (type: string): string => (type === "text/html" ? html : ""),
-      },
-    });
-    dom.window.document.querySelector(".ProseMirror")!.dispatchEvent(paste);
-    assert.equal(paste.defaultPrevented, true);
+    for (const clipboard of clipboards) {
+      const html = typeof clipboard === "string" ? clipboard : clipboard.html;
+      if (typeof clipboard !== "string") {
+        editor.dispatchEvent(new dom.window.KeyboardEvent("keydown", {
+          key: "a",
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        }));
+      }
+      const paste = new dom.window.Event("paste", { bubbles: true, cancelable: true });
+      Object.defineProperty(paste, "clipboardData", {
+        value: {
+          getData: (type: string): string => (type === "text/html" ? html : ""),
+        },
+      });
+      editor.dispatchEvent(paste);
+      assert.equal(paste.defaultPrevented, true);
+    }
     return renderHtml(controller.getSnapshot());
   } finally {
     controller.destroy();
@@ -208,6 +223,46 @@ describe("pasting Word for the web lists", () => {
         "<li><p>Costs reserved</p></li><li><p>No order as to costs</p></li></ol>",
     );
   });
+
+  it("keeps wording that sits beside a list in its wrapper where it reads", async () => {
+    const html = await pasteHtml(
+      `<div class="ListContainerWrapper"><ol>${wordItem("Pay rent")}</ol></div>` +
+        `<div><p>And further:</p><ol start="2">${wordItem("Costs reserved")}</ol></div>` +
+        `<div class="ListContainerWrapper"><ol>${wordItem("to be assessed", 2)}</ol></div>` +
+        `<div class="ListContainerWrapper"><!-- clause --><ol start="3">${wordItem("Liberty to apply")}</ol><p>Dated today</p></div>` +
+        `<div class="ListContainerWrapper"><ol start="4">${wordItem("No order as to costs")}</ol></div>`,
+    );
+
+    assert.equal(
+      html,
+      "<ol><li><p>Pay rent</p></li></ol><p>And further:</p>" +
+        "<ol start=\"2\"><li><p>Costs reserved</p><ol type=\"i\"><li><p>to be assessed</p></li></ol></li>" +
+        "<li><p>Liberty to apply</p></li></ol><p>Dated today</p>" +
+        "<ol start=\"4\"><li><p>No order as to costs</p></li></ol>",
+    );
+  });
+
+  for (const [source, deleted] of [
+    ["wording is all deleted", wordItem("<del>Costs reserved</del>")],
+    ["item is struck through", wordItem("Costs reserved").replace("<li", '<li style="text-decoration: line-through"')],
+  ] as const) {
+    it(`leaves out a clause whose ${source}, keeping its subclauses and the numbering`, async () => {
+      const html = await pasteHtml(
+        `<div class="ListContainerWrapper"><ol>${wordItem("Pay rent")}</ol></div>` +
+          `<div class="ListContainerWrapper"><ol start="2">${deleted}</ol></div>` +
+          `<div class="ListContainerWrapper"><ol>${wordItem("by Friday", 2)}</ol></div>` +
+          `<div class="ListContainerWrapper"><ol start="3">${wordItem("Liberty to apply")}</ol></div>`,
+      );
+
+      // As in Word once the deletion is accepted: the subclause follows the
+      // clause before it.
+      assert.equal(
+        html,
+        "<ol><li><p>Pay rent</p><ol type=\"i\"><li><p>by Friday</p></li></ol></li>" +
+          "<li><p>Liberty to apply</p></li></ol>",
+      );
+    });
+  }
 });
 
 describe("pasting deleted wording", () => {
@@ -245,6 +300,75 @@ describe("pasting deleted wording", () => {
       expected: "<p>Possession in 14 days.</p>",
     },
   ];
+
+  it("leaves no blank paragraph or clause where all the wording was deleted", async () => {
+    const html = await pasteHtml(
+      "<p>Upon hearing counsel</p><p><del>Upon reading the file</del></p>" +
+        "<ol><li><p>Pay £50.</p></li><li><p><s>Costs reserved.</s> </p></li><li><p>Liberty to apply.</p></li></ol>",
+    );
+
+    assert.equal(
+      html,
+      "<p>Upon hearing counsel</p><ol><li><p>Pay £50.</p></li><li><p>Liberty to apply.</p></li></ol>",
+    );
+  });
+
+  it("gives the subclauses of a deleted clause to the clause before it", async () => {
+    const deleted = "<li><p><del>Costs reserved</del></p><ol><li><p>by Friday</p></li></ol></li>";
+
+    assert.equal(
+      await pasteHtml(`<ol><li><p>Pay rent</p></li>${deleted}<li><p>Liberty to apply</p></li></ol>`),
+      "<ol><li><p>Pay rent</p><ol type=\"i\"><li><p>by Friday</p></li></ol></li><li><p>Liberty to apply</p></li></ol>",
+    );
+    assert.equal(
+      await pasteHtml(
+        `<ol><li><p>Pay rent</p><ol><li><p>in full</p></li></ol></li>${deleted}</ol>`,
+      ),
+      "<ol><li><p>Pay rent</p><ol type=\"i\"><li><p>in full</p></li><li><p>by Friday</p></li></ol></li></ol>",
+    );
+    assert.equal(
+      await pasteHtml(`<ol>${deleted}<li><p>Liberty to apply</p></li></ol>`),
+      "<ol><li><p>by Friday</p></li><li><p>Liberty to apply</p></li></ol>",
+    );
+  });
+
+  it("keeps wording whose styling only mentions a line through", async () => {
+    const html = await pasteHtml(
+      '<p><span style="text-decoration-color: var(--line-through-color)">Pay £50</span> ' +
+        "<span style=\"font-family: 'line-through'\">by Friday</span>" +
+        '<span style="text-decoration: line-through; text-decoration: none"> without fail</span>' +
+        '<span style="color: red; text-decoration: underline line-through"> or Monday</span>.</p>',
+    );
+
+    assert.equal(html, "<p>Pay £50 by Friday without fail.</p>");
+  });
+
+  it("leaves selected wording alone when everything pasted over it was deleted", async () => {
+    const html = await pasteHtml(
+      "<p>Possession in 14 days.</p>",
+      { html: "<p><s>Possession forthwith.</s></p>", overEverything: true },
+    );
+
+    assert.equal(html, "<p>Possession in 14 days.</p>");
+  });
+
+  it("leaves selected wording alone when only blank paragraphs survive the deleted wording", async () => {
+    const html = await pasteHtml(
+      "<p>Possession in 14 days.</p>",
+      { html: "<p><s>Possession forthwith.</s></p><p>&nbsp;</p><p><br></p>", overEverything: true },
+    );
+
+    assert.equal(html, "<p>Possession in 14 days.</p>");
+  });
+
+  it("replaces selected wording with what is pasted over it", async () => {
+    const html = await pasteHtml(
+      "<p>Possession in 14 days.</p>",
+      { html: "<p><s>Possession forthwith.</s>Possession in 28 days.</p>", overEverything: true },
+    );
+
+    assert.equal(html, "<p>Possession in 28 days.</p>");
+  });
 
   for (const { source, html, expected } of cases) {
     it(`leaves out ${source}`, async () => {

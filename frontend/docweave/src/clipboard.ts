@@ -53,6 +53,17 @@ function normalizeWordLists(container: HTMLElement): void {
       continue;
     }
 
+    // Wording beside the list in its wrapper reads between its items and
+    // those of the wrappers around it, so the list is not joined across it.
+    const wording = (side: "previousSibling" | "nextSibling"): boolean => {
+      if (wrapper === list) return false;
+      for (let node = list[side]; node; node = node[side]) {
+        if (node.nodeType !== 8 && node.textContent?.trim()) return true;
+      }
+      return false;
+    };
+    if (wording("previousSibling")) reset();
+
     for (const item of items) {
       const itemListId = item.dataset.listid;
       const level = Number(item.dataset.ariaLevel);
@@ -97,6 +108,7 @@ function normalizeWordLists(container: HTMLElement): void {
       parentByLevel.set(level, item);
     }
 
+    if (wording("nextSibling")) reset();
     if (!list.querySelector(":scope > li")) {
       if (wrapper === list || !wrapper.textContent?.trim()) wrapper.remove();
       else list.remove();
@@ -104,27 +116,72 @@ function normalizeWordLists(container: HTMLElement): void {
   }
 }
 
+const isList = (node: Node): node is HTMLOListElement | HTMLUListElement =>
+  node.nodeName === "OL" || node.nodeName === "UL";
+
+/**
+ * A list item whose own wording is gone but which still holds subclauses
+ * gives them to the item before it, as Word does when a deletion is accepted.
+ * With no item before it, they take its place.
+ */
+function rehomeSubclauses(item: Element): void {
+  const nodes = [...item.childNodes];
+  if (nodes.some((node) => !isList(node) && node.textContent?.trim())) return;
+
+  const before = item.previousElementSibling;
+  for (const list of nodes.filter(isList)) {
+    const last = before?.lastElementChild;
+    if (!before) item.before(...list.children);
+    else if (last?.nodeName === list.nodeName) last.append(...list.children);
+    else before.append(list);
+  }
+  item.remove();
+}
+
 /**
  * Leaves out wording the source marks as deleted: tracked deletions and
  * struck-through text. An order has no struck-through wording, so keeping it
- * would make superseded wording read as part of the order.
+ * would make superseded wording read as part of the order. A paragraph or
+ * list item left with no wording goes too, rather than stay as a blank clause.
+ * Returns whether anything was left out.
  */
-function removeDeletedText(container: HTMLElement): void {
+function removeDeletedText(container: HTMLElement): boolean {
+  let removed = false;
   for (const element of container.querySelectorAll<HTMLElement>(
     "del, s, strike, .msoDel, [style*='line-through' i]",
   )) {
+    const { textDecoration, textDecorationLine } = element.style;
     if (
-      element.matches("del, s, strike, .msoDel")
-      || /text-decoration[^;]*line-through/iu.test(element.getAttribute("style")!)
+      !element.matches("del, s, strike, .msoDel")
+      && !/(?<![\w-])line-through(?![\w-])/iu
+        .test(`${textDecoration} ${textDecorationLine}`)
     ) {
-      element.remove();
+      continue;
     }
+
+    let emptied: Element = element;
+    while (
+      emptied.parentElement
+      && emptied.parentElement !== container
+      && emptied.parentElement.textContent!.trim() === emptied.textContent!.trim()
+    ) {
+      emptied = emptied.parentElement;
+    }
+    const parent = emptied.parentElement;
+    emptied.remove();
+    removed = true;
+    if (parent?.nodeName === "LI") rehomeSubclauses(parent);
   }
+  return removed;
 }
 
 /** Cleans rich text from a clipboard or stored wording before it is parsed. */
 export function normalizeRichText(container: HTMLElement): void {
-  removeDeletedText(container);
+  // Blank paragraphs around wording that was all deleted are not a paste of
+  // blank paragraphs.
+  if (removeDeletedText(container) && !container.textContent?.trim()) {
+    container.replaceChildren();
+  }
   if (container.querySelector("li[data-listid][data-aria-level]")) {
     trimTrailingNonBreakingSpaces(container);
     normalizeWordLists(container);
@@ -140,6 +197,9 @@ export function createClipboardPlugin(): Plugin {
         normalizeRichText(container);
         return container.innerHTML;
       },
+      // A paste holding nothing, as when all its wording was deleted, would
+      // otherwise replace the selection with nothing.
+      handlePaste: (_view, _event, slice) => slice.size === 0,
     },
   });
 }
