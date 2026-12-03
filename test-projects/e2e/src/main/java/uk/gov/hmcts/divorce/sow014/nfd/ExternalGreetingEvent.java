@@ -6,10 +6,14 @@ import static uk.gov.hmcts.divorce.divorcecase.model.access.Permissions.CREATE_R
 import static uk.gov.hmcts.divorce.divorcecase.model.access.Permissions.CREATE_READ_UPDATE_DELETE;
 
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import uk.gov.hmcts.ccd.sdk.SystemEventExecutor;
+import uk.gov.hmcts.ccd.sdk.SystemEventResult;
 import uk.gov.hmcts.ccd.sdk.api.CCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.DecentralisedConfigBuilder;
 import uk.gov.hmcts.ccd.sdk.api.external.ExternalEventId;
@@ -33,6 +37,9 @@ public class ExternalGreetingEvent implements CCDConfig<CaseData, State, UserRol
     /** Nothing to show before saying goodbye, so this event has no start payload. */
     public static final ExternalEventId<Void, Farewell> FAREWELL = ExternalEventId.of("farewell", Farewell.class);
 
+    /** The system acknowledges each greeting in an event of its own, once the greeting has committed. */
+    public static final String GREETING_ACKNOWLEDGED = "greeting-acknowledged";
+
     public record Greeting(String text) {
     }
 
@@ -55,6 +62,11 @@ public class ExternalGreetingEvent implements CCDConfig<CaseData, State, UserRol
     @Autowired
     private NamedParameterJdbcTemplate db;
 
+    // An event that depends on the system event executor, which records audit events for every case type,
+    // this one included. Only an application configured with a system user has one.
+    @Autowired
+    private Optional<SystemEventExecutor> systemEventExecutor;
+
     @Override
     public void configureDecentralised(final DecentralisedConfigBuilder<CaseData, State, UserRole> configBuilder) {
         configBuilder
@@ -76,7 +88,7 @@ public class ExternalGreetingEvent implements CCDConfig<CaseData, State, UserRol
     }
 
     private ExternalStartResponse<Greeting> start(ExternalStartRequest start) {
-        if (State.Withdrawn.name().equals(state(start.caseReference()))) {
+        if (start.state() == State.Withdrawn) {
             return ExternalStartResponse.rejected("The case has been withdrawn");
         }
         // The frontend can say whom to greet in its client context.
@@ -86,8 +98,13 @@ public class ExternalGreetingEvent implements CCDConfig<CaseData, State, UserRol
 
     private ExternalSubmitResponse<State> greet(ExternalSubmitRequest<Reply> submit) {
         keepAsNote(submit);
-        submit.afterCommit(() -> lastAfterCommit = new AfterCommitSighting(
-            TransactionSynchronizationManager.isActualTransactionActive(), latestGreetingSummary(submit.caseReference())));
+        submit.afterCommit(() -> {
+            lastAfterCommit = new AfterCommitSighting(
+                TransactionSynchronizationManager.isActualTransactionActive(),
+                latestGreetingSummary(submit.caseReference()));
+            systemEventExecutor.ifPresent(executor -> executor.execute(submit.caseReference(), UUID.randomUUID(),
+                context -> SystemEventResult.withoutStateTransition(GREETING_ACKNOWLEDGED, "Greeting acknowledged")));
+        });
         return ExternalSubmitResponse.accepted(submit.payload().message(), "Greeted by " + submit.user().id());
     }
 
@@ -112,10 +129,5 @@ public class ExternalGreetingEvent implements CCDConfig<CaseData, State, UserRol
             select ce.summary from ccd.case_event ce join ccd.case_data cd on cd.id = ce.case_data_id
             where cd.reference = :reference and ce.event_id = :event order by ce.id desc limit 1
             """, Map.of("reference", caseReference, "event", GREETING.id()), String.class);
-    }
-
-    private String state(long caseReference) {
-        return db.queryForObject("select state from ccd.case_data where reference = :reference",
-            Map.of("reference", caseReference), String.class);
     }
 }

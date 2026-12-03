@@ -100,7 +100,7 @@ dependencies {
 
 Only declare the libraries you need, including `ccd-data-migration-support` when using
 `CcdDataMigrationTask`; `decentralised-runtime` does not bring it in. The BOM also covers
-`ccd-config-generator` and `task-management`.
+`ccd-config-generator`, `task-management` and [`bank-holidays`](docs/bank-holidays.md).
 It supplies version constraints, not forced versions: normal Gradle conflict resolution still applies.
 
 After completing a CCD data migration, follow the
@@ -240,6 +240,13 @@ It is also possible to override the Java type for a CCD specific one. For exampl
     typeOverride = Email
   )
   private String applicantEmail;
+```
+
+For rich text stored as an HTML string, use `FieldType.RichTextArea`:
+
+```java
+  @CCD(label = "Notes", typeOverride = FieldType.RichTextArea)
+  private String notes;
 ```
 
 A common pattern is to use a Java enum to represent a fixed list

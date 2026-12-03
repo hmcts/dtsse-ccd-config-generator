@@ -6,22 +6,31 @@ import {
   clauseChange,
   clauseNodesById,
   isClauseNode,
-  parseSnapshot,
 } from "./changes.js";
-import { type DocWeaveSnapshot } from "./controller.js";
+import { type DocWeaveSnapshot, readSnapshot } from "./snapshot.js";
 import { listStarts } from "./list-numbering.js";
 import { outputSchema, toOutputDocument } from "./output-schema.js";
+import { isList } from "./schema.js";
 
 export interface RenderHtmlOptions {
-  /** Marks inserted and modified clauses with the editor's classes and accessible descriptions. */
+  /**
+   * Marks inserted and modified clauses as the editor does, with the
+   * `docweave-clause--inserted` and `--modified` classes and words for a
+   * screen reader, which docweave.css styles wherever the HTML is shown.
+   */
   changes?: boolean;
 }
 
 const serializer = DOMSerializer.fromSchema(outputSchema);
 
-/** Renders the validated document using ProseMirror's output schema, without a browser DOM. */
+/**
+ * Renders the reader's document as HTML using ProseMirror's output schema,
+ * without a browser DOM. Throws an InvalidSnapshotError for a snapshot that is
+ * not valid.
+ */
 export function renderHtml(snapshot: DocWeaveSnapshot, options: RenderHtmlOptions = {}): string {
-  const output = toOutputDocument(snapshot.current);
+  const { snapshot: valid, current, generated } = readSnapshot(snapshot);
+  const output = toOutputDocument(valid.current);
   const starts = listStarts(output);
   const topLevelLists = new Map<ProseMirrorNode, number>();
   output.forEach((node, _offset, index) => {
@@ -30,7 +39,6 @@ export function renderHtml(snapshot: DocWeaveSnapshot, options: RenderHtmlOption
   });
   const changes = new Map<ProseMirrorNode, ClauseChange>();
   if (options.changes) {
-    const { current, generated } = parseSnapshot(snapshot);
     const generatedClauses = clauseNodesById(generated);
     const collect = (node: ProseMirrorNode, original: ProseMirrorNode, parent: ProseMirrorNode | null) => {
       if (isClauseNode(original, parent, current)) {
@@ -45,23 +53,31 @@ export function renderHtml(snapshot: DocWeaveSnapshot, options: RenderHtmlOption
     collect(output, current, null);
   }
 
-  const renderNode = (node: ProseMirrorNode, description = ""): string => {
+  // A list's attributes, given the list of the item it is in, which a list item
+  // passes on: subclauses are numbered (i), (ii), but a numbered list under a
+  // bullet keeps the numbers it has.
+  const listAttributes = (node: ProseMirrorNode, outerList?: ProseMirrorNode) => {
+    if (node.type.name !== "ordered_list") return {};
+    if (topLevelLists.has(node)) {
+      return { start: topLevelLists.get(node) === 1 ? null : topLevelLists.get(node) };
+    }
+    return outerList?.type.name === "bullet_list" ? {} : { type: "i" };
+  };
+
+  const renderNode = (node: ProseMirrorNode, outerList?: ProseMirrorNode, description = ""): string => {
     if (node.isText) return escapeHtml(node.text!);
+    if (node.type.name === "hard_break") return "<br>";
     const change = changes.get(node);
     const prefix = change
-      ? `<span class="docweave-editor__visually-hidden">${CHANGE_DESCRIPTIONS[change.kind]} </span>`
+      ? `<span class="docweave-visually-hidden">${CHANGE_DESCRIPTIONS[change.kind]} </span>`
       : description;
     const content = node.type.name === "list_item"
-      ? node.children.map((child, index) => renderNode(child, index === 0 ? prefix : "")).join("")
+      ? node.children.map((child, index) => renderNode(child, outerList, index === 0 ? prefix : "")).join("")
       : prefix + renderChildren(node) + (prefix && !node.childCount ? "<br>" : "");
     const spec = serializer.nodes[node.type.name]!(node);
     const { open, close } = htmlWrapper(spec, change
-      ? `docweave-editor__clause docweave-editor__clause--${change.kind}`
-      : undefined, node.type.name === "ordered_list"
-      ? topLevelLists.has(node)
-        ? { start: topLevelLists.get(node) === 1 ? null : topLevelLists.get(node) }
-        : { type: "i" }
-      : {});
+      ? `docweave-clause docweave-clause--${change.kind}`
+      : undefined, listAttributes(node, outerList));
     return open + content + close;
   };
 
@@ -78,7 +94,7 @@ export function renderHtml(snapshot: DocWeaveSnapshot, options: RenderHtmlOption
         html += open;
         active.push({ mark, close });
       }
-      html += renderNode(node);
+      html += renderNode(node, isList(parent) ? parent : undefined);
     });
     while (active.length) html += active.pop()!.close;
     return html;
@@ -125,4 +141,25 @@ function escapeHtml(text: string, attribute = false): string {
       default: return "&nbsp;";
     }
   });
+}
+
+/**
+ * The reader's document as plain text: one line per paragraph or heading,
+ * wherever it sits in a list, with facts as their values and no numbering. A
+ * bullet's first line starts with one.
+ */
+export function renderText(snapshot: DocWeaveSnapshot): string {
+  const output = toOutputDocument(readSnapshot(snapshot).snapshot.current);
+  const lines: string[] = [];
+  const visit = (node: ProseMirrorNode, bullet: boolean): void => {
+    node.forEach((child, _offset, index) => {
+      if (child.isTextblock) {
+        lines.push((bullet && index === 0 ? "\u2022 " : "") + child.textContent);
+      } else {
+        visit(child, node.type.name === "bullet_list");
+      }
+    });
+  };
+  visit(output, false);
+  return lines.join("\n");
 }

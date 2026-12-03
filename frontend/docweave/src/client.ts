@@ -1,7 +1,7 @@
 import { dropCursor } from "prosemirror-dropcursor";
 import { gapCursor } from "prosemirror-gapcursor";
 import { toggleMark } from "prosemirror-commands";
-import { closeHistory, history, redo, undo } from "prosemirror-history";
+import { history, redo, undo } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
 import { wrapInList } from "prosemirror-schema-list";
 import { type Command } from "prosemirror-state";
@@ -53,8 +53,8 @@ import {
   outdentListItem,
 } from "./keymap.js";
 import { createListNumberingPlugin } from "./list-numbering.js";
-import { assertCurrentDocumentMatchesGenerated } from "./invariants.js";
 import { editorSchema } from "./schema.js";
+import { InvalidSnapshotError, parseSnapshot } from "./snapshot.js";
 import {
   createTemplateDialog,
   type TemplateDialog,
@@ -64,7 +64,6 @@ import {
   parseTemplateFragment,
   type TemplateProvider,
 } from "./templates/index.js";
-import { insertTemplate } from "./templates/insertion.js";
 
 export interface CreateDocEditorOptions {
   mount?: HTMLElement | string;
@@ -74,6 +73,17 @@ export interface CreateDocEditorOptions {
    */
   label?: string;
   initialSnapshot?: DocWeaveSnapshot;
+  /**
+   * A form field that holds the snapshot as JSON, so it is posted with the
+   * form. The editor starts from the snapshot in it, unless given
+   * initialSnapshot, and writes every change to it before calling onChange.
+   * An empty field holds no document. A field holding something other than a
+   * snapshot is reported to onError and left as it is, unwritten, until the
+   * host empties it.
+   */
+  field?: HTMLTextAreaElement | HTMLInputElement;
+  /** Called when field holds something other than a valid snapshot. */
+  onError?: (error: InvalidSnapshotError) => void;
   /**
    * Called with the new snapshot whenever getSnapshot would return something
    * different: after the reader's edit, a render that changes it, or a load.
@@ -139,14 +149,51 @@ function createHelpButton(ownerDocument: Document): HTMLButtonElement {
   return button;
 }
 
+/**
+ * Reads the field's snapshot, if there is one, and returns the options with
+ * an onChange that writes each new snapshot to the field first.
+ */
+function bindField(options: CreateDocEditorOptions): {
+  initialSnapshot?: DocWeaveSnapshot;
+  onChange?: (snapshot: DocWeaveSnapshot) => void;
+} {
+  const { field } = options;
+  if (!field) return options;
+  // Checked before it is written, so a bad one cannot replace the saved document.
+  let initialSnapshot = options.initialSnapshot && parseSnapshot(options.initialSnapshot);
+  let held = false;
+  if (!initialSnapshot && field.value.trim()) {
+    try {
+      initialSnapshot = parseSnapshot(field.value);
+    } catch (error) {
+      if (!(error instanceof InvalidSnapshotError)) throw error;
+      held = true;
+      options.onError?.(error);
+    }
+  }
+  const write = (snapshot: DocWeaveSnapshot): void => {
+    held &&= field.value.trim() !== "";
+    if (!held) field.value = JSON.stringify(snapshot);
+  };
+  if (initialSnapshot) write(initialSnapshot);
+  return {
+    initialSnapshot,
+    onChange(snapshot) {
+      write(snapshot);
+      options.onChange?.(snapshot);
+    },
+  };
+}
+
 export function createDocEditor(
   options: CreateDocEditorOptions = {},
 ): DocEditorController {
   if (options.templates && options.mount === undefined) {
     throw new Error("Templates require an editor mount");
   }
+  const { initialSnapshot, onChange } = bindField(options);
   if (options.mount === undefined) {
-    return createDocEditorController(options).controller;
+    return createDocEditorController({ initialSnapshot, onChange }).controller;
   }
 
   const ownerDocument = typeof options.mount === "string"
@@ -186,8 +233,8 @@ export function createDocEditor(
   let helpDialog: KeyboardHelpDialog | undefined;
 
   const runtime = createDocEditorController({
-    initialSnapshot: options.initialSnapshot,
-    onChange: options.onChange,
+    initialSnapshot,
+    onChange,
     plugins: [
       createClipboardPlugin(),
       createListNumberingPlugin(),
@@ -312,19 +359,7 @@ export function createDocEditor(
         const { document } = parseTemplateFragment(template.content, {
           dates: false,
         });
-        const command = insertTemplate(
-          document,
-          view.state.selection,
-        );
-        command(view.state, (transaction) => {
-          assertCurrentDocumentMatchesGenerated(
-            transaction.doc,
-            runtime.generatedDocument,
-          );
-          view.dispatch(closeHistory(transaction));
-          // Keep immediate follow-up typing in its own undo group too.
-          view.dispatch(closeHistory(view.state.tr));
-        }, view);
+        runtime.insertDocument(document, view.state.selection);
       },
       onInserted: () => view.focus(),
     });
@@ -336,6 +371,19 @@ export function createDocEditor(
     load: runtime.controller.load,
     getDocument: runtime.controller.getDocument,
     getSnapshot: runtime.controller.getSnapshot,
+    insert(paragraphs, options): boolean {
+      const inserted = runtime.controller.insert(paragraphs, options);
+      if (inserted) view.focus();
+      return inserted;
+    },
+    insertHtml(html, options): boolean {
+      const inserted = runtime.controller.insertHtml(html, {
+        ownerDocument: editor.ownerDocument,
+        ...options,
+      });
+      if (inserted) view.focus();
+      return inserted;
+    },
     destroy(): void {
       editor.removeEventListener("input", stopAtMount);
       editor.removeEventListener("change", stopAtMount);

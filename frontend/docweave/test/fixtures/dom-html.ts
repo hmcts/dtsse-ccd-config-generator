@@ -5,11 +5,11 @@ import {
   CHANGE_DESCRIPTIONS,
   clauseChange,
   clauseNodesById,
-  parseSnapshot,
 } from "../../src/changes.js";
-import { type DocWeaveSnapshot } from "../../src/controller.js";
+import { type DocWeaveSnapshot, readSnapshot as parseSnapshot } from "../../src/snapshot.js";
 import { listStarts } from "../../src/list-numbering.js";
 import { outputSchema, toOutputDocument } from "../../src/output-schema.js";
+import { isList } from "../../src/schema.js";
 
 export interface RenderHtmlOptions {
   /** The DOM used to build the markup; defaults to the global document. */
@@ -49,7 +49,7 @@ export function renderDomHtml(
 /**
  * Numbers the lists as the editor shows them, which its document leaves to the
  * view: the top-level lists count on from one another, and a list within a
- * clause is numbered i, ii, iii.
+ * clause is numbered i, ii, iii, unless the clause is a bullet.
  */
 function numberAsTheEditorShows(output: ProseMirrorNode, container: HTMLElement): void {
   listStarts(output).forEach((start, index) => {
@@ -61,8 +61,8 @@ function numberAsTheEditorShows(output: ProseMirrorNode, container: HTMLElement)
       list.setAttribute("start", String(start));
     }
   });
-  for (const nested of container.querySelectorAll("ol ol")) {
-    nested.setAttribute("type", "i");
+  for (const nested of container.querySelectorAll("li > ol")) {
+    if (nested.parentElement!.parentElement!.tagName === "OL") nested.setAttribute("type", "i");
   }
 }
 
@@ -84,7 +84,7 @@ function markChildren(
 ): void {
   parent.forEach((child, _offset, index) => {
     const childElement = element.children[index]!;
-    if (child.type.name === "ordered_list") {
+    if (isList(child)) {
       markChildren(child, childElement, generatedClauses);
     } else {
       markClause(child, childElement, generatedClauses);
@@ -99,9 +99,9 @@ function markClause(
 ): void {
   const change = clauseChange(clause, generatedClauses);
   if (change) {
-    element.classList.add("docweave-editor__clause", `docweave-editor__clause--${change.kind}`);
+    element.classList.add("docweave-clause", `docweave-clause--${change.kind}`);
     const description = element.ownerDocument.createElement("span");
-    description.className = "docweave-editor__visually-hidden";
+    description.className = "docweave-visually-hidden";
     description.textContent = `${CHANGE_DESCRIPTIONS[change.kind]} `;
     // A list item's wording starts in its first paragraph; any other clause is its own block.
     const wording = clause.type.name === "list_item" ? element.firstElementChild! : element;
@@ -109,7 +109,7 @@ function markClause(
     if (!wording.hasChildNodes()) wording.append(element.ownerDocument.createElement("br"));
     wording.prepend(description);
   }
-  if (clause.lastChild?.type.name === "ordered_list") {
+  if (clause.lastChild && isList(clause.lastChild)) {
     markChildren(clause.lastChild, element.lastElementChild!, generatedClauses);
   }
 }

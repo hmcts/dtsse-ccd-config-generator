@@ -22,6 +22,7 @@ import {
 import { isElement } from "./dom.js";
 import { createUndoIcon } from "./icons.js";
 import { hasSameManagedStructure } from "./invariants.js";
+import { isList } from "./schema.js";
 
 type Announce = (message: string) => void;
 
@@ -55,7 +56,7 @@ export function deleteUserAuthoredNode(
   const $position = state.doc.resolve(position);
   const parent = $position.parent;
   const isOnlyItemInUserAuthoredList = node.type.name === "list_item" &&
-    parent.type.name === "ordered_list" &&
+    isList(parent) &&
     parent.attrs.id === null &&
     parent.childCount === 1;
   const deleteFrom = isOnlyItemInUserAuthoredList
@@ -90,10 +91,10 @@ export function restoreGeneratedNode(
     generatedNode.type === node.type
   ) {
     const ownContentSize = node.children
-      .filter((child) => child.type.name !== "ordered_list")
+      .filter((child) => !isList(child))
       .reduce((size, child) => size + child.nodeSize, 0);
     const generatedOwnContent = generatedNode.children.filter(
-      (child) => child.type.name !== "ordered_list",
+      (child) => !isList(child),
     );
 
     return state.tr
@@ -154,7 +155,7 @@ function createClauseMarker(
   container.contentEditable = "false";
 
   const description = ownerDocument.createElement("span");
-  description.className = "docweave-editor__visually-hidden";
+  description.className = "docweave-visually-hidden";
   description.textContent = `${marker.description} `;
 
   const button = ownerDocument.createElement("button");
@@ -186,7 +187,7 @@ function createDiffDecorations(
       decorations.push(
         Decoration.node(position, position + node.nodeSize, {
           class:
-            "docweave-editor__clause docweave-editor__clause--inserted",
+            "docweave-clause docweave-clause--inserted",
         }, {
           diffKind: "inserted",
         }),
@@ -217,7 +218,7 @@ function createDiffDecorations(
       decorations.push(
         Decoration.node(position, position + node.nodeSize, {
           class:
-            "docweave-editor__clause docweave-editor__clause--modified",
+            "docweave-clause docweave-clause--modified",
         }, {
           diffKind: "modified",
         }),

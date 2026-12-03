@@ -1,7 +1,13 @@
-import { type Node as ProseMirrorNode } from "prosemirror-model";
+import { closeHistory } from "prosemirror-history";
 import {
+  DOMParser as ProseMirrorDOMParser,
+  type Node as ProseMirrorNode,
+} from "prosemirror-model";
+import {
+  type Command,
   EditorState,
   type Plugin,
+  Selection,
   type Transaction,
 } from "prosemirror-state";
 
@@ -15,13 +21,14 @@ import {
 } from "./invariants.js";
 import { reconcileDocument } from "./reconciliation.js";
 import { editorSchema } from "./schema.js";
+import { type DocWeaveSnapshot, readSnapshot } from "./snapshot.js";
+import {
+  insertAfterNode,
+  insertTemplate,
+  type InsertTemplateOptions,
+} from "./templates/insertion.js";
 
-export interface DocWeaveSnapshot {
-  schema: "docweave-document";
-  version: 1;
-  current: Record<string, unknown>;
-  generated: Record<string, unknown>;
-}
+export type { DocWeaveSnapshot } from "./snapshot.js";
 
 export interface DocEditorController {
   render(document: DocWeaveDocument): void;
@@ -32,9 +39,46 @@ export interface DocEditorController {
    * in one editor rather than destroying the editor and creating another.
    */
   load(snapshot?: DocWeaveSnapshot): void;
+  /**
+   * Adds wording to the document as the reader's own clauses, one per
+   * paragraph, as if they had typed it: they can change, move or delete any of
+   * it, and one undo takes it all out again. It goes in where a template would,
+   * at the selection, after the document's last clause with at "end", or after
+   * a generated node with at { after: id }; as numbered clauses when the clause
+   * it follows is one, or when numbered. Blank paragraphs are left out; nothing
+   * happens when none remain. Returns whether anything was inserted.
+   */
+  insert(paragraphs: readonly string[], options?: InsertOptions): boolean;
+  /**
+   * Adds rich text, such as a RichTextArea answer, to the document as the
+   * reader's own content, as insert does, parsed with the editor's schema as
+   * pasting it is: its headings, numbered and bulleted lists, line breaks, and
+   * bold or italic text as they are.
+   * Nothing happens when it holds no text. Returns whether anything was
+   * inserted.
+   */
+  insertHtml(html: string, options?: InsertHtmlOptions): boolean;
   getDocument(): DocWeaveDocument | undefined;
   getSnapshot(): DocWeaveSnapshot;
   destroy(): void;
+}
+
+export interface InsertOptions {
+  /**
+   * Where the wording goes: the selection, after the last clause, or after the
+   * generated node with an id, such as "paragraph:ordered-that".
+   */
+  at?: "selection" | "end" | { after: string };
+  /**
+   * Adds the wording as numbered clauses even where the clause before it is
+   * not one, as after a heading.
+   */
+  numbered?: boolean;
+}
+
+export interface InsertHtmlOptions extends Pick<InsertOptions, "at"> {
+  /** The document to parse the HTML with, when there is no global one. */
+  ownerDocument?: Document;
 }
 
 /** What a render changed, for telling the reader. */
@@ -88,6 +132,15 @@ export interface DocEditorRuntime {
   readonly state: EditorState;
   readonly generatedDocument: ProseMirrorNode;
   dispatch(transaction: Transaction): void;
+  /**
+   * Inserts a document's content as the reader's own clauses at the selection,
+   * as one undo step that follow-up typing does not join.
+   */
+  insertDocument(
+    wording: ProseMirrorNode,
+    selection?: Selection,
+    options?: InsertTemplateOptions,
+  ): void;
   setStateListener(listener: (state: EditorState) => void): void;
 }
 
@@ -104,21 +157,9 @@ export function createDocEditorController(
   // document into another. Validates before assigning: a bad snapshot leaves the
   // document being edited untouched.
   const load = (snapshot?: DocWeaveSnapshot): void => {
-    if (snapshot &&
-      (snapshot.schema !== "docweave-document" || snapshot.version !== 1)) {
-      throw new Error("Unsupported Docweave snapshot version");
-    }
-
-    const current = snapshot
-      ? editorSchema.nodeFromJSON(snapshot.current)
-      : undefined;
-    const generated = snapshot
-      ? editorSchema.nodeFromJSON(snapshot.generated)
-      : undefined;
-    if (generated && current) {
-      assertValidGeneratedDocument(generated);
-      assertCurrentDocumentMatchesGenerated(current, generated);
-    }
+    const { current, generated } = snapshot
+      ? readSnapshot(snapshot)
+      : { current: undefined, generated: undefined };
 
     let loaded = EditorState.create({
       schema: editorSchema,
@@ -147,6 +188,46 @@ export function createDocEditorController(
 
   const notifyState = (): void => {
     stateListener?.(state);
+  };
+
+  const dispatch = (transaction: Transaction): void => {
+    const before = state.doc;
+    state = state.apply(transaction);
+    notifyState();
+    if (!state.doc.eq(before)) options.onChange?.(getSnapshot());
+  };
+
+  const runInsertion = (command: Command): void => {
+    command(state, (transaction) => {
+      assertCurrentDocumentMatchesGenerated(
+        transaction.doc,
+        generatedDocument,
+      );
+      dispatch(closeHistory(transaction));
+      // Keep immediate follow-up typing in its own undo group too.
+      dispatch(closeHistory(state.tr));
+    });
+  };
+
+  const insertDocument = (
+    wording: ProseMirrorNode,
+    selection?: Selection,
+    insertOptions?: InsertTemplateOptions,
+  ): void => runInsertion(insertTemplate(wording, selection, insertOptions));
+
+  const insertWording = (
+    wording: ProseMirrorNode,
+    at: InsertOptions["at"],
+  ): void => {
+    // The end of the document is also the start of its last clause when
+    // that clause is empty, and the wording still belongs after it.
+    if (at === "end") {
+      insertDocument(wording, Selection.atEnd(state.doc), { after: true });
+    } else if (typeof at === "object" && at !== null) {
+      runInsertion(insertAfterNode(wording, at.after));
+    } else {
+      insertDocument(wording);
+    }
   };
 
   const controller: DocEditorController = {
@@ -201,6 +282,47 @@ export function createDocEditorController(
         options.onChange?.(getSnapshot());
       }
     },
+    insert(
+      paragraphs,
+      { at = "selection", numbered = false }: InsertOptions = {},
+    ): boolean {
+      const wording = paragraphs.map((text) => text.trim()).filter(Boolean);
+      if (wording.length === 0) return false;
+      const blocks = wording.map((text) =>
+        editorSchema.node("paragraph", null, editorSchema.text(text))
+      );
+      const document = editorSchema.node(
+        "doc",
+        null,
+        numbered
+          ? editorSchema.node(
+            "ordered_list",
+            null,
+            blocks.map((block) => editorSchema.node("list_item", null, block)),
+          )
+          : blocks,
+      );
+      insertWording(document, at);
+      return true;
+    },
+    insertHtml(
+      html,
+      {
+        at = "selection",
+        ownerDocument = globalThis.document,
+      }: InsertHtmlOptions = {},
+    ): boolean {
+      // ProseMirror parses DOM nodes rather than a string. A document of its
+      // own, as ProseMirror's paste uses, runs no scripts or image handlers.
+      const container = ownerDocument.implementation
+        .createHTMLDocument("").body;
+      container.innerHTML = html;
+      const document = ProseMirrorDOMParser.fromSchema(editorSchema)
+        .parse(container);
+      if (!document.textContent.trim()) return false;
+      insertWording(document, at);
+      return true;
+    },
     getDocument(): DocWeaveDocument | undefined {
       return document;
     },
@@ -216,12 +338,8 @@ export function createDocEditorController(
     get generatedDocument(): ProseMirrorNode {
       return generatedDocument;
     },
-    dispatch(transaction: Transaction): void {
-      const before = state.doc;
-      state = state.apply(transaction);
-      notifyState();
-      if (!state.doc.eq(before)) options.onChange?.(getSnapshot());
-    },
+    dispatch,
+    insertDocument,
     setStateListener(listener: (state: EditorState) => void): void {
       stateListener = listener;
     },
