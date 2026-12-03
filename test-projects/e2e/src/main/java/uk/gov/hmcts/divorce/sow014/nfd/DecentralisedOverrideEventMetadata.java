@@ -24,6 +24,7 @@ public class DecentralisedOverrideEventMetadata implements CCDConfig<CaseData, S
 
     public static final String EVENT_ID = "cw-dec-override-event-metadata";
     public static final String METADATA_OVERRIDE_PREFIX = "submit handler override";
+    public static final String PRIOR_STATE_PREFIX = "case was ";
 
     @Override
     public void configureDecentralised(final DecentralisedConfigBuilder<CaseData, State, UserRole> configBuilder) {
@@ -43,6 +44,7 @@ public class DecentralisedOverrideEventMetadata implements CCDConfig<CaseData, S
     }
 
     private CaseData start(EventPayload<CaseData, State> payload) {
+        payload.caseData().setNote(PRIOR_STATE_PREFIX + payload.state());
         return payload.caseData();
     }
 
@@ -50,7 +52,7 @@ public class DecentralisedOverrideEventMetadata implements CCDConfig<CaseData, S
         return SubmitResponse.<State>builder()
             .eventMetadata(EventMetadata.builder()
                 .summary(METADATA_OVERRIDE_PREFIX + " summary")
-                .description(METADATA_OVERRIDE_PREFIX + " description")
+                .description(PRIOR_STATE_PREFIX + payload.state())
                 .build())
             .build();
     }

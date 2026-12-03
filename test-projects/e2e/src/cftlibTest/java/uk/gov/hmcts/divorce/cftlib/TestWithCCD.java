@@ -101,10 +101,10 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
+import uk.gov.hmcts.divorce.bundling.BundlePublisher;
 import uk.gov.hmcts.divorce.bundling.CaseworkerCreateBundle;
 import uk.gov.hmcts.divorce.bundling.CaseworkerCreateBundleMissingDocument;
-import uk.gov.hmcts.divorce.bundling.DocmosisStubController;
-import uk.gov.hmcts.divorce.bundling.FixtureDocumentResolver;
+import uk.gov.hmcts.ccd.sdk.testing.DocmosisStubController;
 import uk.gov.hmcts.divorce.bundling.model.CaseBundle;
 import uk.gov.hmcts.divorce.callback.CallbackLoggingFilter;
 import uk.gov.hmcts.divorce.divorcecase.model.CaseData;
@@ -526,33 +526,37 @@ public class TestWithCCD extends CftlibTest {
 
     @Order(199)
     @Test
-    public void shouldPopulateSearchCriteriaFromAboutToSubmitCallback() throws Exception {
-        var startEvent = ccdApi.startEvent(
-            getAuthorisation("TEST_CASE_WORKER_USER@mailinator.com"),
-            getServiceAuth(),
-            String.valueOf(caseRef),
-            CaseworkerPopulateSearchCriteria.CASEWORKER_POPULATE_SEARCH_CRITERIA
-        ).getToken();
+    public void shouldPopulateAndResubmitSearchCriteriaWithoutDeletePermission() throws Exception {
+        String user = "TEST_CASE_WORKER_USER@mailinator.com";
+        String eventId = CaseworkerPopulateSearchCriteria.CASEWORKER_POPULATE_SEARCH_CRITERIA;
+        String reference = String.valueOf(caseRef);
+        String expectedValue = CaseData.formatCaseRef(caseRef);
+        var start = ccdApi.startEvent(getAuthorisation(user), getServiceAuth(), reference, eventId);
+        var populate = prepareEventRequestWithToken(user, eventId, Map.of(), start.getToken());
 
-        var event = prepareEventRequestWithToken(
-            "TEST_CASE_WORKER_USER@mailinator.com",
-            CaseworkerPopulateSearchCriteria.CASEWORKER_POPULATE_SEARCH_CRITERIA,
-            Map.of(),
-            startEvent);
-        var response = HttpClientBuilder.create().build().execute(event);
-        var responseBody = EntityUtils.toString(response.getEntity());
-        assertThat(response.getStatusLine().getStatusCode(), equalTo(201));
-        Map<String, Object> responseMap =
-            mapper.readValue(responseBody, new TypeReference<>() {});
-        Map data = (Map) responseMap.get("data");
-        Map<String, Object> searchCriteria = (Map<String, Object>) data.get("SearchCriteria");
+        try (var client = HttpClientBuilder.create().build()) {
+            try (var response = client.execute(populate)) {
+                String body = EntityUtils.toString(response.getEntity());
+                assertThat(body, response.getStatusLine().getStatusCode(), equalTo(201));
+                var references = mapper.readTree(body).at("/data/SearchCriteria/OtherCaseReferences");
+                assertThat(references.size(), equalTo(1));
+                assertThat(references.at("/0/value").asText(), equalTo(expectedValue));
+            }
 
-        assertThat("SearchCriteria should be populated from global search processor", searchCriteria, is(notNullValue()));
-        List<Map<String, Object>> otherCaseReferences =
-            (List<Map<String, Object>>) searchCriteria.get("OtherCaseReferences");
-        assertThat(otherCaseReferences, is(notNullValue()));
-        assertThat(otherCaseReferences, hasSize(1));
-        assertThat(otherCaseReferences.getFirst().get("value"), equalTo(CaseData.formatCaseRef(caseRef)));
+            // The caseworker can read SearchCriteria but cannot delete collection items.
+            var next = ccdApi.startEvent(getAuthorisation(user), getServiceAuth(), reference, eventId);
+            var criteria = next.getCaseDetails().getData().get("SearchCriteria");
+            JsonNode projected = mapper.valueToTree(criteria);
+            assertThat(projected.at("/OtherCaseReferences/0/value").asText(), equalTo(expectedValue));
+            assertThat(projected.at("/OtherCaseReferences/0/id").asText(""), not(equalTo("")));
+
+            var resubmit = prepareEventRequestWithToken(
+                user, eventId, Map.of("SearchCriteria", criteria), next.getToken());
+            try (var response = client.execute(resubmit)) {
+                String body = EntityUtils.toString(response.getEntity());
+                assertThat(body, response.getStatusLine().getStatusCode(), equalTo(201));
+            }
+        }
     }
 
     @Order(2)
@@ -651,24 +655,23 @@ public class TestWithCCD extends CftlibTest {
         Map<String, Object> payload = mapper.readValue(responseBody, new TypeReference<>() {});
         @SuppressWarnings("unchecked")
         Map<String, Object> afterSubmit = (Map<String, Object>) payload.get("after_submit_callback_response");
-        assertThat(afterSubmit.get("confirmation_header"), equalTo("Hearing bundle created"));
+        assertThat(afterSubmit.get("confirmation_header"), equalTo("Hearing bundle requested"));
 
-        // The service's own bundle model, built from the SDK's result, is on the case.
-        var c = ccdApi.getCase(getAuthorisation(user), getServiceAuth(), String.valueOf(caseRef));
-        var caseData = mapper.readValue(mapper.writeValueAsString(c.getData()), CaseData.class);
-        assertThat(caseData.getCaseBundles(), hasSize(1));
-        CaseBundle bundle = caseData.getCaseBundles().get(0).getValue();
-        assertThat(bundle.getStitchStatus(), equalTo("DONE"));
+        // The event recorded the bundle as requested; the worker renders it in the background and the
+        // service's handler completes it with the stored PDF.
+        await().atMost(Duration.ofSeconds(60)).until(() -> "DONE".equals(caseBundles(user).get(0).getStitchStatus()));
+        List<CaseBundle> bundles = caseBundles(user);
+        assertThat(bundles, hasSize(1));
+        CaseBundle bundle = bundles.get(0);
         assertThat(bundle.getTitle(), equalTo(CaseworkerCreateBundle.BUNDLE_TITLE));
         assertThat(bundle.getFileName(), equalTo("case-" + caseRef + "-hearing-bundle.pdf"));
         assertThat(bundle.getDocuments(), hasSize(5));
         assertThat(bundle.getDocuments().get(0).getValue().getName(),
             equalTo(CaseworkerCreateBundle.POTENTIAL_ENERGY_TITLE));
-        assertThat(bundle.getDocuments().get(0).getValue().getStartPage(), greaterThan(1));
         String documentUrl = bundle.getStitchedDocument().getUrl();
         assertThat(bundle.getStitchedDocument().getBinaryUrl(), equalTo(documentUrl + "/binary"));
 
-        // The consumer uploaded through the real embedded CDAM and attached the document to the
+        // The toolkit uploaded through the real embedded CDAM and attached the document to the
         // case (case_id PATCHed onto the dm-store record), so it is not TTL-disposed.
         String documentId = documentUrl.substring(documentUrl.length() - 36);
         var storedDocument = stubDocumentStore.find(documentId).orElseThrow(
@@ -697,8 +700,8 @@ public class TestWithCCD extends CftlibTest {
                     CaseworkerCreateBundle.FLYING_PIG_TITLE,
                     // The office document went through the app's Docmosis stub.
                     "Stubbed Docmosis conversion of wordDocument2.docx",
-                    // The MP3 is a generated link page, never fetched.
-                    CaseworkerCreateBundle.HEARING_RECORDING_TITLE, "Media type: audio/mpeg",
+                    // The recording is a page the service wrote in HTML.
+                    CaseworkerCreateBundle.HEARING_RECORDING_TITLE, "Audio recording, 42 minutes.",
                     CaseworkerCreateBundle.HEARING_RECORDING_NOTE, CaseworkerCreateBundle.HEARING_RECORDING_URL,
                     // The expected-but-empty section renders the standard visible placeholder.
                     "There are no documents in this section.")) {
@@ -724,36 +727,86 @@ public class TestWithCCD extends CftlibTest {
         }
     }
 
+    @Order(36)
+    @Test
+    public void caseNotesDocumentFollowsEachNoteAddedThroughCcd() throws Exception {
+        String note = "Notes document check " + UUID.randomUUID();
+        var request = prepareEventRequest("TEST_CASE_WORKER_USER@mailinator.com", "caseworker-add-note",
+            Map.of("note", note));
+        var response = HttpClientBuilder.create().build().execute(request);
+        assertThat(response.getStatusLine().getStatusCode(), equalTo(201));
+        long revision = db.queryForObject("SELECT case_revision FROM ccd.case_data WHERE reference = :ref",
+            Map.of("ref", caseRef), Long.class);
+
+        // The event submitted the changed notes at its revision; the worker renders and stores them and hands them
+        // over with that revision.
+        String sqlAtRevision = "SELECT url FROM case_notes_documents WHERE reference = :ref AND case_revision = :revision";
+        Map<String, Object> atRevision = Map.of("ref", caseRef, "revision", revision);
+        await().atMost(Duration.ofSeconds(60)).until(() -> !db.queryForList(sqlAtRevision, atRevision).isEmpty());
+        String url = db.queryForObject(sqlAtRevision, atRevision, String.class);
+        // CDAM stored it against the case. Users read it only once case data refers to it, which this
+        // example leaves out, so check what reached the document store.
+        var stored = stubDocumentStore.find(url.substring(url.length() - 36)).orElseThrow();
+        assertThat(stored.metadata().get("case_id"), equalTo(String.valueOf(caseRef)));
+        try (PDDocument pdf = Loader.loadPDF(stored.content())) {
+            String text = new PDFTextStripper().getText(pdf);
+            assertThat(text, containsString("Case notes"));
+            assertThat(text, containsString(note));
+        }
+
+        // An event that leaves the notes as they are queues nothing.
+        int versions = db.queryForObject("SELECT count(*) FROM case_notes_documents WHERE reference = :ref",
+            Map.of("ref", caseRef), Integer.class);
+        var unchanged = prepareEventRequest("TEST_CASE_WORKER_USER@mailinator.com",
+            CaseworkerCreateBundle.CASEWORKER_CREATE_BUNDLE, Map.of());
+        assertThat(HttpClientBuilder.create().build().execute(unchanged).getStatusLine().getStatusCode(),
+            equalTo(201));
+        Thread.sleep(3000);
+        assertThat(db.queryForObject("SELECT count(*) FROM case_notes_documents WHERE reference = :ref",
+            Map.of("ref", caseRef), Integer.class), equalTo(versions));
+    }
+
     @Order(39)
     @Test
     public void createBundleWithMissingDocumentSurfacesErrorAndPublishesNothing() throws Exception {
         String user = "TEST_CASE_WORKER_USER@mailinator.com";
         String sqlCountByCase = "SELECT count(*) FROM case_bundles WHERE reference = :ref";
         Integer before = db.queryForObject(sqlCountByCase, Map.of("ref", caseRef), Integer.class);
-        int documentsBefore = stubDocumentStore.size();
+        String bundleFile = "case-" + caseRef + "-hearing-bundle.pdf";
+        // Only hearing bundles: notes documents render in the background while this runs.
+        long documentsBefore = stubDocumentStore.countNamed(bundleFile);
 
         var request = prepareEventRequest(
             user, CaseworkerCreateBundleMissingDocument.CASEWORKER_CREATE_BUNDLE_MISSING_DOC, Map.of());
         var response = HttpClientBuilder.create().build().execute(request);
         var responseBody = EntityUtils.toString(response.getEntity());
-        assertThat("bundle event should be rejected: " + responseBody,
-            response.getStatusLine().getStatusCode(), equalTo(422));
-        Map<String, Object> payload = mapper.readValue(responseBody, new TypeReference<>() {});
-        @SuppressWarnings("unchecked")
-        List<String> callbackErrors = (List<String>) payload.get("callbackErrors");
-        assertThat("the error should name the missing document and the typed reason",
-            callbackErrors, hasItem(allOf(
-                containsString("DOCUMENT_NOT_FOUND"),
-                containsString(CaseworkerCreateBundleMissingDocument.MISSING_DOCUMENT_ID),
-                containsString(FixtureDocumentResolver.PROVIDER))));
+        // The event succeeds: it only records the bundle and submits it.
+        assertThat("bundle event should succeed: " + responseBody,
+            response.getStatusLine().getStatusCode(), equalTo(201));
+        assertThat(before, greaterThan(0));
+        List<CaseBundle> bundles = caseBundles(user);
+        assertThat(bundles, hasSize(before + 1));
+        CaseBundle requested = bundles.get(bundles.size() - 1);
 
-        // Nothing was uploaded or recorded, and the earlier bundle is untouched.
-        assertThat(stubDocumentStore.size(), equalTo(documentsBefore));
-        assertThat(db.queryForObject(sqlCountByCase, Map.of("ref", caseRef), Integer.class), equalTo(before));
+        // The render then fails on the document CDAM cannot return: the service's handler is told, and
+        // marks the bundle failed; nothing is left queued.
+        await().atMost(Duration.ofSeconds(60)).until(() -> {
+            List<CaseBundle> now = caseBundles(user);
+            return "FAILED".equals(now.get(now.size() - 1).getStitchStatus());
+        });
+        assertThat(db.queryForObject("SELECT count(*) FROM bundling.doc_job WHERE case_reference = :ref AND job_key = :key",
+            Map.of("ref", caseRef, "key", BundlePublisher.KEY_PREFIX + requested.getId()), Integer.class), equalTo(0));
+
+        // Nothing was stored, and the earlier bundle is untouched.
+        assertThat(stubDocumentStore.countNamed(bundleFile), equalTo(documentsBefore));
+        assertThat(caseBundles(user).get(0).getStitchStatus(), equalTo("DONE"));
+    }
+
+    private List<CaseBundle> caseBundles(String user) throws Exception {
         var c = ccdApi.getCase(getAuthorisation(user), getServiceAuth(), String.valueOf(caseRef));
         var caseData = mapper.readValue(mapper.writeValueAsString(c.getData()), CaseData.class);
-        assertThat(caseData.getCaseBundles(), hasSize(before));
-        assertThat(before, greaterThan(0));
+        return caseData.getCaseBundles() == null ? List.of()
+            : caseData.getCaseBundles().stream().map(ListValue::getValue).toList();
     }
 
     private static List<String> collectBookmarkTitles(PDOutlineNode node) {
@@ -3143,6 +3196,8 @@ public class TestWithCCD extends CftlibTest {
     @Order(19)
     @Test
     public void decentralisedSubmitHandlerCanOverrideEventMetadata() throws Exception {
+        var stateBefore = ccdApi.getCase(getAuthorisation("TEST_CASE_WORKER_USER@mailinator.com"),
+            getServiceAuth(), String.valueOf(caseRef)).getState();
         var start = ccdApi.startEvent(
             getAuthorisation("TEST_CASE_WORKER_USER@mailinator.com"),
             getServiceAuth(),
@@ -3157,6 +3212,9 @@ public class TestWithCCD extends CftlibTest {
             start.getToken(),
             caseRef
         );
+        // The start and submit handlers are each given the state the case is in before the event.
+        assertThat(start.getCaseDetails().getData().get("note"),
+            equalTo(DecentralisedOverrideEventMetadata.PRIOR_STATE_PREFIX + stateBefore));
 
         var response = HttpClientBuilder.create().build().execute(request);
         try {
@@ -3168,7 +3226,7 @@ public class TestWithCCD extends CftlibTest {
         assertLatestEventMetadata(
             DecentralisedOverrideEventMetadata.EVENT_ID,
             DecentralisedOverrideEventMetadata.METADATA_OVERRIDE_PREFIX + " summary",
-            DecentralisedOverrideEventMetadata.METADATA_OVERRIDE_PREFIX + " description"
+            DecentralisedOverrideEventMetadata.PRIOR_STATE_PREFIX + stateBefore
         );
     }
 
@@ -3539,45 +3597,16 @@ public class TestWithCCD extends CftlibTest {
     @Order(25)
     @Test
     void simpleCaseCreationEventAddsMarkers() {
-        var start = ccdApi.startCase(
-            getAuthorisation("TEST_CASE_WORKER_USER@mailinator.com"),
-            getServiceAuth(),
-            SimpleCaseConfiguration.CASE_TYPE,
-            SimpleCaseConfiguration.CREATE_EVENT
-        );
+        var creation = createSimpleCase("TEST_CASE_WORKER_USER@mailinator.com", Map.of(
+            "subject", "Simple case subject",
+            "description", "Initial simple case description"
+        ));
 
-        var startData = mapper.convertValue(start.getCaseDetails().getData(), SimpleCaseData.class);
+        var startData = mapper.convertValue(creation.start().getCaseDetails().getData(), SimpleCaseData.class);
         assertThat(startData.getCreationMarker(), equalTo(SimpleCaseConfiguration.START_CALLBACK_MARKER));
 
-        var token = start.getToken();
-        Map<String, Object> submissionData = new LinkedHashMap<>(
-            mapper.convertValue(start.getCaseDetails().getData(), new TypeReference<Map<String, Object>>() {})
-        );
-        submissionData.put("subject", "Simple case subject");
-        submissionData.put("description", "Initial simple case description");
-
-        var body = Map.of(
-            "data", submissionData,
-            "event", Map.of(
-                "id", SimpleCaseConfiguration.CREATE_EVENT,
-                "summary", "",
-                "description", ""
-            ),
-            "event_token", token,
-            "ignore_warning", false
-        );
-
-        var createCase = buildRequest(
-            "TEST_CASE_WORKER_USER@mailinator.com",
-            BASE_URL + "/data/case-types/" + SimpleCaseConfiguration.CASE_TYPE + "/cases?ignore-warning=false",
-            HttpPost::new
-        );
-        withCcdAccept(createCase, ACCEPT_CREATE_CASE);
-        createCase.setEntity(new StringEntity(mapper.writeValueAsString(body), ContentType.APPLICATION_JSON));
-
-        var response = HttpClientBuilder.create().build().execute(createCase);
-        assertThat(response.getStatusLine().getStatusCode(), equalTo(201));
-        Map<String, Object> result = mapper.readValue(EntityUtils.toString(response.getEntity()), new TypeReference<>() {});
+        assertThat(creation.status(), equalTo(201));
+        Map<String, Object> result = mapper.readValue(creation.body(), new TypeReference<>() {});
         simpleCaseRef = Long.parseLong((String) result.get("id"));
         assertThat(result.get("state"), equalTo(SimpleCaseState.CREATED.name()));
 
@@ -3590,6 +3619,102 @@ public class TestWithCCD extends CftlibTest {
         System.out.println("Simple case data after creation: " + storedCase.getData());
         assertThat(storedData.getCreationMarker(), equalTo(SimpleCaseConfiguration.SUBMIT_CALLBACK_MARKER));
         assertThat(storedData.getDescription(), equalTo("Initial simple case description"));
+        // The hook saw the state the handler's response set and its outcome is what CCD stored.
+        assertThat(storedData.getPostEventHookOutcome(), equalTo(SimpleCaseConfiguration.postEventHookOutcome(
+            SimpleCaseConfiguration.CREATE_EVENT, SimpleCaseState.CREATED)));
+    }
+
+    @SneakyThrows
+    @Order(26)
+    @Test
+    void simpleCaseCreationRejectedByThePostEventHookCreatesNoCase() {
+        String countSql = "select count(*) from ccd.case_data where case_type_id = :caseType";
+        Map<String, Object> params = Map.of("caseType", SimpleCaseConfiguration.CASE_TYPE);
+        Integer casesBefore = db.queryForObject(countSql, params, Integer.class);
+
+        var creation = createSimpleCase("TEST_CASE_WORKER_USER@mailinator.com",
+            Map.of("subject", SimpleCaseConfiguration.POST_EVENT_HOOK_REJECTED_SUBJECT));
+
+        // The hook's exception fails the service's submit with a 500, which CCD reports as a 502.
+        assertThat("create returned " + creation.body(), creation.status(), equalTo(502));
+        assertThat(mapper.readTree(creation.body()).path("message").asText(),
+            containsString("[500] during [POST] to [http://localhost:4013/ccd-persistence/cases]"));
+
+        assertThat(db.queryForObject(countSql, params, Integer.class), equalTo(casesBefore));
+        assertThat(db.queryForObject(
+            "select count(*) from ccd.case_data where data ->> 'subject' = :subject",
+            Map.of("subject", SimpleCaseConfiguration.POST_EVENT_HOOK_REJECTED_SUBJECT),
+            Integer.class
+        ), equalTo(0));
+    }
+
+    @SneakyThrows
+    @Order(26)
+    @Test
+    void simpleCaseCreationRefusedByThePostEventHookLeavesNothingBehind() {
+        String countSql = "select count(*) from ccd.case_data where case_type_id = :caseType";
+        Map<String, Object> params = Map.of("caseType", SimpleCaseConfiguration.CASE_TYPE);
+        Integer casesBefore = db.queryForObject(countSql, params, Integer.class);
+        var pointersBefore = dataStoreCasePointers(SimpleCaseConfiguration.CASE_TYPE);
+
+        var creation = createSimpleCase("TEST_CASE_WORKER_USER@mailinator.com",
+            Map.of("subject", SimpleCaseConfiguration.POST_EVENT_HOOK_REFUSED_SUBJECT));
+
+        assertThat("create returned " + creation.body(), creation.status(), equalTo(422));
+        assertThat(creation.body(), containsString(SimpleCaseConfiguration.POST_EVENT_HOOK_REFUSAL));
+
+        // Unlike a hook that throws, one that refuses with errors lets CCD roll back the case pointer.
+        assertThat(dataStoreCasePointers(SimpleCaseConfiguration.CASE_TYPE).keySet(),
+            equalTo(pointersBefore.keySet()));
+        assertThat(db.queryForObject(countSql, params, Integer.class), equalTo(casesBefore));
+    }
+
+    private record SimpleCaseCreation(StartEventResponse start, int status, String body) { }
+
+    /**
+     * Starts the simple case type's creation event as the user and submits the case data CCD started it
+     * with, overlaid with the given fields.
+     */
+    @SneakyThrows
+    private SimpleCaseCreation createSimpleCase(String user, Map<String, Object> fields) {
+        var start = ccdApi.startCase(getAuthorisation(user), getServiceAuth(),
+            SimpleCaseConfiguration.CASE_TYPE, SimpleCaseConfiguration.CREATE_EVENT);
+        Map<String, Object> submissionData = new LinkedHashMap<>(
+            mapper.convertValue(start.getCaseDetails().getData(), new TypeReference<Map<String, Object>>() {})
+        );
+        submissionData.putAll(fields);
+
+        var createCase = buildRequest(user,
+            BASE_URL + "/data/case-types/" + SimpleCaseConfiguration.CASE_TYPE + "/cases?ignore-warning=false",
+            HttpPost::new);
+        withCcdAccept(createCase, ACCEPT_CREATE_CASE);
+        createCase.setEntity(new StringEntity(mapper.writeValueAsString(Map.of(
+            "data", submissionData,
+            "event", Map.of("id", SimpleCaseConfiguration.CREATE_EVENT, "summary", "", "description", ""),
+            "event_token", start.getToken(),
+            "ignore_warning", false
+        )), ContentType.APPLICATION_JSON));
+
+        try (var response = HttpClientBuilder.create().build().execute(createCase)) {
+            return new SimpleCaseCreation(start, response.getStatusLine().getStatusCode(),
+                EntityUtils.toString(response.getEntity()));
+        }
+    }
+
+    @SneakyThrows
+    private Map<Long, String> dataStoreCasePointers(String caseType) {
+        var pointers = new LinkedHashMap<Long, String>();
+        try (Connection dataStoreDb = super.cftlib().getConnection(Database.Datastore);
+             PreparedStatement statement = dataStoreDb.prepareStatement(
+                 "SELECT reference, state FROM case_data WHERE case_type_id = ?")) {
+            statement.setString(1, caseType);
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    pointers.put(rs.getLong(1), rs.getString(2));
+                }
+            }
+        }
+        return pointers;
     }
 
     @SneakyThrows
@@ -3616,6 +3741,8 @@ public class TestWithCCD extends CftlibTest {
         assertThat(dataNode.path("description").asText(), equalTo("Initial simple case description"));
         assertThat(dataNode.path("creationMarker").asText(),
             equalTo(SimpleCaseConfiguration.SUBMIT_CALLBACK_MARKER));
+        assertThat(dataNode.path("postEventHookOutcome").asText(), equalTo(SimpleCaseConfiguration
+            .postEventHookOutcome(SimpleCaseConfiguration.CREATE_EVENT, SimpleCaseState.CREATED)));
         assertThat("Hyphenated reference must be derived at projection time only",
             dataNode.has("hyphenatedCaseRef"), is(false));
     }
@@ -3644,6 +3771,8 @@ public class TestWithCCD extends CftlibTest {
         assertThat(updatedCase.getState(), equalTo(SimpleCaseState.FOLLOW_UP.name()));
         assertThat(updatedData.getFollowUpMarker(), equalTo(SimpleCaseConfiguration.FOLLOW_UP_CALLBACK_MARKER));
         assertThat(updatedData.getFollowUpNote(), containsString("Follow up detail"));
+        assertThat(updatedData.getPostEventHookOutcome(), equalTo(SimpleCaseConfiguration.postEventHookOutcome(
+            SimpleCaseConfiguration.FOLLOW_UP_EVENT, SimpleCaseState.FOLLOW_UP)));
     }
 
     @SneakyThrows
@@ -3665,6 +3794,9 @@ public class TestWithCCD extends CftlibTest {
         assertThat(storedData.path("description").asText(), equalTo("Initial simple case description"));
         assertThat(storedData.path("followUpMarker").asText(),
             equalTo(SimpleCaseConfiguration.FOLLOW_UP_CALLBACK_MARKER));
+        // The handler returned no data, so the hook recorded against the case data CCD sent.
+        assertThat(storedData.path("postEventHookOutcome").asText(), equalTo(SimpleCaseConfiguration
+            .postEventHookOutcome(SimpleCaseConfiguration.STATE_ONLY_EVENT, SimpleCaseState.FOLLOW_UP)));
         assertThat(db.queryForObject(
             "select state from ccd.case_data where reference = :reference",
             Map.of("reference", simpleCaseRef),
@@ -3745,12 +3877,30 @@ public class TestWithCCD extends CftlibTest {
         assertThat(storedData.has("subject"), is(false));
         assertThat(storedData.has("description"), is(false));
         assertThat(storedData.has("followUpMarker"), is(false));
+        // The handler set no state, so the hook took the state from the case details.
+        assertThat(storedData.path("postEventHookOutcome").asText(), equalTo(SimpleCaseConfiguration
+            .postEventHookOutcome(SimpleCaseConfiguration.EMPTY_DATA_EVENT, SimpleCaseState.FOLLOW_UP)));
     }
 
     private JsonNode storedCaseData(long reference) throws IOException {
         return mapper.readTree(db.queryForObject(
             "select data::text from ccd.case_data where reference = :reference",
             Map.of("reference", reference),
+            String.class
+        ));
+    }
+
+    @SneakyThrows
+    private JsonNode simpleCaseEventData(long reference, String eventId) {
+        return mapper.readTree(db.queryForObject(
+            """
+            SELECT ce.data::text
+              FROM ccd.case_event ce
+              JOIN ccd.case_data cd ON cd.id = ce.case_data_id
+             WHERE cd.reference = :reference
+               AND ce.event_id = :eventId
+            """,
+            Map.of("reference", reference, "eventId", eventId),
             String.class
         ));
     }
@@ -3834,6 +3984,7 @@ public class TestWithCCD extends CftlibTest {
         }
     }
 
+    @SneakyThrows
     @Order(34)
     @Test
     void retainAndDisposeTaskOnlyDeletesCasesMissingFromCcd() {
@@ -3926,6 +4077,15 @@ public class TestWithCCD extends CftlibTest {
                 Map.of("reference", simpleCaseRef),
                 String.class
             ), equalTo(SimpleCaseState.PendingDisposal.getId()));
+            // Neither disposal event has an about-to-submit callback, yet the post-event hook runs for
+            // each and sees the state the event ends in rather than the one the case was in.
+            assertThat(initialState, equalTo(SimpleCaseState.FOLLOW_UP.name()));
+            assertThat(simpleCaseEventData(simpleCaseRef, RetainAndDisposePolicy.DISPOSAL_EVENT_ID)
+                .path("postEventHookOutcome").asText(), equalTo(SimpleCaseConfiguration.postEventHookOutcome(
+                    RetainAndDisposePolicy.DISPOSAL_EVENT_ID, SimpleCaseState.PendingDisposal)));
+            assertThat(storedCaseData(simpleCaseRef).path("postEventHookOutcome").asText(),
+                equalTo(SimpleCaseConfiguration.postEventHookOutcome(
+                    RetainAndDisposePolicy.CONFIRM_DISPOSAL_EVENT_ID, SimpleCaseState.PendingDisposal)));
             assertThat(db.queryForObject(
                 "select resolved_ttl = current_date from ccd.case_data where reference = :reference",
                 Map.of("reference", simpleCaseRef),
