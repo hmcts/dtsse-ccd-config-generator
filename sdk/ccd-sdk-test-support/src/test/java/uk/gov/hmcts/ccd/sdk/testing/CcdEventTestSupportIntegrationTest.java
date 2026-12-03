@@ -459,6 +459,56 @@ class CcdEventTestSupportIntegrationTest {
     assertThat(result.supplementaryData()).containsEntry("source", "fixture");
   }
 
+  @Test
+  void handlersAreGivenTheStateTheCaseWasInBeforeTheEvent() {
+    long reference = events.seed(TestState.Open, new TestCase("original"));
+
+    var started = events.start(reference, "priorState").startExpectingSuccess();
+    var closed = started.edit(unchanged -> { }).submitExpectingSuccess();
+    var again = events.event(reference, "priorState", new TestCase("submitted")).submitExpectingSuccess();
+
+    assertThat(started.caseData().value()).isEqualTo("started in Open");
+    assertThat(closed.confirmationHeader()).isEqualTo("was Open");
+    assertThat(closed.state()).isEqualTo(TestState.Closed);
+    assertThat(again.confirmationHeader()).isEqualTo("was Closed");
+  }
+
+  @Test
+  void aStateTheEnumNoLongerHasIsGivenAsNoState() {
+    long reference = events.seed(TestState.Open, new TestCase("original"));
+
+    // A case can sit in a state since renamed or removed from the enum; its events must still run.
+    var started = callbacks.aboutToStart(CallbackRequest.builder()
+        .eventId("priorState")
+        .caseDetails(uk.gov.hmcts.reform.ccd.client.model.CaseDetails.builder()
+            .id(reference).caseTypeId(CASE_TYPE).state("Archived").data(Map.of("value", "original")).build())
+        .build(), CcdEventTestSupport.DEFAULT_AUTHORISATION, null);
+
+    assertThat(started.getErrors()).isNullOrEmpty();
+    assertThat(started.getData()).isEqualTo(new TestCase("started in null"));
+  }
+
+  @Test
+  void externalHandlersAreGivenTheStateTheCaseWasInBeforeTheEvent() {
+    long reference = events.seed(TestState.Open, new TestCase("original"));
+    var event = events.external(reference, PRIOR_STATE);
+
+    assertThat(event.start()).isEqualTo(new Greeting("started in Open"));
+    var outcome = event.submitExpectingSuccess(new Reply("hello"));
+
+    assertThat(outcome.audit().summary()).isEqualTo("was Open");
+    assertThat(outcome.audit().description()).isEqualTo("true");
+  }
+
+  @Test
+  void creationHasNoPriorState() {
+    var created = events.create("createPriorState", TestState.Open, new TestCase("submitted"))
+        .submitExpectingSuccess();
+
+    assertThat(created.confirmationHeader()).isEqualTo("was null");
+    assertThat(created.state()).isEqualTo(TestState.Open);
+  }
+
   record TestCase(String value) {
   }
 
@@ -469,6 +519,9 @@ class CcdEventTestSupportIntegrationTest {
 
   // Has no start, so its frontend submits straight away.
   static final ExternalEventId<Void, Reply> WAVE = ExternalEventId.of("ext:wave", Reply.class);
+
+  static final ExternalEventId<Greeting, Reply> PRIOR_STATE =
+      ExternalEventId.of("ext:priorState", Greeting.class, Reply.class);
 
   record Reply(String text) {
   }
@@ -617,6 +670,11 @@ class CcdEventTestSupportIntegrationTest {
                     : ExternalStartResponse.started(new Greeting("hello " + name));
               });
           builder.externalEvent(WAVE, submit -> ExternalSubmitResponse.accepted("Waved", "Waved")).forAllStates();
+          // Reports the state the case was in before the event, as an enum constant.
+          builder.externalEvent(PRIOR_STATE, submit -> ExternalSubmitResponse.accepted(
+                  "was " + submit.state(), String.valueOf(submit.state() == TestState.Open)))
+              .forAllStates()
+              .onStart(start -> ExternalStartResponse.started(new Greeting("started in " + start.state())));
           // A decentralised event's start reads what the frontend said, such as the task it was started from.
           builder.decentralisedEvent("address", payload -> SubmitResponse.defaultResponse(),
               payload -> new TestCase(payload.clientContext().as(Addressee.class).map(Addressee::name)
@@ -635,6 +693,15 @@ class CcdEventTestSupportIntegrationTest {
               .state(TestState.Closed)
               .caseSecurityClassification(Classification.PRIVATE)
               .build()).forAllStates();
+          // Reports the state the case was in before the event, then closes it.
+          builder.decentralisedEvent("priorState", payload -> SubmitResponse.<TestState>builder()
+                  .confirmationHeader("was " + payload.state())
+                  .state(TestState.Closed)
+                  .build(),
+              payload -> new TestCase("started in " + payload.state())).forAllStates();
+          builder.decentralisedEvent("createPriorState", payload -> SubmitResponse.<TestState>builder()
+              .confirmationHeader("was " + payload.state())
+              .build()).initialState(TestState.Open);
           builder.event("legacy").forAllStates().aboutToSubmitCallback((details, before) ->
               AboutToStartOrSubmitResponse.<TestCase, TestState>builder()
                   .data(new TestCase("from callback"))
