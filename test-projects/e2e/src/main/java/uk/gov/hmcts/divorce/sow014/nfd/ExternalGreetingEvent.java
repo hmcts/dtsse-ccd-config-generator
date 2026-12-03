@@ -88,7 +88,7 @@ public class ExternalGreetingEvent implements CCDConfig<CaseData, State, UserRol
     }
 
     private ExternalStartResponse<Greeting> start(ExternalStartRequest start) {
-        if (State.Withdrawn.name().equals(state(start.caseReference()))) {
+        if (start.state() == State.Withdrawn) {
             return ExternalStartResponse.rejected("The case has been withdrawn");
         }
         // The frontend can say whom to greet in its client context.
@@ -129,10 +129,5 @@ public class ExternalGreetingEvent implements CCDConfig<CaseData, State, UserRol
             select ce.summary from ccd.case_event ce join ccd.case_data cd on cd.id = ce.case_data_id
             where cd.reference = :reference and ce.event_id = :event order by ce.id desc limit 1
             """, Map.of("reference", caseReference, "event", GREETING.id()), String.class);
-    }
-
-    private String state(long caseReference) {
-        return db.queryForObject("select state from ccd.case_data where reference = :reference",
-            Map.of("reference", caseReference), String.class);
     }
 }
