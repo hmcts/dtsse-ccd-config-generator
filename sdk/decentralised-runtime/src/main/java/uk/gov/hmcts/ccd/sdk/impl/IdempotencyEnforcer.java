@@ -22,33 +22,31 @@ class IdempotencyEnforcer {
   private final NamedParameterJdbcTemplate db;
 
   /**
-   * Locks the case and returns it as it stands, with any event already created with this idempotency
-   * key. A non-null {@code startRevision} additionally rejects the event if anything committed after
-   * that revision.
+   * Locks the case and returns any event already created with this idempotency key. A non-null
+   * {@code startRevision} additionally rejects the event if anything committed after that revision.
    */
   @Transactional(propagation = Propagation.MANDATORY)
-  public CaseLock lockCase(UUID idempotencyKey, Long caseReference, Long startRevision) {
+  public Optional<Long> lockCaseAndGetExistingEvent(UUID idempotencyKey, Long caseReference, Long startRevision) {
     var params = new MapSqlParameterSource()
         .addValue("reference", caseReference)
         .addValue("key", idempotencyKey)
         .addValue("startRevision", startRevision);
 
-    var locked = db.query(
+    var caseIds = db.query(
         """
-        select cd.id, cd.state
+        select cd.id
         from ccd.case_data cd
         where cd.reference = :reference
         for update
         """,
         params,
-        (rs, rowNum) -> new CaseMetadata(rs.getLong("id"), rs.getString("state"))
+        (rs, rowNum) -> rs.getLong("id")
     );
 
-    if (locked.isEmpty()) {
+    if (caseIds.isEmpty()) {
       log.debug("Case reference {} not found while acquiring idempotency lock; proceeding.", caseReference);
-      return new CaseLock(Optional.empty(), Optional.empty());
+      return Optional.empty();
     }
-    var lockedCase = locked.get(0);
 
     var result = db.queryForObject(
         """
@@ -73,7 +71,7 @@ class IdempotencyEnforcer {
         ) conflicting on true
         where cd.id = :caseDataId
         """,
-        params.addValue("caseDataId", lockedCase.id()),
+        params.addValue("caseDataId", caseIds.get(0)),
         (rs, rowNum) -> new LockResult(
             rs.getObject("existing_event_id", Long.class),
             rs.getString("conflicting_event_id")
@@ -83,7 +81,7 @@ class IdempotencyEnforcer {
     if (result.existingEventId() != null) {
       log.info("Idempotency key '{}' already exists (event id {}). Request previously processed.",
           idempotencyKey, result.existingEventId());
-      return new CaseLock(Optional.of(lockedCase), Optional.of(result.existingEventId()));
+      return Optional.of(result.existingEventId());
     }
 
     if (result.conflictingEventId() != null) {
@@ -96,11 +94,7 @@ class IdempotencyEnforcer {
 
     log.debug("Idempotency key '{}' not found; continuing processing (case reference {}).",
         idempotencyKey, caseReference);
-    return new CaseLock(Optional.of(lockedCase), Optional.empty());
-  }
-
-  /** The locked case, empty when the event is creating it, and the event that already ran with this key. */
-  record CaseLock(Optional<CaseMetadata> lockedCase, Optional<Long> existingEventId) {
+    return Optional.empty();
   }
 
   private record LockResult(Long existingEventId, String conflictingEventId) {

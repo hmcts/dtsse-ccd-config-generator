@@ -79,6 +79,12 @@ class CaseDataRepository {
     return cases.get(0);
   }
 
+  /** The case's stored state, or empty when the case does not exist yet. */
+  Optional<String> findState(long caseRef) {
+    return ndb.queryForList("select state from ccd.case_data where reference = :caseRef",
+        Map.of("caseRef", caseRef), String.class).stream().findFirst();
+  }
+
   DecentralisedCaseDetails caseDetailsAtEvent(long caseRef, long eventId) {
     var params = Map.of("caseRef", caseRef, "eventId", eventId);
 

@@ -64,9 +64,8 @@ class IdempotencyEnforcerIntegrationTest {
 
     try {
       var firstRequest = executor.submit(() -> transaction.executeWithoutResult(status -> {
-        var lock = idempotencyEnforcer.lockCase(idempotencyKey, CASE_REFERENCE, null);
-        assertThat(lock.existingEventId()).isEmpty();
-        assertThat(lock.lockedCase()).contains(new CaseMetadata(CASE_ID, "Submitted"));
+        assertThat(idempotencyEnforcer.lockCaseAndGetExistingEvent(idempotencyKey, CASE_REFERENCE, null))
+            .isEmpty();
         caseLocked.countDown();
         await(commitFirstRequest);
         eventId.set(insertEvent(idempotencyKey));
@@ -78,7 +77,7 @@ class IdempotencyEnforcerIntegrationTest {
         jdbc.getJdbcTemplate().execute(
             "set local application_name = '" + BLOCKED_REQUEST_APPLICATION_NAME + "'"
         );
-        return idempotencyEnforcer.lockCase(idempotencyKey, CASE_REFERENCE, null).existingEventId();
+        return idempotencyEnforcer.lockCaseAndGetExistingEvent(idempotencyKey, CASE_REFERENCE, null);
       }));
 
       waitUntilSecondRequestIsBlocked();
