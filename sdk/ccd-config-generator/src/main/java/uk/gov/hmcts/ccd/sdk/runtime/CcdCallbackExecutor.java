@@ -77,7 +77,8 @@ public class CcdCallbackExecutor {
           domainClass,
           new LinkedMultiValueMap<>(),
           new AfterCommit(),
-          context
+          context,
+          state(request.getCaseDetails())
       );
 
       if (!event.isExternal()) {
@@ -100,6 +101,13 @@ public class CcdCallbackExecutor {
 
     return findCallback(request, Event::getAboutToStartCallback)
         .handle(convertCaseDetails(request.getCaseDetails()));
+  }
+
+  /** The case's state as CCD sent it, null when the event is creating the case. */
+  private Object state(uk.gov.hmcts.reform.ccd.client.model.CaseDetails details) {
+    String state = details.getState();
+    return state == null || state.isBlank() ? null
+        : mapper.convertValue(state, registry.getRequired(details.getCaseTypeId()).getStateClass());
   }
 
   /**
