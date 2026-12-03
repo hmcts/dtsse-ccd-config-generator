@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Supplier;
+import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.EmptyResultDataAccessException;
@@ -38,19 +38,17 @@ class CaseEventTransactionCoordinator {
       long caseReference,
       UUID idempotencyKey,
       Long startRevision,
-      Supplier<CaseEventWrite<T>> work
+      Function<Optional<CaseMetadata>, CaseEventWrite<T>> work
   ) {
-    Optional<Long> existingEventId = idempotencyEnforcer.lockCaseAndGetExistingEvent(
-        idempotencyKey,
-        caseReference,
-        startRevision
-    );
-    if (existingEventId.isPresent()) {
-      return TransactionResult.replayed(existingEventId.get());
+    var lock = idempotencyEnforcer.lockCase(idempotencyKey, caseReference, startRevision);
+    if (lock.existingEventId().isPresent()) {
+      return TransactionResult.replayed(lock.existingEventId().get());
     }
 
     long caseEventId = auditEventService.reserveCaseEventId();
-    CaseEventWrite<T> write = Objects.requireNonNull(work.get(), "Case event work must return a write");
+    // The work is given the case as locked, empty when the event creates it.
+    CaseEventWrite<T> write = Objects.requireNonNull(work.apply(lock.lockedCase()),
+        "Case event work must return a write");
 
     long revision = upsertCase(write.event(), write.dataUpdate());
     TransactionAspectSupport.currentTransactionStatus().flush();

@@ -89,7 +89,7 @@ class SystemEventExecutorImpl implements SystemEventExecutor {
         caseReference,
         idempotencyKey,
         null,
-        () -> prepareSystemEvent(caseReference, actor, idempotencyKey, action)
+        lockedCase -> prepareSystemEvent(caseReference, actor, idempotencyKey, action)
     );
     return new SystemEventExecutionResult(
         transactionResult.eventId(),

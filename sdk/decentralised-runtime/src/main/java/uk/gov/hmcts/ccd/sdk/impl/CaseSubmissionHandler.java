@@ -14,7 +14,9 @@ import uk.gov.hmcts.reform.ccd.client.model.SignificantItem;
  */
 interface CaseSubmissionHandler {
 
-  CaseSubmissionHandlerResult apply(DecentralisedCaseEvent event, IdamService.User user);
+  /** Applies the event to the case as locked, which is empty when the event creates it. */
+  CaseSubmissionHandlerResult apply(DecentralisedCaseEvent event, IdamService.User user,
+                                    Optional<CaseMetadata> lockedCase);
 
   /**
    * Result returned by a submission handler after it has prepared all in-transaction mutations.
