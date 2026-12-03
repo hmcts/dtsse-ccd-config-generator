@@ -12,7 +12,7 @@ import static java.util.stream.Collectors.groupingBy;
 import static org.apache.commons.lang3.ObjectUtils.isNotEmpty;
 
 @Data
-@Builder(builderClassName = "Builder")
+@Builder
 public class DocmosisStandardDirectionOrder {
     private final DocmosisJudgeAndLegalAdvisor judgeAndLegalAdvisor;
     private final String courtName;
