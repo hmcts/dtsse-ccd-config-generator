@@ -16,7 +16,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
@@ -60,7 +59,7 @@ class LegacyCallbackSubmissionHandlerTest {
         }
         """, List.of()));
 
-    var result = handler.apply(event, USER, Optional.empty());
+    var result = handler.apply(event, USER);
 
     assertThat(event.getCaseDetails().getData().get("generatedDocument").get("document_hash").asText())
         .isEqualTo("hash-token");
@@ -82,7 +81,7 @@ class LegacyCallbackSubmissionHandlerTest {
         }
         """, List.of()));
 
-    var result = handler.apply(event, USER, Optional.empty());
+    var result = handler.apply(event, USER);
 
     assertThat(event.getCaseDetails().getData().get("generatedDocument").get("document_hash").asText())
         .isEqualTo("hash-token");
@@ -114,7 +113,7 @@ class LegacyCallbackSubmissionHandlerTest {
         }
         """, List.of()));
 
-    var result = handler.apply(event, USER, Optional.empty());
+    var result = handler.apply(event, USER);
 
     assertThat(event.getCaseDetails().getData().get("generatedDocument").has("document_hash")).isFalse();
     assertThat(result.dataUpdate()).isPresent();
@@ -146,7 +145,7 @@ class LegacyCallbackSubmissionHandlerTest {
         }
         """, List.of("callback error")));
 
-    assertThatThrownBy(() -> handler.apply(event, USER, Optional.empty()))
+    assertThatThrownBy(() -> handler.apply(event, USER))
         .isInstanceOf(CallbackValidationException.class);
 
     verify(cdamAttachService, never()).attachNewDocumentsAndStripHashes(any(), any(), any(), any());
@@ -160,7 +159,7 @@ class LegacyCallbackSubmissionHandlerTest {
     when(executor.aboutToSubmit(any())).thenReturn(
         AboutToStartOrSubmitResponse.<Map<String, JsonNode>, Object>builder().state("Closed").build());
 
-    var result = handler.apply(event, USER, Optional.empty());
+    var result = handler.apply(event, USER);
 
     assertThat(result.dataUpdate().orElseThrow().path("subject").asText()).isEqualTo("kept");
     assertThat(result.state()).contains("Closed");
@@ -177,7 +176,7 @@ class LegacyCallbackSubmissionHandlerTest {
     hookResponse.setWarnings(List.of("hook warning"));
     when(executor.postEventHooksWithoutHandler(any())).thenReturn(hookResponse);
 
-    var result = handler.apply(event, USER, Optional.empty());
+    var result = handler.apply(event, USER);
 
     assertThat(result.dataUpdate().orElseThrow().path("outcome").asText()).isEqualTo("recorded");
     assertThat(result.state()).contains("Closed");
@@ -192,7 +191,7 @@ class LegacyCallbackSubmissionHandlerTest {
     when(executor.postEventHooksWithoutHandler(any()))
         .thenReturn(callbackResponse("{}", List.of("hook error")));
 
-    assertThatThrownBy(() -> handler.apply(event(), USER, Optional.empty()))
+    assertThatThrownBy(() -> handler.apply(event(), USER))
         .isInstanceOf(CallbackValidationException.class);
   }
 
@@ -201,7 +200,7 @@ class LegacyCallbackSubmissionHandlerTest {
     setupEventConfig(Map.class, false);
     DecentralisedCaseEvent event = event();
 
-    var result = handler.apply(event, USER, Optional.empty());
+    var result = handler.apply(event, USER);
 
     assertThat(result.state()).contains("Submitted");
     verifyNoInteractions(executor);

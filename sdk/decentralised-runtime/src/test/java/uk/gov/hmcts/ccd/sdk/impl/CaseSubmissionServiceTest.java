@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.ccd.data.casedetails.SecurityClassification;
@@ -59,13 +58,12 @@ class CaseSubmissionServiceTest {
         new UserInfo("sub", "uid", "name", "given", "family", List.of("caseworker"))
     );
     when(idam.retrieveUser("raw-token")).thenReturn(user);
-    when(legacyHandler.apply(eq(event), eq(user), any())).thenReturn(handlerResult());
+    when(legacyHandler.apply(eq(event), eq(user))).thenReturn(handlerResult());
     when(transactionCoordinator.execute(eq(123456789L), eq(IDEMPOTENCY_KEY), any(), any()))
         .thenAnswer(invocation -> {
           var work = invocation
-              .<Function<Optional<CaseMetadata>,
-                  CaseEventTransactionCoordinator.CaseEventWrite<Supplier<SubmitResponse<?>>>>>getArgument(3);
-          var write = work.apply(Optional.empty());
+              .<Supplier<CaseEventTransactionCoordinator.CaseEventWrite<Supplier<SubmitResponse<?>>>>>getArgument(3);
+          var write = work.get();
           return CaseEventTransactionCoordinator.TransactionResult.created(
               42L,
               savedCaseDetails(),
@@ -75,7 +73,7 @@ class CaseSubmissionServiceTest {
 
     service.submit(event, "raw-token", IDEMPOTENCY_KEY);
 
-    verify(legacyHandler).apply(eq(event), eq(user), any());
+    verify(legacyHandler).apply(event, user);
     verify(transactionCoordinator).execute(
         eq(123456789L),
         eq(IDEMPOTENCY_KEY),
