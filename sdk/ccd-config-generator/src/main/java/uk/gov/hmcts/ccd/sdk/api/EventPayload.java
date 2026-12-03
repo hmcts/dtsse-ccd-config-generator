@@ -7,8 +7,7 @@ import uk.gov.hmcts.ccd.sdk.api.external.ClientContext;
 // TODO: caseReference is nullable currently.
 // We should have a separate start event for create case start events that do not have a case reference.
 // clientContext is what the frontend said when it started the event, which only a start is told.
-// state is the case's state before the event: null when the event creates the case, or when the state
-// enum no longer has the state the case is in.
+// state is the case's state before the event, null when the event creates the case.
 public record EventPayload<T, S>(Long caseReference,
                                  T caseData,
                                  MultiValueMap<String, String> urlParams,
