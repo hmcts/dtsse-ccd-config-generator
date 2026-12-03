@@ -159,3 +159,98 @@ describe("rich-text clipboard paste", () => {
     }
   }
 });
+
+async function pasteHtml(html: string): Promise<string> {
+  const { createDocEditor, renderHtml } = await import("../src/index.js");
+  const controller = createDocEditor({ mount: "#editor" });
+  try {
+    const paste = new dom.window.Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(paste, "clipboardData", {
+      value: {
+        getData: (type: string): string => (type === "text/html" ? html : ""),
+      },
+    });
+    dom.window.document.querySelector(".ProseMirror")!.dispatchEvent(paste);
+    assert.equal(paste.defaultPrevented, true);
+    return renderHtml(controller.getSnapshot());
+  } finally {
+    controller.destroy();
+  }
+}
+
+const wordItem = (text: string, level = 1, listId = "7"): string =>
+  `<li data-listid="${listId}" data-aria-level="${level}"><p>${text}</p></li>`;
+
+describe("pasting Word for the web lists", () => {
+  it("keeps every item when a wrapper holds more than one", async () => {
+    const html = await pasteHtml(
+      '<ol><li data-listid="7" data-aria-level="1">One</li></ol>' +
+        '<ol start="2"><li data-listid="7" data-aria-level="1">Two</li>' +
+        '<li data-listid="7" data-aria-level="1">Three</li></ol>',
+    );
+
+    assert.equal(
+      html,
+      "<ol><li><p>One</p></li><li><p>Two</p></li><li><p>Three</p></li></ol>",
+    );
+  });
+
+  it("keeps every subclause when a nested wrapper holds more than one", async () => {
+    const html = await pasteHtml(
+      `<div class="ListContainerWrapper"><ol>${wordItem("Pay rent")}</ol></div>` +
+        `<div class="ListContainerWrapper"><ol>${wordItem("by Friday", 2)}${wordItem("to the landlord", 2)}</ol></div>` +
+        `<div class="ListContainerWrapper"><ol start="2">${wordItem("Costs reserved")}${wordItem("No order as to costs")}</ol></div>`,
+    );
+
+    assert.equal(
+      html,
+      "<ol><li><p>Pay rent</p><ol type=\"i\"><li><p>by Friday</p></li><li><p>to the landlord</p></li></ol></li>" +
+        "<li><p>Costs reserved</p></li><li><p>No order as to costs</p></li></ol>",
+    );
+  });
+});
+
+describe("pasting deleted wording", () => {
+  const cases: { source: string; html: string; expected: string | RegExp }[] = [
+    {
+      source: "struck-through text",
+      html: "<p>Pay <s>£500</s> <strong>£50</strong> by Friday.</p>",
+      expected: "<p>Pay <strong>£50</strong> by Friday.</p>",
+    },
+    {
+      source: "a tracked deletion and insertion",
+      html: "<p>The deadline is <del>Monday</del><ins>Friday</ins>.</p>",
+      expected: "<p>The deadline is Friday.</p>",
+    },
+    {
+      source: "strike elements",
+      html: "<p>Pay <strike>£500</strike> £50.</p>",
+      expected: "<p>Pay £50.</p>",
+    },
+    {
+      source: "Word desktop tracked changes in a numbered paragraph",
+      html:
+        "<p class=MsoListParagraph style='margin-left:36.0pt;mso-list:l0 level1 lfo1'>" +
+        "<![if !supportLists]><span style='mso-list:Ignore'>1.<span>&nbsp;&nbsp;</span></span><![endif]>" +
+        "Pay by <span class=msoDel><del cite=\"mailto:Judge\" datetime=\"2026-11-01T10:00\">Monday</del></span>" +
+        "<span class=msoIns><ins cite=\"mailto:Judge\" datetime=\"2026-11-01T10:00\">Friday</ins></span>.</p>",
+      // Word's own numbering arrives as text; only the deletion is at issue.
+      expected: /^<p>1\.(&nbsp;)+Pay by Friday\.<\/p>$/u,
+    },
+    {
+      source: "Google Docs line-through styling",
+      html:
+        '<p><span style="font-weight:400;text-decoration:line-through;">Possession forthwith.</span>' +
+        '<span style="font-weight:400;">Possession in 14 days.</span></p>',
+      expected: "<p>Possession in 14 days.</p>",
+    },
+  ];
+
+  for (const { source, html, expected } of cases) {
+    it(`leaves out ${source}`, async () => {
+      const actual = await pasteHtml(html);
+      if (typeof expected === "string") assert.equal(actual, expected);
+      else assert.match(actual, expected);
+    });
+  }
+});
