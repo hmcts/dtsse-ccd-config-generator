@@ -474,21 +474,6 @@ class CcdEventTestSupportIntegrationTest {
   }
 
   @Test
-  void aStateTheEnumNoLongerHasIsGivenAsNoState() {
-    long reference = events.seed(TestState.Open, new TestCase("original"));
-
-    // A case can sit in a state since renamed or removed from the enum; its events must still run.
-    var started = callbacks.aboutToStart(CallbackRequest.builder()
-        .eventId("priorState")
-        .caseDetails(uk.gov.hmcts.reform.ccd.client.model.CaseDetails.builder()
-            .id(reference).caseTypeId(CASE_TYPE).state("Archived").data(Map.of("value", "original")).build())
-        .build(), CcdEventTestSupport.DEFAULT_AUTHORISATION, null);
-
-    assertThat(started.getErrors()).isNullOrEmpty();
-    assertThat(started.getData()).isEqualTo(new TestCase("started in null"));
-  }
-
-  @Test
   void externalHandlersAreGivenTheStateTheCaseWasInBeforeTheEvent() {
     long reference = events.seed(TestState.Open, new TestCase("original"));
     var event = events.external(reference, PRIOR_STATE);

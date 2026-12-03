@@ -11,7 +11,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -103,21 +102,11 @@ public class CcdCallbackExecutor {
         .handle(convertCaseDetails(request.getCaseDetails()));
   }
 
-  /**
-   * The case's state as CCD sent it: null when the event is creating the case, or when the state enum
-   * no longer has it, so an event can still run on a case left in such a state.
-   */
+  /** The case's state as CCD sent it, null when the event is creating the case. */
   private Object state(uk.gov.hmcts.reform.ccd.client.model.CaseDetails details) {
     String state = details.getState();
-    if (state == null || state.isBlank()) {
-      return null;
-    }
-    Optional<?> known = registry.getRequired(details.getCaseTypeId()).findState(state);
-    if (known.isEmpty()) {
-      log.warn("Case {} is in state {}, which {} does not have; its start handler is given no state",
-          details.getId(), state, registry.getRequired(details.getCaseTypeId()).getStateClass().getSimpleName());
-    }
-    return known.orElse(null);
+    return state == null || state.isBlank() ? null
+        : mapper.convertValue(state, registry.getRequired(details.getCaseTypeId()).getStateClass());
   }
 
   /**
