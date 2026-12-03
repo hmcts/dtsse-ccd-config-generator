@@ -3196,6 +3196,8 @@ public class TestWithCCD extends CftlibTest {
     @Order(19)
     @Test
     public void decentralisedSubmitHandlerCanOverrideEventMetadata() throws Exception {
+        var stateBefore = ccdApi.getCase(getAuthorisation("TEST_CASE_WORKER_USER@mailinator.com"),
+            getServiceAuth(), String.valueOf(caseRef)).getState();
         var start = ccdApi.startEvent(
             getAuthorisation("TEST_CASE_WORKER_USER@mailinator.com"),
             getServiceAuth(),
@@ -3210,6 +3212,9 @@ public class TestWithCCD extends CftlibTest {
             start.getToken(),
             caseRef
         );
+        // The start and submit handlers are each given the state the case is in before the event.
+        assertThat(start.getCaseDetails().getData().get("note"),
+            equalTo(DecentralisedOverrideEventMetadata.PRIOR_STATE_PREFIX + stateBefore));
 
         var response = HttpClientBuilder.create().build().execute(request);
         try {
@@ -3221,7 +3226,7 @@ public class TestWithCCD extends CftlibTest {
         assertLatestEventMetadata(
             DecentralisedOverrideEventMetadata.EVENT_ID,
             DecentralisedOverrideEventMetadata.METADATA_OVERRIDE_PREFIX + " summary",
-            DecentralisedOverrideEventMetadata.METADATA_OVERRIDE_PREFIX + " description"
+            DecentralisedOverrideEventMetadata.PRIOR_STATE_PREFIX + stateBefore
         );
     }
 

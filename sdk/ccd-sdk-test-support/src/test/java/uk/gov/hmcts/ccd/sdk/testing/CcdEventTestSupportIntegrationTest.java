@@ -459,6 +459,29 @@ class CcdEventTestSupportIntegrationTest {
     assertThat(result.supplementaryData()).containsEntry("source", "fixture");
   }
 
+  @Test
+  void handlersAreGivenTheStateTheCaseWasInBeforeTheEvent() {
+    long reference = events.seed(TestState.Open, new TestCase("original"));
+
+    var started = events.start(reference, "priorState").startExpectingSuccess();
+    var closed = started.edit(unchanged -> { }).submitExpectingSuccess();
+    var again = events.event(reference, "priorState", new TestCase("submitted")).submitExpectingSuccess();
+
+    assertThat(started.caseData().value()).isEqualTo("started in Open");
+    assertThat(closed.confirmationHeader()).isEqualTo("was Open");
+    assertThat(closed.state()).isEqualTo(TestState.Closed);
+    assertThat(again.confirmationHeader()).isEqualTo("was Closed");
+  }
+
+  @Test
+  void creationHasNoPriorState() {
+    var created = events.create("createPriorState", TestState.Open, new TestCase("submitted"))
+        .submitExpectingSuccess();
+
+    assertThat(created.confirmationHeader()).isEqualTo("was null");
+    assertThat(created.state()).isEqualTo(TestState.Open);
+  }
+
   record TestCase(String value) {
   }
 
@@ -635,6 +658,15 @@ class CcdEventTestSupportIntegrationTest {
               .state(TestState.Closed)
               .caseSecurityClassification(Classification.PRIVATE)
               .build()).forAllStates();
+          // Reports the state the case was in before the event, then closes it.
+          builder.decentralisedEvent("priorState", payload -> SubmitResponse.<TestState>builder()
+                  .confirmationHeader("was " + payload.state())
+                  .state(TestState.Closed)
+                  .build(),
+              payload -> new TestCase("started in " + payload.state())).forAllStates();
+          builder.decentralisedEvent("createPriorState", payload -> SubmitResponse.<TestState>builder()
+              .confirmationHeader("was " + payload.state())
+              .build()).initialState(TestState.Open);
           builder.event("legacy").forAllStates().aboutToSubmitCallback((details, before) ->
               AboutToStartOrSubmitResponse.<TestCase, TestState>builder()
                   .data(new TestCase("from callback"))
