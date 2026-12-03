@@ -64,6 +64,8 @@ public class MigrateDatabaseFunctionalTest {
       assertTrue(exists(connection, "ccd_data_migration.flyway_schema_history"));
       assertTrue(exists(connection, "bundling.flyway_schema_history"));
       assertTrue(exists(connection, "docweave.flyway_schema_history"));
+      assertTrue(exists(connection, "job_utils.flyway_schema_history"));
+      assertTrue(exists(connection, "bank_holidays.flyway_schema_history"));
       // The application's migration reads ccd.case_data, so it ran after the SDK's.
       assertTrue(exists(connection, "public.case_references"));
     }
