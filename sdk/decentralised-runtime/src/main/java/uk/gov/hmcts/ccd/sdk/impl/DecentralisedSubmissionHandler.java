@@ -29,6 +29,7 @@ class DecentralisedSubmissionHandler implements CaseSubmissionHandler {
 
   private final ResolvedConfigRegistry registry;
   private final ObjectMapper mapper;
+  private final CaseDataRepository caseDataRepository;
 
   @Override
   public CaseSubmissionHandlerResult apply(DecentralisedCaseEvent event, IdamService.User user) {
@@ -72,17 +73,22 @@ class DecentralisedSubmissionHandler implements CaseSubmissionHandler {
 
     // TODO: revisit when CCD resumes sending query params; referer header is absent at the moment.
     var urlParams = new LinkedMultiValueMap<String, String>();
+    // Read under the case lock the submission already holds, so it is the state this event changes.
+    Object state = caseDataRepository.findState(caseRef)
+        .map(stored -> mapper.convertValue(stored, registry.getRequired(caseType).getStateClass()))
+        .orElse(null);
 
     // An external event's handler is given its payload, never the case, so the case is not read.
     if (eventConfig.isExternal()) {
       JsonNode payloadField = data == null ? null : data.get(DecentralisedConfigBuilder.PAYLOAD_FIELD);
       Object submitted = readPayload(eventId, payloadField, eventConfig.getSubmitType());
-      return eventConfig.submit(new EventPayload(caseRef, null, urlParams, afterCommit), submitted,
+      return eventConfig.submit(new EventPayload(caseRef, null, urlParams, afterCommit, null, state), submitted,
           user.toExternalUser());
     }
 
     Object domainCaseData = mapper.convertValue(data, registry.getRequired(caseType).getCaseClass());
-    return eventConfig.submit(new EventPayload(caseRef, domainCaseData, urlParams, afterCommit), null, null);
+    return eventConfig.submit(new EventPayload(caseRef, domainCaseData, urlParams, afterCommit, null, state),
+        null, null);
   }
 
   /**
