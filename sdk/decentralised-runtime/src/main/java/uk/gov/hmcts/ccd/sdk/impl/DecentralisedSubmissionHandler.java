@@ -29,15 +29,15 @@ class DecentralisedSubmissionHandler implements CaseSubmissionHandler {
 
   private final ResolvedConfigRegistry registry;
   private final ObjectMapper mapper;
-  private final CaseDataRepository caseDataRepository;
 
   @Override
-  public CaseSubmissionHandlerResult apply(DecentralisedCaseEvent event, IdamService.User user) {
+  public CaseSubmissionHandlerResult apply(DecentralisedCaseEvent event, IdamService.User user,
+                                           Optional<CaseMetadata> lockedCase) {
     log.info("[submit-handler] Creating event '{}' for case reference: {}",
         event.getEventDetails().getEventId(), event.getCaseDetails().getReference());
 
     var afterCommit = new AfterCommit();
-    var outcome = prepareSubmitHandler(event, user, afterCommit);
+    var outcome = prepareSubmitHandler(event, user, afterCommit, lockedCase);
 
     if (outcome.getErrors() != null && !outcome.getErrors().isEmpty()) {
       throw new CallbackValidationException(outcome.getErrors(), outcome.getWarnings());
@@ -59,7 +59,7 @@ class DecentralisedSubmissionHandler implements CaseSubmissionHandler {
   }
 
   private SubmitResponse<?> prepareSubmitHandler(DecentralisedCaseEvent event, IdamService.User user,
-                                                 AfterCommit afterCommit) {
+                                                 AfterCommit afterCommit, Optional<CaseMetadata> lockedCase) {
     String caseType = event.getEventDetails().getCaseType();
     String eventId = event.getEventDetails().getEventId();
     Event<?, ?, ?> eventConfig = registry.getRequiredEvent(caseType, eventId);
@@ -73,9 +73,9 @@ class DecentralisedSubmissionHandler implements CaseSubmissionHandler {
 
     // TODO: revisit when CCD resumes sending query params; referer header is absent at the moment.
     var urlParams = new LinkedMultiValueMap<String, String>();
-    // Read under the case lock the submission already holds, so it is the state this event changes.
-    Object state = caseDataRepository.findState(caseRef)
-        .map(stored -> mapper.convertValue(stored, registry.getRequired(caseType).getStateClass()))
+    // The state as locked, so it is the state this event changes; none when the event creates the case.
+    Object state = lockedCase
+        .map(locked -> mapper.convertValue(locked.state(), registry.getRequired(caseType).getStateClass()))
         .orElse(null);
 
     // An external event's handler is given its payload, never the case, so the case is not read.

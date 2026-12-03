@@ -51,7 +51,7 @@ public class CaseSubmissionService {
               event.getCaseDetails().getReference(),
               idempotencyKey,
               startRevision,
-              () -> prepareSubmission(event, user, handler)
+              lockedCase -> prepareSubmission(event, user, handler, lockedCase)
           );
 
       if (transactionResult.replayed()) {
@@ -75,9 +75,10 @@ public class CaseSubmissionService {
   private CaseEventTransactionCoordinator.CaseEventWrite<Supplier<SubmitResponse<?>>> prepareSubmission(
       DecentralisedCaseEvent event,
       IdamService.User user,
-      CaseSubmissionHandler handler
+      CaseSubmissionHandler handler,
+      Optional<CaseMetadata> lockedCase
   ) {
-    var handlerResult = handler.apply(event, user);
+    var handlerResult = handler.apply(event, user, lockedCase);
     applyHandlerChanges(event, handlerResult);
 
     return new CaseEventTransactionCoordinator.CaseEventWrite<>(
