@@ -489,6 +489,18 @@ class CcdEventTestSupportIntegrationTest {
   }
 
   @Test
+  void externalHandlersAreGivenTheStateTheCaseWasInBeforeTheEvent() {
+    long reference = events.seed(TestState.Open, new TestCase("original"));
+    var event = events.external(reference, PRIOR_STATE);
+
+    assertThat(event.start()).isEqualTo(new Greeting("started in Open"));
+    var outcome = event.submitExpectingSuccess(new Reply("hello"));
+
+    assertThat(outcome.audit().summary()).isEqualTo("was Open");
+    assertThat(outcome.audit().description()).isEqualTo("true");
+  }
+
+  @Test
   void creationHasNoPriorState() {
     var created = events.create("createPriorState", TestState.Open, new TestCase("submitted"))
         .submitExpectingSuccess();
@@ -507,6 +519,9 @@ class CcdEventTestSupportIntegrationTest {
 
   // Has no start, so its frontend submits straight away.
   static final ExternalEventId<Void, Reply> WAVE = ExternalEventId.of("ext:wave", Reply.class);
+
+  static final ExternalEventId<Greeting, Reply> PRIOR_STATE =
+      ExternalEventId.of("ext:priorState", Greeting.class, Reply.class);
 
   record Reply(String text) {
   }
@@ -655,6 +670,11 @@ class CcdEventTestSupportIntegrationTest {
                     : ExternalStartResponse.started(new Greeting("hello " + name));
               });
           builder.externalEvent(WAVE, submit -> ExternalSubmitResponse.accepted("Waved", "Waved")).forAllStates();
+          // Reports the state the case was in before the event, as an enum constant.
+          builder.externalEvent(PRIOR_STATE, submit -> ExternalSubmitResponse.accepted(
+                  "was " + submit.state(), String.valueOf(submit.state() == TestState.Open)))
+              .forAllStates()
+              .onStart(start -> ExternalStartResponse.started(new Greeting("started in " + start.state())));
           // A decentralised event's start reads what the frontend said, such as the task it was started from.
           builder.decentralisedEvent("address", payload -> SubmitResponse.defaultResponse(),
               payload -> new TestCase(payload.clientContext().as(Addressee.class).map(Addressee::name)
