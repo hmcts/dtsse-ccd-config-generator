@@ -84,6 +84,7 @@ class AuditEventService {
       "ce.data",
       "and ce.id = :eventId"
   );
+  // Metadata only, like LOAD_HISTORY_SQL: CaseEventHistory promises never to load each event's case data.
   private static final String LOAD_HISTORY_OF_EVENT_TYPE_SQL = LOAD_HISTORY_SQL_TEMPLATE.formatted(
       "'{}'::jsonb",
       "and ce.event_id = :eventTypeId"

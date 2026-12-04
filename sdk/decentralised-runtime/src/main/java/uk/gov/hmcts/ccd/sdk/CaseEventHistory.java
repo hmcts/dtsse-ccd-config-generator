@@ -6,6 +6,9 @@ import java.util.List;
  * Looks up the events recorded against a case, as CCD's History tab shows them.
  *
  * <p>Inject this rather than querying the {@code ccd} schema, whose tables are internal to the SDK.
+ *
+ * <p>Only each event's metadata is read. The case data stored with each event is never loaded, so lookups stay
+ * cheap however large the case's history is.
  */
 public interface CaseEventHistory {
 
