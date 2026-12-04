@@ -146,6 +146,8 @@ import uk.gov.hmcts.ccd.sdk.CaseReindexingService;
 import uk.gov.hmcts.ccd.sdk.ActorAttribution;
 import uk.gov.hmcts.ccd.sdk.RetainAndDisposePolicy;
 import uk.gov.hmcts.ccd.sdk.SystemEventExecutionResult;
+import uk.gov.hmcts.ccd.sdk.CaseEventHistory;
+import uk.gov.hmcts.ccd.sdk.CaseHistoryEvent;
 import uk.gov.hmcts.ccd.sdk.SystemEventExecutor;
 import uk.gov.hmcts.ccd.sdk.SystemEventResult;
 import uk.gov.hmcts.ccd.sdk.retention.RetainAndDisposeProperties;
@@ -200,6 +202,9 @@ public class TestWithCCD extends CftlibTest {
 
     @Autowired
     private SystemEventExecutor systemEventExecutor;
+
+    @Autowired
+    private CaseEventHistory caseEventHistory;
 
     @Autowired
     private ExternalGreetingEvent greetingEvent;
@@ -618,6 +623,28 @@ public class TestWithCCD extends CftlibTest {
         Duration maxAllowedDeviation = Duration.ofMinutes(2);
         Duration timeDifference = Duration.between(actualCreatedInstant, nowUtc).abs();
         assertThat(timeDifference, is(lessThanOrEqualTo(maxAllowedDeviation)));
+
+        // Services can look up the same history without calling CCD
+        List<CaseHistoryEvent> history = caseEventHistory.events(caseRef);
+        assertThat(history, hasSize(auditEvents.size()));
+        for (int i = 0; i < history.size(); i++) {
+            var shown = (Map) auditEvents.get(i);
+            var event = history.get(i);
+            assertThat(event.id(), equalTo(((Number) shown.get("id")).longValue()));
+            assertThat(event.eventId(), equalTo(shown.get("event_id")));
+            assertThat(event.eventName(), equalTo(shown.get("event_name")));
+            assertThat(event.stateId(), equalTo(shown.get("state_id")));
+            assertThat(event.summary(), equalTo(shown.get("summary")));
+            assertThat(event.description(), equalTo(shown.get("description")));
+            assertThat(event.userFirstName(), equalTo(shown.get("user_first_name")));
+            assertThat(event.userLastName(), equalTo(shown.get("user_last_name")));
+            assertThat(event.createdDate(), equalTo(LocalDateTime.parse((String) shown.get("created_date"))));
+        }
+
+        var notes = caseEventHistory.events(caseRef, "caseworker-add-note");
+        assertThat(notes, not(empty()));
+        assertThat(notes, equalTo(history.stream().filter(e -> e.eventId().equals("caseworker-add-note")).toList()));
+        assertThat(caseEventHistory.events(caseRef, "no-such-event"), empty());
     }
 
     @Order(4)

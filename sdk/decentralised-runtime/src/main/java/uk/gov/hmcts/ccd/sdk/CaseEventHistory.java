@@ -1,0 +1,28 @@
+package uk.gov.hmcts.ccd.sdk;
+
+import java.util.List;
+
+/**
+ * Looks up the events recorded against a case, as CCD's History tab shows them.
+ *
+ * <p>Inject this rather than querying the {@code ccd} schema, whose tables are internal to the SDK.
+ */
+public interface CaseEventHistory {
+
+  /**
+   * The case's events, most recent first.
+   *
+   * @param caseReference the case's 16 digit reference
+   * @return the events, or none if the case does not exist
+   */
+  List<CaseHistoryEvent> events(long caseReference);
+
+  /**
+   * The case's events of one type, most recent first.
+   *
+   * @param caseReference the case's 16 digit reference
+   * @param eventId the event's id in the case type definition
+   * @return the events, or none if the case does not exist or has no such events
+   */
+  List<CaseHistoryEvent> events(long caseReference, String eventId);
+}
