@@ -1,5 +1,6 @@
 package uk.gov.hmcts.ccd.sdk.impl;
 
+import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -39,7 +40,8 @@ class CaseEventHistoryService implements CaseEventHistory {
         event.getStateName(),
         event.getSummary(),
         event.getDescription(),
-        event.getCreatedDate(),
+        // Recorded in UTC: ccd.case_event.created_date defaults to now() at time zone 'UTC'
+        event.getCreatedDate().toInstant(ZoneOffset.UTC),
         event.getUserId(),
         event.getUserFirstName(),
         event.getUserLastName(),

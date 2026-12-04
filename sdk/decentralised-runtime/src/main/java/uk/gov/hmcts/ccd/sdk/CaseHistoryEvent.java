@@ -1,6 +1,6 @@
 package uk.gov.hmcts.ccd.sdk;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 /**
  * An event recorded against a case.
@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
  * @param stateName the name of that state
  * @param summary the event's summary
  * @param description the event's description, shown in History as its comment
- * @param createdDate when the event was recorded, in UTC
+ * @param createdAt when the event was recorded
  * @param userId the IDAM id of the user the event is attributed to
  * @param userFirstName that user's first name
  * @param userLastName that user's last name
@@ -28,7 +28,7 @@ public record CaseHistoryEvent(
     String stateName,
     String summary,
     String description,
-    LocalDateTime createdDate,
+    Instant createdAt,
     String userId,
     String userFirstName,
     String userLastName,

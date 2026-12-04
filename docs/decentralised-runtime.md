@@ -115,7 +115,7 @@ List<CaseHistoryEvent> notes = caseEventHistory.events(caseReference, List.of("c
 ```
 
 Each `CaseHistoryEvent` carries the event's id, event id and name, the resulting state, its summary and description, when
-it was recorded (UTC) and the user it is attributed to, including any proxy. Only event metadata is read: the case data
+it was recorded (an `Instant`) and the user it is attributed to, including any proxy. Only event metadata is read: the case data
 stored with each event is never loaded, so lookups stay cheap however long the history is.
 
 ### Optimistic locking of legacy JSON blobs
