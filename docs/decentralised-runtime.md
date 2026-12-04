@@ -100,7 +100,7 @@ is not included in the callback response JSON returned to CCD.
 
 ### Reading event history
 
-Services can look up a case's events, as CCD's History tab shows them, by injecting `CaseEventHistory` (in
+Services can look up a case's events by injecting `CaseEventHistory` (in
 `sdk/decentralised-runtime`). Use it rather than querying `ccd.case_event`, whose schema is internal to the SDK.
 
 ```java
@@ -116,7 +116,8 @@ List<CaseHistoryEvent> notes = caseEventHistory.eventMetadata(caseReference, Lis
 
 Each `CaseHistoryEvent` carries the event's id, event id and name, the resulting state, its summary and description, when
 it was recorded (an `Instant`) and the user it is attributed to, including any proxy. Only event metadata is read: the case data
-stored with each event is never loaded, so lookups stay cheap however long the history is.
+stored with each event is never loaded, so lookups stay cheap however long the history is. Every event is returned:
+unlike CCD's History, no access filtering such as security classification is applied.
 
 ### Optimistic locking of legacy JSON blobs
 

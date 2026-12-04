@@ -3,6 +3,7 @@ package uk.gov.hmcts.ccd.sdk.impl;
 import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.decentralised.dto.DecentralisedAuditEvent;
@@ -22,6 +23,7 @@ class CaseEventHistoryService implements CaseEventHistory {
 
   @Override
   public List<CaseHistoryEvent> eventMetadata(long caseReference, Collection<String> eventIds) {
+    Objects.requireNonNull(eventIds, "eventIds");
     if (eventIds.isEmpty()) {
       return List.of();
     }

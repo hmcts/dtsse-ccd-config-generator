@@ -648,11 +648,15 @@ public class TestWithCCD extends CftlibTest {
         var ids = history.stream().map(CaseHistoryEvent::id).toList();
         assertThat(ids, equalTo(ids.stream().distinct().sorted(Comparator.reverseOrder()).toList()));
 
+        // Filtering drops the creation event and keeps the notes, newest first
+        var notes = caseEventHistory.eventMetadata(caseRef, List.of("caseworker-add-note"));
+        assertThat(notes, hasSize(2));
+        assertThat(notes, equalTo(history.stream().filter(e -> e.eventId().equals("caseworker-add-note")).toList()));
+        assertThat(history.stream().map(CaseHistoryEvent::eventId).toList(), hasItem("create-test-application"));
+
         var noteAndCreation = Set.of("caseworker-add-note", "create-test-application");
-        var filtered = caseEventHistory.eventMetadata(caseRef, noteAndCreation);
-        assertThat(filtered.stream().map(CaseHistoryEvent::eventId).distinct().toList(),
-            containsInAnyOrder(noteAndCreation.toArray()));
-        assertThat(filtered, equalTo(history.stream().filter(e -> noteAndCreation.contains(e.eventId())).toList()));
+        assertThat(caseEventHistory.eventMetadata(caseRef, noteAndCreation),
+            equalTo(history.stream().filter(e -> noteAndCreation.contains(e.eventId())).toList()));
         assertThat(caseEventHistory.eventMetadata(caseRef, List.of("no-such-event")), empty());
         assertThat(caseEventHistory.eventMetadata(caseRef, List.of()), empty());
     }
