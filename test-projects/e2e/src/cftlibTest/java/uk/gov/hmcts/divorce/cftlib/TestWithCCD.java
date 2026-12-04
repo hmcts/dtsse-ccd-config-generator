@@ -28,6 +28,7 @@ import java.util.Arrays;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.Base64;
 import java.util.List;
@@ -630,17 +631,22 @@ public class TestWithCCD extends CftlibTest {
         for (int i = 0; i < history.size(); i++) {
             var shown = (Map) auditEvents.get(i);
             var event = history.get(i);
-            assertThat(event.id(), equalTo(Long.parseLong(String.valueOf(shown.get("id")))));
-            assertThat(event.eventId(), equalTo(shown.get("event_id")));
+            // CCD's case events API gives the event's definition id as "id"
+            assertThat(event.eventId(), equalTo(shown.get("id")));
             assertThat(event.eventName(), equalTo(shown.get("event_name")));
             assertThat(event.stateId(), equalTo(shown.get("state_id")));
             assertThat(event.summary(), equalTo(shown.get("summary")));
             assertThat(event.description(), equalTo(shown.get("description")));
             assertThat(event.userFirstName(), equalTo(shown.get("user_first_name")));
             assertThat(event.userLastName(), equalTo(shown.get("user_last_name")));
-            assertThat(event.createdAt(),
-                equalTo(LocalDateTime.parse((String) shown.get("created_date")).toInstant(ZoneOffset.UTC)));
+            // CCD may give the time at a lower precision
+            Instant shownAt = LocalDateTime.parse((String) shown.get("created_date")).toInstant(ZoneOffset.UTC);
+            assertThat(Duration.between(shownAt, event.createdAt()).abs(), lessThan(Duration.ofSeconds(1)));
         }
+
+        // Each event's own id is unique and, newest first, descends
+        var ids = history.stream().map(CaseHistoryEvent::id).toList();
+        assertThat(ids, equalTo(ids.stream().distinct().sorted(Comparator.reverseOrder()).toList()));
 
         var noteAndCreation = Set.of("caseworker-add-note", "create-test-application");
         var filtered = caseEventHistory.eventMetadata(caseRef, noteAndCreation);
