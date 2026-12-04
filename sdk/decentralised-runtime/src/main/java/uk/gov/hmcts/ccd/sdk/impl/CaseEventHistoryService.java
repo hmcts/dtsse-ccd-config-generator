@@ -40,7 +40,8 @@ class CaseEventHistoryService implements CaseEventHistory {
         event.getStateName(),
         event.getSummary(),
         event.getDescription(),
-        // Recorded in UTC: ccd.case_event.created_date defaults to now() at time zone 'UTC'
+        // Taken as UTC, as History does. Rows written before the column defaulted to UTC time may hold the
+        // database session's local time instead.
         event.getCreatedDate().toInstant(ZoneOffset.UTC),
         event.getUserId(),
         event.getUserFirstName(),

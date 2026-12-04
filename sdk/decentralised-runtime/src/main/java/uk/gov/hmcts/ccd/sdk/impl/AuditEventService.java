@@ -335,7 +335,8 @@ class AuditEventService {
     auditEvent.setCaseTypeVersion(rs.getInt("case_type_version"));
     auditEvent.setStateId(rs.getString("state_id"));
     auditEvent.setStateName(rs.getString("state_name"));
-    auditEvent.setCreatedDate(rs.getTimestamp("created_date").toLocalDateTime());
+    // Read as stored: going through Timestamp applies the JVM's time zone and shifts times in a DST gap
+    auditEvent.setCreatedDate(rs.getObject("created_date", LocalDateTime.class));
     auditEvent.setProxiedBy(rs.getString("proxied_by"));
     auditEvent.setProxiedByFirstName(rs.getString("proxied_by_first_name"));
     auditEvent.setProxiedByLastName(rs.getString("proxied_by_last_name"));
