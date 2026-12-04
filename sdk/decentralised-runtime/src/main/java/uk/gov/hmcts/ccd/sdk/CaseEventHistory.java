@@ -1,5 +1,6 @@
 package uk.gov.hmcts.ccd.sdk;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -21,11 +22,11 @@ public interface CaseEventHistory {
   List<CaseHistoryEvent> events(long caseReference);
 
   /**
-   * The case's events of one type, most recent first.
+   * The case's events of the given types, most recent first.
    *
    * @param caseReference the case's 16 digit reference
-   * @param eventId the event's id in the case type definition
-   * @return the events, or none if the case does not exist or has no such events
+   * @param eventIds the events' ids in the case type definition
+   * @return the events, or none if the case does not exist, has no such events or no ids are given
    */
-  List<CaseHistoryEvent> events(long caseReference, String eventId);
+  List<CaseHistoryEvent> events(long caseReference, Collection<String> eventIds);
 }

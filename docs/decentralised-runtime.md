@@ -110,8 +110,8 @@ private CaseEventHistory caseEventHistory;
 // Every event on the case, most recent first
 List<CaseHistoryEvent> history = caseEventHistory.events(caseReference);
 
-// Only one event type, most recent first
-List<CaseHistoryEvent> notes = caseEventHistory.events(caseReference, "caseworker-add-note");
+// Only the given event types, most recent first. No ids gives no events.
+List<CaseHistoryEvent> notes = caseEventHistory.events(caseReference, List.of("caseworker-add-note"));
 ```
 
 Each `CaseHistoryEvent` carries the event's id, event id and name, the resulting state, its summary and description, when
