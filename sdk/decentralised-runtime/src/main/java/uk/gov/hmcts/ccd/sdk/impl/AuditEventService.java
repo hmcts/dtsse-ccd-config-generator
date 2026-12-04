@@ -84,6 +84,10 @@ class AuditEventService {
       "ce.data",
       "and ce.id = :eventId"
   );
+  private static final String LOAD_HISTORY_OF_EVENT_TYPE_SQL = LOAD_HISTORY_SQL_TEMPLATE.formatted(
+      "'{}'::jsonb",
+      "and ce.event_id = :eventTypeId"
+  );
 
   private final NamedParameterJdbcTemplate ndb;
   private final ObjectMapper defaultMapper;
@@ -106,6 +110,14 @@ class AuditEventService {
 
   public List<DecentralisedAuditEvent> loadHistory(long caseRef) {
     return ndb.query(LOAD_HISTORY_SQL, Map.of("caseRef", caseRef), this::mapAuditEvent);
+  }
+
+  public List<DecentralisedAuditEvent> loadHistory(long caseRef, String eventTypeId) {
+    return ndb.query(
+        LOAD_HISTORY_OF_EVENT_TYPE_SQL,
+        Map.of("caseRef", caseRef, "eventTypeId", eventTypeId),
+        this::mapAuditEvent
+    );
   }
 
   public DecentralisedAuditEvent loadHistoryEvent(long caseRef, long eventId) {
