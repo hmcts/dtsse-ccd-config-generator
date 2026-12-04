@@ -8,7 +8,8 @@ import java.util.List;
  *
  * <p>Inject this rather than querying the {@code ccd} schema, whose tables are internal to the SDK.
  *
- * <p>Every event is returned: unlike CCD's History, no access filtering such as security classification is applied.
+ * <p>This is a system-level API. Every event is returned with no access checks, unlike CCD's History, so a service
+ * that shows these events to users is responsible for deciding which of them each user may see.
  *
  * <p>Only each event's metadata is read. The case data stored with each event is never loaded, so lookups stay
  * cheap however large the case's history is.
