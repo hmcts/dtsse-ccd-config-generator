@@ -638,7 +638,8 @@ public class TestWithCCD extends CftlibTest {
             assertThat(event.description(), equalTo(shown.get("description")));
             assertThat(event.userFirstName(), equalTo(shown.get("user_first_name")));
             assertThat(event.userLastName(), equalTo(shown.get("user_last_name")));
-            assertThat(event.createdDate(), equalTo(LocalDateTime.parse((String) shown.get("created_date"))));
+            assertThat(event.createdAt(),
+                equalTo(LocalDateTime.parse((String) shown.get("created_date")).toInstant(ZoneOffset.UTC)));
         }
 
         var noteAndCreation = Set.of("caseworker-add-note", "create-test-application");
