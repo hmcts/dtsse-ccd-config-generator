@@ -98,6 +98,30 @@ return SubmitResponse.<State>builder()
 `EventMetadata` is consumed by the decentralised runtime when it writes `ccd.case_event`. It is SDK-internal metadata and
 is not included in the callback response JSON returned to CCD.
 
+### Reading event history
+
+Services can look up a case's events by injecting `CaseEventHistory` (in
+`sdk/decentralised-runtime`). Use it rather than querying `ccd.case_event`, whose schema is internal to the SDK.
+
+```java
+@Autowired
+private CaseEventHistory caseEventHistory;
+
+// Every event on the case, most recent first
+List<CaseHistoryEvent> history = caseEventHistory.eventMetadata(caseReference);
+
+// Only the given event types, most recent first. No ids gives no events.
+List<CaseHistoryEvent> notes = caseEventHistory.eventMetadata(caseReference, List.of("caseworker-add-note"));
+```
+
+Each `CaseHistoryEvent` carries the event's id, event id and name, the resulting state, its summary and description, when
+it was recorded (an `Instant`) and the user it is attributed to, including any proxy. Only event metadata is read: the case data
+stored with each event is never loaded, so lookups stay cheap however long the history is.
+
+This is a system-level API: every event is returned with no access checks, unlike CCD's History, which filters events by
+the user's security classification. A service that shows these events to users is responsible for authorising what each
+user may see.
+
 ### Optimistic locking of legacy JSON blobs
 
 The SDK implements optimistic locking on the legacy JSON blob in `ccd.case_data` via the `version` column.
