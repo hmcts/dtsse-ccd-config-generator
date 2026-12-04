@@ -116,8 +116,11 @@ List<CaseHistoryEvent> notes = caseEventHistory.eventMetadata(caseReference, Lis
 
 Each `CaseHistoryEvent` carries the event's id, event id and name, the resulting state, its summary and description, when
 it was recorded (an `Instant`) and the user it is attributed to, including any proxy. Only event metadata is read: the case data
-stored with each event is never loaded, so lookups stay cheap however long the history is. Every event is returned:
-unlike CCD's History, no access filtering such as security classification is applied.
+stored with each event is never loaded, so lookups stay cheap however long the history is.
+
+This is a system-level API: every event is returned with no access checks, unlike CCD's History, which filters events by
+the user's security classification. A service that shows these events to users is responsible for authorising what each
+user may see.
 
 ### Optimistic locking of legacy JSON blobs
 
