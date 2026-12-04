@@ -22,10 +22,21 @@ function trimTrailingNonBreakingSpaces(container: HTMLElement): void {
   }
 }
 
+/**
+ * Word for the web copies each list item in a wrapper of its own, naming its
+ * list and level, so numbering restarts at every item. Joins items of the same
+ * list into one, nesting deeper levels under the item before them. A wrapper
+ * may hold several items; each is placed in turn so none is lost.
+ */
 function normalizeWordLists(container: HTMLElement): void {
   let listId: string | undefined;
   let rootList: HTMLOListElement | HTMLUListElement | undefined;
   const parentByLevel = new Map<number, HTMLLIElement>();
+  const reset = (): void => {
+    listId = undefined;
+    rootList = undefined;
+    parentByLevel.clear();
+  };
 
   for (const wrapper of [...container.children]) {
     const list = wrapper.matches("ol, ul")
@@ -33,54 +44,149 @@ function normalizeWordLists(container: HTMLElement): void {
       : wrapper.querySelector<HTMLOListElement | HTMLUListElement>(
         ":scope > ol, :scope > ul",
       );
-    const item = list?.querySelector<HTMLLIElement>(":scope > li");
-    const itemListId = item?.dataset.listid;
-    const level = Number(item?.dataset.ariaLevel);
+    const items = list
+      ? [...list.querySelectorAll<HTMLLIElement>(":scope > li")]
+      : [];
 
-    if (!list || !item || !itemListId || !Number.isInteger(level) || level < 1) {
-      listId = undefined;
-      rootList = undefined;
-      parentByLevel.clear();
+    if (!list || items.length === 0) {
+      reset();
       continue;
     }
 
-    if (level === 1) {
-      if (itemListId === listId && rootList) {
-        rootList.append(item);
-        wrapper.remove();
-      } else {
-        listId = itemListId;
-        rootList = list;
+    // Wording beside the list in its wrapper reads between its items and
+    // those of the wrappers around it, so the list is not joined across it.
+    const wording = (side: "previousSibling" | "nextSibling"): boolean => {
+      if (wrapper === list) return false;
+      for (let node = list[side]; node; node = node[side]) {
+        if (node.nodeType !== 8 && node.textContent?.trim()) return true;
       }
-    } else {
-      const parent = itemListId === listId
-        ? parentByLevel.get(level - 1)
-        : undefined;
-      if (!parent) {
-        listId = undefined;
-        rootList = undefined;
-        parentByLevel.clear();
+      return false;
+    };
+    if (wording("previousSibling")) reset();
+
+    for (const item of items) {
+      const itemListId = item.dataset.listid;
+      const level = Number(item.dataset.ariaLevel);
+
+      if (!itemListId || !Number.isInteger(level) || level < 1) {
+        reset();
         continue;
       }
 
-      let nestedList = parent.querySelector<
-        HTMLOListElement | HTMLUListElement
-      >(":scope > ol, :scope > ul");
-      if (!nestedList) {
-        nestedList = list.cloneNode(false) as
-          | HTMLOListElement
-          | HTMLUListElement;
-        nestedList.removeAttribute("start");
-        parent.append(nestedList);
+      if (level === 1) {
+        if (itemListId === listId && rootList) {
+          if (item.parentElement !== rootList) rootList.append(item);
+        } else {
+          listId = itemListId;
+          rootList = list;
+        }
+      } else {
+        const parent = itemListId === listId
+          ? parentByLevel.get(level - 1)
+          : undefined;
+        if (!parent) {
+          reset();
+          continue;
+        }
+
+        let nestedList = parent.querySelector<
+          HTMLOListElement | HTMLUListElement
+        >(":scope > ol, :scope > ul");
+        if (!nestedList) {
+          nestedList = list.cloneNode(false) as
+            | HTMLOListElement
+            | HTMLUListElement;
+          nestedList.removeAttribute("start");
+          parent.append(nestedList);
+        }
+        nestedList.append(item);
       }
-      nestedList.append(item);
-      wrapper.remove();
+
+      for (const existingLevel of parentByLevel.keys()) {
+        if (existingLevel >= level) parentByLevel.delete(existingLevel);
+      }
+      parentByLevel.set(level, item);
     }
 
-    for (const existingLevel of parentByLevel.keys()) {
-      if (existingLevel >= level) parentByLevel.delete(existingLevel);
+    if (wording("nextSibling")) reset();
+    if (!list.querySelector(":scope > li")) {
+      if (wrapper === list || !wrapper.textContent?.trim()) wrapper.remove();
+      else list.remove();
     }
-    parentByLevel.set(level, item);
+  }
+}
+
+const isList = (node: Node): node is HTMLOListElement | HTMLUListElement =>
+  node.nodeName === "OL" || node.nodeName === "UL";
+
+/**
+ * A list item whose own wording is gone but which still holds subclauses
+ * gives them to the item before it, as Word does when a deletion is accepted.
+ * With no item before it, they take its place.
+ */
+function rehomeSubclauses(item: Element): void {
+  const nodes = [...item.childNodes];
+  if (nodes.some((node) => !isList(node) && node.textContent?.trim())) return;
+
+  const before = item.previousElementSibling;
+  for (const list of nodes.filter(isList)) {
+    const last = before?.lastElementChild;
+    if (!before) item.before(...list.children);
+    else if (last?.nodeName === list.nodeName) last.append(...list.children);
+    else before.append(list);
+  }
+  item.remove();
+}
+
+/**
+ * Leaves out wording the source marks as deleted: tracked deletions and
+ * struck-through text. An order has no struck-through wording, so keeping it
+ * would make superseded wording read as part of the order. A paragraph or
+ * list item left with no wording goes too, rather than stay as a blank clause.
+ * Returns whether anything was left out.
+ */
+function removeDeletedText(container: HTMLElement): boolean {
+  let removed = false;
+  for (const element of container.querySelectorAll<HTMLElement>(
+    "del, s, strike, .msoDel, [style*='line-through' i]",
+  )) {
+    const { textDecoration, textDecorationLine } = element.style;
+    if (
+      !element.matches("del, s, strike, .msoDel")
+      && !/(?<![\w-])line-through(?![\w-])/iu
+        .test(`${textDecoration} ${textDecorationLine}`)
+    ) {
+      continue;
+    }
+
+    let emptied: Element = element;
+    while (
+      emptied.parentElement
+      && emptied.parentElement !== container
+      && emptied.parentElement.textContent!.trim() === emptied.textContent!.trim()
+    ) {
+      emptied = emptied.parentElement;
+    }
+    const parent = emptied.parentElement;
+    element.remove();
+    // Keep whitespace outside the deletion when dropping its empty wrappers.
+    if (emptied !== element) emptied.replaceWith(emptied.textContent!);
+    removed = true;
+    if (parent?.nodeName === "LI") rehomeSubclauses(parent);
+  }
+  return removed;
+}
+
+/** Cleans rich text from a clipboard or stored wording before it is parsed. */
+export function normalizeRichText(container: HTMLElement): void {
+  // Blank paragraphs around wording that was all deleted are not a paste of
+  // blank paragraphs.
+  if (removeDeletedText(container) && !container.textContent?.trim()) {
+    container.replaceChildren();
+  }
+  if (container.querySelector("li[data-listid][data-aria-level]")) {
+    trimTrailingNonBreakingSpaces(container);
+    normalizeWordLists(container);
   }
 }
 
@@ -90,14 +196,12 @@ export function createClipboardPlugin(): Plugin {
       transformPastedHTML(html, view) {
         const container = view.dom.ownerDocument.createElement("div");
         container.innerHTML = html;
-
-        if (container.querySelector("li[data-listid][data-aria-level]")) {
-          trimTrailingNonBreakingSpaces(container);
-          normalizeWordLists(container);
-        }
-
+        normalizeRichText(container);
         return container.innerHTML;
       },
+      // A paste holding nothing, as when all its wording was deleted, would
+      // otherwise replace the selection with nothing.
+      handlePaste: (_view, _event, slice) => slice.size === 0,
     },
   });
 }

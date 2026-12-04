@@ -19,6 +19,7 @@ import {
   assertCurrentDocumentMatchesGenerated,
   assertValidGeneratedDocument,
 } from "./invariants.js";
+import { normalizeRichText } from "./clipboard.js";
 import { reconcileDocument } from "./reconciliation.js";
 import { editorSchema } from "./schema.js";
 import { type DocWeaveSnapshot, readSnapshot } from "./snapshot.js";
@@ -317,6 +318,7 @@ export function createDocEditorController(
       const container = ownerDocument.implementation
         .createHTMLDocument("").body;
       container.innerHTML = html;
+      normalizeRichText(container);
       const document = ProseMirrorDOMParser.fromSchema(editorSchema)
         .parse(container);
       if (!document.textContent.trim()) return false;

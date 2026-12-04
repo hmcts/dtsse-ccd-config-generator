@@ -98,6 +98,29 @@ describe("inserting rich text", () => {
     ]);
   });
 
+  it("leaves out struck-through and tracked-deleted wording", () => {
+    const { snapshot } = insertHtml(
+      "<p>Pay <s>£500</s> <strong>£50</strong> by <del>Monday</del><ins>Friday</ins>.</p>",
+    );
+
+    assert.match(renderHtml(snapshot), /<p>Pay <strong>£50<\/strong> by Friday\.<\/p>/u);
+  });
+
+  it("preserves whitespace around deleted wording in inline wrappers", () => {
+    const { snapshot } = insertHtml(
+      "<p>The<span> <del>old</del> </span>defendant must pay.</p>",
+    );
+
+    assert.match(renderHtml(snapshot), /<p>The defendant must pay\.<\/p>/u);
+  });
+
+  it("inserts nothing when the rich text is all deleted wording", () => {
+    const controller = createDocEditor();
+    controller.render(order());
+
+    assert.equal(controller.insertHtml("<p><s>Possession forthwith.</s></p>", { at: "end", ownerDocument }), false);
+  });
+
   it("inserts nothing when the rich text holds no text", () => {
     for (const html of ["", "<p></p>", "<p> </p><p><br></p>"]) {
       const controller = createDocEditor();
