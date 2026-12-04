@@ -8,7 +8,6 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Collections;
@@ -367,9 +366,7 @@ class AuditEventService {
   }
 
   private InsertedAuditEvent mapInsertedAuditEvent(ResultSet rs, int rowNum) throws SQLException {
-    Timestamp created = rs.getTimestamp("created_date");
-    LocalDateTime createdDate = created.toLocalDateTime();
-    return new InsertedAuditEvent(rs.getLong("id"), createdDate);
+    return new InsertedAuditEvent(rs.getLong("id"), rs.getObject("created_date", LocalDateTime.class));
   }
 
   private record InsertedAuditEvent(long id, LocalDateTime createdDate) {}

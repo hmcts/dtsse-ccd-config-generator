@@ -4,9 +4,11 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * Looks up the events recorded against a case, as CCD's History tab shows them.
+ * Looks up the events recorded against a case.
  *
  * <p>Inject this rather than querying the {@code ccd} schema, whose tables are internal to the SDK.
+ *
+ * <p>Every event is returned: unlike CCD's History, no access filtering such as security classification is applied.
  *
  * <p>Only each event's metadata is read. The case data stored with each event is never loaded, so lookups stay
  * cheap however large the case's history is.
@@ -25,7 +27,7 @@ public interface CaseEventHistory {
    * The case's events of the given types, most recent first.
    *
    * @param caseReference the case's 16 digit reference
-   * @param eventIds the events' ids in the case type definition
+   * @param eventIds the events' ids in the case type definition, not null
    * @return the events, or none if the case does not exist, has no such events or no ids are given
    */
   List<CaseHistoryEvent> eventMetadata(long caseReference, Collection<String> eventIds);
