@@ -630,7 +630,7 @@ public class TestWithCCD extends CftlibTest {
         for (int i = 0; i < history.size(); i++) {
             var shown = (Map) auditEvents.get(i);
             var event = history.get(i);
-            assertThat(event.id(), equalTo(((Number) shown.get("id")).longValue()));
+            assertThat(event.id(), equalTo(Long.parseLong(String.valueOf(shown.get("id")))));
             assertThat(event.eventId(), equalTo(shown.get("event_id")));
             assertThat(event.eventName(), equalTo(shown.get("event_name")));
             assertThat(event.stateId(), equalTo(shown.get("state_id")));
