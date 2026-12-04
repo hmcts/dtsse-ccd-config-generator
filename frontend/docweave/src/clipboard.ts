@@ -168,7 +168,9 @@ function removeDeletedText(container: HTMLElement): boolean {
       emptied = emptied.parentElement;
     }
     const parent = emptied.parentElement;
-    emptied.remove();
+    element.remove();
+    // Keep whitespace outside the deletion when dropping its empty wrappers.
+    if (emptied !== element) emptied.replaceWith(emptied.textContent!);
     removed = true;
     if (parent?.nodeName === "LI") rehomeSubclauses(parent);
   }

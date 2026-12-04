@@ -106,6 +106,14 @@ describe("inserting rich text", () => {
     assert.match(renderHtml(snapshot), /<p>Pay <strong>£50<\/strong> by Friday\.<\/p>/u);
   });
 
+  it("preserves whitespace around deleted wording in inline wrappers", () => {
+    const { snapshot } = insertHtml(
+      "<p>The<span> <del>old</del> </span>defendant must pay.</p>",
+    );
+
+    assert.match(renderHtml(snapshot), /<p>The defendant must pay\.<\/p>/u);
+  });
+
   it("inserts nothing when the rich text is all deleted wording", () => {
     const controller = createDocEditor();
     controller.render(order());

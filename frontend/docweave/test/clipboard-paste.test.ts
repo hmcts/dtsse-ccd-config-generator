@@ -301,9 +301,20 @@ describe("pasting deleted wording", () => {
     },
   ];
 
+  it("preserves whitespace outside deleted wording in inline wrappers", async () => {
+    const html = await pasteHtml(
+      "<p>The<span> <del>old</del> </span>defendant must pay.</p>" +
+        "<p>The<span> <strong><s>old</s></strong></span>defendant must pay.</p>" +
+        "<p>The<span><del>old</del> </span>defendant must pay.</p>",
+    );
+
+    assert.equal(html, "<p>The defendant must pay.</p>".repeat(3));
+  });
+
   it("leaves no blank paragraph or clause where all the wording was deleted", async () => {
     const html = await pasteHtml(
       "<p>Upon hearing counsel</p><p><del>Upon reading the file</del></p>" +
+        "<p><span> <del>Upon reading the evidence</del> </span></p>" +
         "<ol><li><p>Pay £50.</p></li><li><p><s>Costs reserved.</s> </p></li><li><p>Liberty to apply.</p></li></ol>",
     );
 
