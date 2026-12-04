@@ -12,7 +12,7 @@ import java.time.Instant;
  * @param stateName the name of that state
  * @param summary the event's summary
  * @param description the event's description, shown in History as its comment
- * @param createdAt when the event was recorded
+ * @param createdAt when the event was recorded, reading the stored time as UTC as CCD's History does
  * @param userId the IDAM id of the user the event is attributed to
  * @param userFirstName that user's first name
  * @param userLastName that user's last name
