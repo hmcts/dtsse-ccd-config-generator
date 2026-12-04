@@ -1,5 +1,6 @@
 package uk.gov.hmcts.ccd.sdk.impl;
 
+import java.util.Collection;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,8 +20,11 @@ class CaseEventHistoryService implements CaseEventHistory {
   }
 
   @Override
-  public List<CaseHistoryEvent> events(long caseReference, String eventId) {
-    return auditEventService.loadHistory(caseReference, eventId).stream()
+  public List<CaseHistoryEvent> events(long caseReference, Collection<String> eventIds) {
+    if (eventIds.isEmpty()) {
+      return List.of();
+    }
+    return auditEventService.loadHistory(caseReference, eventIds).stream()
         .map(CaseEventHistoryService::toEvent)
         .toList();
   }

@@ -10,6 +10,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -85,9 +86,9 @@ class AuditEventService {
       "and ce.id = :eventId"
   );
   // Metadata only, like LOAD_HISTORY_SQL: CaseEventHistory promises never to load each event's case data.
-  private static final String LOAD_HISTORY_OF_EVENT_TYPE_SQL = LOAD_HISTORY_SQL_TEMPLATE.formatted(
+  private static final String LOAD_HISTORY_OF_EVENT_TYPES_SQL = LOAD_HISTORY_SQL_TEMPLATE.formatted(
       "'{}'::jsonb",
-      "and ce.event_id = :eventTypeId"
+      "and ce.event_id in (:eventTypeIds)"
   );
 
   private final NamedParameterJdbcTemplate ndb;
@@ -113,10 +114,10 @@ class AuditEventService {
     return ndb.query(LOAD_HISTORY_SQL, Map.of("caseRef", caseRef), this::mapAuditEvent);
   }
 
-  public List<DecentralisedAuditEvent> loadHistory(long caseRef, String eventTypeId) {
+  public List<DecentralisedAuditEvent> loadHistory(long caseRef, Collection<String> eventTypeIds) {
     return ndb.query(
-        LOAD_HISTORY_OF_EVENT_TYPE_SQL,
-        Map.of("caseRef", caseRef, "eventTypeId", eventTypeId),
+        LOAD_HISTORY_OF_EVENT_TYPES_SQL,
+        Map.of("caseRef", caseRef, "eventTypeIds", eventTypeIds),
         this::mapAuditEvent
     );
   }

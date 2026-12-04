@@ -641,10 +641,13 @@ public class TestWithCCD extends CftlibTest {
             assertThat(event.createdDate(), equalTo(LocalDateTime.parse((String) shown.get("created_date"))));
         }
 
-        var notes = caseEventHistory.events(caseRef, "caseworker-add-note");
-        assertThat(notes, not(empty()));
-        assertThat(notes, equalTo(history.stream().filter(e -> e.eventId().equals("caseworker-add-note")).toList()));
-        assertThat(caseEventHistory.events(caseRef, "no-such-event"), empty());
+        var noteAndCreation = Set.of("caseworker-add-note", "create-test-application");
+        var filtered = caseEventHistory.events(caseRef, noteAndCreation);
+        assertThat(filtered.stream().map(CaseHistoryEvent::eventId).distinct().toList(),
+            containsInAnyOrder(noteAndCreation.toArray()));
+        assertThat(filtered, equalTo(history.stream().filter(e -> noteAndCreation.contains(e.eventId())).toList()));
+        assertThat(caseEventHistory.events(caseRef, List.of("no-such-event")), empty());
+        assertThat(caseEventHistory.events(caseRef, List.of()), empty());
     }
 
     @Order(4)
