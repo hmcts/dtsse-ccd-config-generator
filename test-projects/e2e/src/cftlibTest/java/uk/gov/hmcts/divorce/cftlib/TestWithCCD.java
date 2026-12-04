@@ -625,7 +625,7 @@ public class TestWithCCD extends CftlibTest {
         assertThat(timeDifference, is(lessThanOrEqualTo(maxAllowedDeviation)));
 
         // Services can look up the same history without calling CCD
-        List<CaseHistoryEvent> history = caseEventHistory.events(caseRef);
+        List<CaseHistoryEvent> history = caseEventHistory.eventMetadata(caseRef);
         assertThat(history, hasSize(auditEvents.size()));
         for (int i = 0; i < history.size(); i++) {
             var shown = (Map) auditEvents.get(i);
@@ -643,12 +643,12 @@ public class TestWithCCD extends CftlibTest {
         }
 
         var noteAndCreation = Set.of("caseworker-add-note", "create-test-application");
-        var filtered = caseEventHistory.events(caseRef, noteAndCreation);
+        var filtered = caseEventHistory.eventMetadata(caseRef, noteAndCreation);
         assertThat(filtered.stream().map(CaseHistoryEvent::eventId).distinct().toList(),
             containsInAnyOrder(noteAndCreation.toArray()));
         assertThat(filtered, equalTo(history.stream().filter(e -> noteAndCreation.contains(e.eventId())).toList()));
-        assertThat(caseEventHistory.events(caseRef, List.of("no-such-event")), empty());
-        assertThat(caseEventHistory.events(caseRef, List.of()), empty());
+        assertThat(caseEventHistory.eventMetadata(caseRef, List.of("no-such-event")), empty());
+        assertThat(caseEventHistory.eventMetadata(caseRef, List.of()), empty());
     }
 
     @Order(4)

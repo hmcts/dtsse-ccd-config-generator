@@ -108,10 +108,10 @@ Services can look up a case's events, as CCD's History tab shows them, by inject
 private CaseEventHistory caseEventHistory;
 
 // Every event on the case, most recent first
-List<CaseHistoryEvent> history = caseEventHistory.events(caseReference);
+List<CaseHistoryEvent> history = caseEventHistory.eventMetadata(caseReference);
 
 // Only the given event types, most recent first. No ids gives no events.
-List<CaseHistoryEvent> notes = caseEventHistory.events(caseReference, List.of("caseworker-add-note"));
+List<CaseHistoryEvent> notes = caseEventHistory.eventMetadata(caseReference, List.of("caseworker-add-note"));
 ```
 
 Each `CaseHistoryEvent` carries the event's id, event id and name, the resulting state, its summary and description, when

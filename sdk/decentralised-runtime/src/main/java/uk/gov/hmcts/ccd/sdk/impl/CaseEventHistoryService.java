@@ -16,12 +16,12 @@ class CaseEventHistoryService implements CaseEventHistory {
   private final AuditEventService auditEventService;
 
   @Override
-  public List<CaseHistoryEvent> events(long caseReference) {
+  public List<CaseHistoryEvent> eventMetadata(long caseReference) {
     return auditEventService.loadHistory(caseReference).stream().map(CaseEventHistoryService::toEvent).toList();
   }
 
   @Override
-  public List<CaseHistoryEvent> events(long caseReference, Collection<String> eventIds) {
+  public List<CaseHistoryEvent> eventMetadata(long caseReference, Collection<String> eventIds) {
     if (eventIds.isEmpty()) {
       return List.of();
     }

@@ -19,7 +19,7 @@ public interface CaseEventHistory {
    * @param caseReference the case's 16 digit reference
    * @return the events, or none if the case does not exist
    */
-  List<CaseHistoryEvent> events(long caseReference);
+  List<CaseHistoryEvent> eventMetadata(long caseReference);
 
   /**
    * The case's events of the given types, most recent first.
@@ -28,5 +28,5 @@ public interface CaseEventHistory {
    * @param eventIds the events' ids in the case type definition
    * @return the events, or none if the case does not exist, has no such events or no ids are given
    */
-  List<CaseHistoryEvent> events(long caseReference, Collection<String> eventIds);
+  List<CaseHistoryEvent> eventMetadata(long caseReference, Collection<String> eventIds);
 }
