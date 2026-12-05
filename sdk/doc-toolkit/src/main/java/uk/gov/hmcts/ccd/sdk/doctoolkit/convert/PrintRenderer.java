@@ -3,15 +3,25 @@ package uk.gov.hmcts.ccd.sdk.doctoolkit.convert;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferByte;
+import java.awt.image.Raster;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import javax.imageio.IIOImage;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
+import javax.imageio.stream.MemoryCacheImageOutputStream;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.io.MemoryUsageSetting;
+import org.apache.pdfbox.multipdf.LayerUtility;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -20,10 +30,12 @@ import org.apache.pdfbox.pdmodel.common.PDStream;
 import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace;
 import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceCMYK;
 import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceGray;
+import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.rendering.RenderDestination;
+import org.apache.pdfbox.util.Matrix;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PdfStandard;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PrintColour;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PrintOptions;
@@ -51,12 +63,13 @@ final class PrintRenderer {
   }
 
   /** Lays out each frame of an image file; returns the page count. */
-  int renderImage(Path image, String title, Path output) throws IOException {
+  int renderImage(ConversionSource source, String title, Path output) throws IOException {
     try (PDDocument out = newDocument()) {
-      ImageFrames.read(image,
+      boolean jpeg = "image/jpeg".equals(source.mediaType());
+      ImageFrames.read(source.file(),
           (width, height) -> place(width, height, true).subsamplingFor(width, height),
           (frame, fullWidth, fullHeight) ->
-              addPage(out, frame, place(fullWidth, fullHeight, true)));
+              addPage(out, frame, place(fullWidth, fullHeight, true), jpeg));
       return save(out, title, output);
     }
   }
@@ -69,27 +82,159 @@ final class PrintRenderer {
       // decoded whole and scaled down; the output resolution is unaffected.
       renderer.setSubsamplingAllowed(true);
       for (int i = 0; i < source.getNumberOfPages(); i++) {
-        PDPage page = source.getPage(i);
-        PDRectangle crop = page.getCropBox();
-        boolean quarterTurned = page.getRotation() % 180 != 0;
-        float width = quarterTurned ? crop.getHeight() : crop.getWidth();
-        float height = quarterTurned ? crop.getWidth() : crop.getHeight();
-        Placement placement = place(width, height, false);
-        // Render straight to the pixel count the placement prints at, so nothing is resampled.
-        int pixelsAcross = placement.rotate() ? placement.pixelHeight() : placement.pixelWidth();
-        int pixelsDown = placement.rotate() ? placement.pixelWidth() : placement.pixelHeight();
-        float scale = pixelsAcross / width;
-        // The height bounds it too: a sliver of a page clamped to one pixel across must not be
-        // rendered at a scale that makes its other side millions of pixels long.
-        if (height * scale > pixelsDown + 1) {
-          scale = pixelsDown / height;
-        }
-        BufferedImage rendered =
-            renderer.renderImage(i, scale, ImageType.RGB, RenderDestination.PRINT);
-        addPage(out, rendered, placement);
+        renderPage(out, renderer, source, i);
       }
       return save(out, title, output);
     }
+  }
+
+  /**
+   * Renders one page of {@code source} to an image page of {@code out}.
+   */
+  private void renderPage(PDDocument out, PDFRenderer renderer, PDDocument source, int index)
+      throws IOException {
+    PDPage page = source.getPage(index);
+    PDRectangle crop = page.getCropBox();
+    boolean quarterTurned = page.getRotation() % 180 != 0;
+    float width = quarterTurned ? crop.getHeight() : crop.getWidth();
+    float height = quarterTurned ? crop.getWidth() : crop.getHeight();
+    Placement placement = place(width, height, false);
+    // Render straight to the pixel count the placement prints at, so nothing is resampled.
+    int pixelsAcross = placement.rotate() ? placement.pixelHeight() : placement.pixelWidth();
+    int pixelsDown = placement.rotate() ? placement.pixelWidth() : placement.pixelHeight();
+    float scale = pixelsAcross / width;
+    // The height bounds it too: a sliver of a page clamped to one pixel across must not be
+    // rendered at a scale that makes its other side millions of pixels long.
+    if (height * scale > pixelsDown + 1) {
+      scale = pixelsDown / height;
+    }
+    BufferedImage rendered =
+        renderer.renderImage(index, scale, ImageType.RGB, RenderDestination.PRINT);
+    addPage(out, rendered, placement, false);
+  }
+
+  /**
+   * Places each page of an open PDF, as vectors, scaled to fit and centred in the printable area,
+   * turned onto portrait paper as {@link #renderPdf} turns it; returns the page count. Text stays
+   * text, so an office document's pages are a fraction of the size of rendered ones. Nothing is
+   * drawn in the margin: each page is clipped to its placement. The output is not identified as
+   * PDF/X, because the pages keep the source's fonts and colours. Annotations are not carried
+   * over; their appearance is not part of the page content. A page drawing an image denser than
+   * the configured resolution, once placed, is rendered instead, so no image exceeds it.
+   */
+  int placePdf(PDDocument source, String title, Path output) throws IOException {
+    try (PDDocument out = newDocument()) {
+      LayerUtility layers = new LayerUtility(out);
+      PDFRenderer renderer = new PDFRenderer(source);
+      renderer.setSubsamplingAllowed(true);
+      for (int i = 0; i < source.getNumberOfPages(); i++) {
+        PDPage page = source.getPage(i);
+        PDRectangle crop = page.getCropBox();
+        int turn = Math.floorMod(page.getRotation(), 360);
+        boolean quarterTurned = turn % 180 != 0;
+        float width = quarterTurned ? crop.getHeight() : crop.getWidth();
+        float height = quarterTurned ? crop.getWidth() : crop.getHeight();
+        final Placement placement = place(width, height, false);
+        float shrink = placement.width() / (placement.rotate() ? height : width);
+        if (ImageDensity.maxPixelsPerInch(page) / shrink > options.resolutionDpi() + 1) {
+          // A photo denser than the print resolution: this page is rendered, which caps it.
+          renderPage(out, renderer, source, i);
+          continue;
+        }
+        // Send-letter detects duplicate letters by hashing page content streams alone, and this
+        // page's content stream only draws a form, the same for every page: name what it draws.
+        final String drawn = pageSha256(page);
+        // Imported unturned: the turn is applied below, with the rest of the placement.
+        page.setRotation(0);
+        PDFormXObject form = layers.importPageAsForm(source, i);
+        form.setMatrix(new AffineTransform());
+        form.setBBox(new PDRectangle(crop.getLowerLeftX(), crop.getLowerLeftY(), crop.getWidth(),
+            crop.getHeight()));
+        PDPage printed = new PDPage(new PDRectangle(pageBox.getWidth(), pageBox.getHeight()));
+        printed.setTrimBox(new PDRectangle(pageBox.getWidth(), pageBox.getHeight()));
+        out.addPage(printed);
+        try (PDPageContentStream contents = new PDPageContentStream(out, printed)) {
+          contents.addComment("page sha256 " + drawn);
+          contents.saveGraphicsState();
+          contents.addRect(placement.x(), placement.y(), placement.width(), placement.height());
+          contents.clip();
+          contents.transform(new Matrix(placementTransform(placement, crop, turn, width, height)));
+          contents.drawForm(form);
+          contents.restoreGraphicsState();
+        }
+      }
+      out.getDocumentInformation().setTitle(title);
+      out.save(output.toFile());
+      return out.getNumberOfPages();
+    }
+  }
+
+  /**
+   * A digest of what a page draws: its content stream and the encoded bytes of every image and
+   * form it names, so two pages that print differently never digest the same.
+   */
+  private static String pageSha256(PDPage page) throws IOException {
+    try {
+      MessageDigest digest = MessageDigest.getInstance("SHA-256");
+      try (var contents = page.getContents()) {
+        digest.update(contents.readAllBytes());
+      }
+      if (page.getResources() != null) {
+        for (COSName name : page.getResources().getXObjectNames()) {
+          var object = page.getResources().getXObject(name);
+          if (object != null) {
+            digest.update(name.getName().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            try (var raw = object.getCOSObject().createRawInputStream()) {
+              digest.update(raw.readAllBytes());
+            }
+          }
+        }
+      }
+      return HexFormat.of().formatHex(digest.digest());
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException("SHA-256 is unavailable", e);
+    }
+  }
+
+  /**
+   * Maps a source page's crop box, shown upright after its own {@code /Rotate} turn of
+   * {@code turn} degrees clockwise, into the placement: turned a quarter counter-clockwise when
+   * the placement says so, and scaled to the placed size.
+   */
+  static AffineTransform placementTransform(Placement placement, PDRectangle crop, int turn,
+      float uprightWidth, float uprightHeight) {
+    AffineTransform at = new AffineTransform();
+    at.translate(placement.x(), placement.y());
+    float scale;
+    if (placement.rotate()) {
+      // Counter-clockwise onto portrait: the content's top goes to the left edge.
+      at.translate(placement.width(), 0);
+      at.rotate(Math.PI / 2);
+      scale = placement.width() / uprightHeight;
+    } else {
+      scale = placement.width() / uprightWidth;
+    }
+    at.scale(scale, scale);
+    // The source page's own clockwise turn, which a viewer applies when showing it.
+    switch (turn) {
+      case 90 -> {
+        at.translate(0, crop.getWidth());
+        at.rotate(-Math.PI / 2);
+      }
+      case 180 -> {
+        at.translate(crop.getWidth(), crop.getHeight());
+        at.rotate(Math.PI);
+      }
+      case 270 -> {
+        at.translate(crop.getHeight(), 0);
+        at.rotate(Math.PI / 2);
+      }
+      default -> {
+        // Upright already.
+      }
+    }
+    at.translate(-crop.getLowerLeftX(), -crop.getLowerLeftY());
+    return at;
   }
 
   private PDDocument newDocument() {
@@ -138,10 +283,10 @@ final class PrintRenderer {
         Math.max(1, (int) Math.floor(placedHeight / POINTS_PER_INCH * dpi)));
   }
 
-  private void addPage(PDDocument out, BufferedImage source, Placement placement)
+  private void addPage(PDDocument out, BufferedImage source, Placement placement, boolean jpeg)
       throws IOException {
     BufferedImage prepared = prepare(source, placement);
-    Encoded encoded = encode(out, prepared);
+    Encoded encoded = encode(out, prepared, jpeg);
     PDPage page = new PDPage(new PDRectangle(pageBox.getWidth(), pageBox.getHeight()));
     page.setTrimBox(new PDRectangle(pageBox.getWidth(), pageBox.getHeight()));
     out.addPage(page);
@@ -210,14 +355,14 @@ final class PrintRenderer {
   }
 
   /**
-   * Separates an opaque RGB image into DeviceCMYK or DeviceGray samples, Flate-compressed. The
+   * Separates an opaque RGB image into DeviceCMYK or DeviceGray samples. The
    * CMYK separation is the neutral formula: K carries the darkness common to all channels, so
    * black and grey print on the black plate alone.
    */
   private record Encoded(PDImageXObject image, String sha256) {
   }
 
-  private Encoded encode(PDDocument out, BufferedImage image) throws IOException {
+  private Encoded encode(PDDocument out, BufferedImage image, boolean jpeg) throws IOException {
     int width = image.getWidth();
     int height = image.getHeight();
     boolean cmyk = options.colour() == PrintColour.CMYK;
@@ -243,6 +388,15 @@ final class PrintRenderer {
       }
     }
     PDStream stream = new PDStream(out, new ByteArrayInputStream(samples), COSName.FLATE_DECODE);
+    if (jpeg || options.compactImages()) {
+      byte[] compressed = jpeg(samples, width, height, components);
+      if (compressed.length < stream.getCOSObject().getLength()) {
+        try (var raw = stream.getCOSObject().createRawOutputStream()) {
+          raw.write(compressed);
+        }
+        stream.getCOSObject().setItem(COSName.FILTER, COSName.DCT_DECODE);
+      }
+    }
     PDImageXObject encoded = new PDImageXObject(stream, null);
     encoded.setWidth(width);
     encoded.setHeight(height);
@@ -250,6 +404,26 @@ final class PrintRenderer {
     PDColorSpace colorSpace = cmyk ? PDDeviceCMYK.INSTANCE : PDDeviceGray.INSTANCE;
     encoded.setColorSpace(colorSpace);
     return new Encoded(encoded, sha256(samples));
+  }
+
+  /** Encode the existing printer separations directly, without another colour conversion. */
+  private static byte[] jpeg(byte[] samples, int width, int height, int components)
+      throws IOException {
+    int[] bands = components == 4 ? new int[]{0, 1, 2, 3} : new int[]{0};
+    Raster raster = Raster.createInterleavedRaster(new DataBufferByte(samples, samples.length),
+        width, height, width * components, components, bands, null);
+    ImageWriter writer = ImageIO.getImageWritersByFormatName("JPEG").next();
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    try (var output = new MemoryCacheImageOutputStream(bytes)) {
+      writer.setOutput(output);
+      ImageWriteParam params = writer.getDefaultWriteParam();
+      params.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+      params.setCompressionQuality(0.85f);
+      writer.write(null, new IIOImage(raster, null, null), params);
+    } finally {
+      writer.dispose();
+    }
+    return bytes.toByteArray();
   }
 
   private static String sha256(byte[] samples) {
