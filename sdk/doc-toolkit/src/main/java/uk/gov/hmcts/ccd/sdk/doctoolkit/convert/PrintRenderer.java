@@ -82,27 +82,35 @@ final class PrintRenderer {
       // decoded whole and scaled down; the output resolution is unaffected.
       renderer.setSubsamplingAllowed(true);
       for (int i = 0; i < source.getNumberOfPages(); i++) {
-        PDPage page = source.getPage(i);
-        PDRectangle crop = page.getCropBox();
-        boolean quarterTurned = page.getRotation() % 180 != 0;
-        float width = quarterTurned ? crop.getHeight() : crop.getWidth();
-        float height = quarterTurned ? crop.getWidth() : crop.getHeight();
-        Placement placement = place(width, height, false);
-        // Render straight to the pixel count the placement prints at, so nothing is resampled.
-        int pixelsAcross = placement.rotate() ? placement.pixelHeight() : placement.pixelWidth();
-        int pixelsDown = placement.rotate() ? placement.pixelWidth() : placement.pixelHeight();
-        float scale = pixelsAcross / width;
-        // The height bounds it too: a sliver of a page clamped to one pixel across must not be
-        // rendered at a scale that makes its other side millions of pixels long.
-        if (height * scale > pixelsDown + 1) {
-          scale = pixelsDown / height;
-        }
-        BufferedImage rendered =
-            renderer.renderImage(i, scale, ImageType.RGB, RenderDestination.PRINT);
-        addPage(out, rendered, placement, false);
+        renderPage(out, renderer, source, i);
       }
       return save(out, title, output);
     }
+  }
+
+  /**
+   * Renders one page of {@code source} to an image page of {@code out}.
+   */
+  private void renderPage(PDDocument out, PDFRenderer renderer, PDDocument source, int index)
+      throws IOException {
+    PDPage page = source.getPage(index);
+    PDRectangle crop = page.getCropBox();
+    boolean quarterTurned = page.getRotation() % 180 != 0;
+    float width = quarterTurned ? crop.getHeight() : crop.getWidth();
+    float height = quarterTurned ? crop.getWidth() : crop.getHeight();
+    Placement placement = place(width, height, false);
+    // Render straight to the pixel count the placement prints at, so nothing is resampled.
+    int pixelsAcross = placement.rotate() ? placement.pixelHeight() : placement.pixelWidth();
+    int pixelsDown = placement.rotate() ? placement.pixelWidth() : placement.pixelHeight();
+    float scale = pixelsAcross / width;
+    // The height bounds it too: a sliver of a page clamped to one pixel across must not be
+    // rendered at a scale that makes its other side millions of pixels long.
+    if (height * scale > pixelsDown + 1) {
+      scale = pixelsDown / height;
+    }
+    BufferedImage rendered =
+        renderer.renderImage(index, scale, ImageType.RGB, RenderDestination.PRINT);
+    addPage(out, rendered, placement, false);
   }
 
   /**
@@ -111,11 +119,14 @@ final class PrintRenderer {
    * text, so an office document's pages are a fraction of the size of rendered ones. Nothing is
    * drawn in the margin: each page is clipped to its placement. The output is not identified as
    * PDF/X, because the pages keep the source's fonts and colours. Annotations are not carried
-   * over; their appearance is not part of the page content.
+   * over; their appearance is not part of the page content. A page drawing an image denser than
+   * the configured resolution, once placed, is rendered instead, so no image exceeds it.
    */
   int placePdf(PDDocument source, String title, Path output) throws IOException {
     try (PDDocument out = newDocument()) {
       LayerUtility layers = new LayerUtility(out);
+      PDFRenderer renderer = new PDFRenderer(source);
+      renderer.setSubsamplingAllowed(true);
       for (int i = 0; i < source.getNumberOfPages(); i++) {
         PDPage page = source.getPage(i);
         PDRectangle crop = page.getCropBox();
@@ -124,6 +135,12 @@ final class PrintRenderer {
         float width = quarterTurned ? crop.getHeight() : crop.getWidth();
         float height = quarterTurned ? crop.getWidth() : crop.getHeight();
         final Placement placement = place(width, height, false);
+        float shrink = placement.width() / (placement.rotate() ? height : width);
+        if (ImageDensity.maxPixelsPerInch(page) / shrink > options.resolutionDpi() + 1) {
+          // A photo denser than the print resolution: this page is rendered, which caps it.
+          renderPage(out, renderer, source, i);
+          continue;
+        }
         // Imported unturned: the turn is applied below, with the rest of the placement.
         page.setRotation(0);
         PDFormXObject form = layers.importPageAsForm(source, i);

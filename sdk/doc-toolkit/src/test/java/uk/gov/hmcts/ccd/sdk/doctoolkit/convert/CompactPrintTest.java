@@ -89,6 +89,60 @@ class CompactPrintTest {
   }
 
   @Test
+  void anOfficePageWithAPhotoDenserThanThePrintResolutionIsRenderedAndTheOthersStayText()
+      throws Exception {
+    Path docmosisOutput = dir.resolve("statement-with-photo.pdf");
+    try (PDDocument pdf = new PDDocument()) {
+      for (int p = 0; p < 2; p++) {
+        PDPage page = new PDPage(PDRectangle.A4);
+        pdf.addPage(page);
+        draw(pdf, page, "Statement page " + (p + 1), 0, 0, PDRectangle.A4.getWidth(),
+            PDRectangle.A4.getHeight());
+      }
+      // A 12 megapixel photo drawn 3 inches wide: about 1,300 pixels per inch.
+      var photo = org.apache.pdfbox.pdmodel.graphics.image.JPEGFactory.createFromImage(pdf,
+          new BufferedImage(4000, 3000, BufferedImage.TYPE_INT_RGB));
+      try (PDPageContentStream contents = new PDPageContentStream(pdf, pdf.getPage(1),
+          PDPageContentStream.AppendMode.APPEND, true)) {
+        contents.drawImage(photo, 150, 300, 216, 162);
+      }
+      pdf.save(docmosisOutput.toFile());
+    }
+    DocumentConverter converter = DocumentConverter.builder().tempDirectory(dir)
+        .docmosis((source, fileName, mediaType) -> {
+          try {
+            return Files.copy(docmosisOutput, Files.createTempFile(dir, "docmosis-", ".pdf"),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+          } catch (IOException e) {
+            throw new IllegalStateException(e);
+          }
+        }).build();
+    Path docx = Files.writeString(dir.resolve("statement.docx"), "docx");
+    PrintOptions options = PrintOptions.builder().officeAsVectors(true).compactImages(true)
+        .resolutionDpi(200).build();
+
+    try (ConvertedPdf pdf = converter.toPrintReadyPdf(
+        ConversionSource.of(docx, "statement.docx", DOCX), options);
+         PDDocument document = Loader.loadPDF(pdf.file().toFile())) {
+      PDFTextStripper stripper = new PDFTextStripper();
+      stripper.setStartPage(1);
+      stripper.setEndPage(1);
+      assertThat(stripper.getText(document)).contains("Statement page 1");
+      stripper.setStartPage(2);
+      stripper.setEndPage(2);
+      assertThat(stripper.getText(document)).as("the photo page is rendered").isBlank();
+      for (String page : pages(pdf)) {
+        java.util.regex.Matcher dpi = java.util.regex.Pattern.compile("(\\d+) x (\\d+) dpi")
+            .matcher(page);
+        while (dpi.find()) {
+          assertThat(Integer.parseInt(dpi.group(1))).isLessThanOrEqualTo(200);
+          assertThat(Integer.parseInt(dpi.group(2))).isLessThanOrEqualTo(200);
+        }
+      }
+    }
+  }
+
+  @Test
   void photographsThatWereNotJpegsAreStoredCompactlyAndPrintTheSame() throws Exception {
     Path png = dir.resolve("photo.png");
     ImageIO.write(ImageIO.read(Fixtures.real(dir, "flying-pig.jpg").toFile()), "png", png.toFile());
