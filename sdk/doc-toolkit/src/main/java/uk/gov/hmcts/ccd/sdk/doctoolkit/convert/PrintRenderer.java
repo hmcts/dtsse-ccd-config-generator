@@ -141,6 +141,9 @@ final class PrintRenderer {
           renderPage(out, renderer, source, i);
           continue;
         }
+        // Send-letter detects duplicate letters by hashing page content streams alone, and this
+        // page's content stream only draws a form, the same for every page: name what it draws.
+        final String drawn = pageSha256(page);
         // Imported unturned: the turn is applied below, with the rest of the placement.
         page.setRotation(0);
         PDFormXObject form = layers.importPageAsForm(source, i);
@@ -151,6 +154,7 @@ final class PrintRenderer {
         printed.setTrimBox(new PDRectangle(pageBox.getWidth(), pageBox.getHeight()));
         out.addPage(printed);
         try (PDPageContentStream contents = new PDPageContentStream(out, printed)) {
+          contents.addComment("page sha256 " + drawn);
           contents.saveGraphicsState();
           contents.addRect(placement.x(), placement.y(), placement.width(), placement.height());
           contents.clip();
@@ -162,6 +166,33 @@ final class PrintRenderer {
       out.getDocumentInformation().setTitle(title);
       out.save(output.toFile());
       return out.getNumberOfPages();
+    }
+  }
+
+  /**
+   * A digest of what a page draws: its content stream and the encoded bytes of every image and
+   * form it names, so two pages that print differently never digest the same.
+   */
+  private static String pageSha256(PDPage page) throws IOException {
+    try {
+      MessageDigest digest = MessageDigest.getInstance("SHA-256");
+      try (var contents = page.getContents()) {
+        digest.update(contents.readAllBytes());
+      }
+      if (page.getResources() != null) {
+        for (COSName name : page.getResources().getXObjectNames()) {
+          var object = page.getResources().getXObject(name);
+          if (object != null) {
+            digest.update(name.getName().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            try (var raw = object.getCOSObject().createRawInputStream()) {
+              digest.update(raw.readAllBytes());
+            }
+          }
+        }
+      }
+      return HexFormat.of().formatHex(digest.digest());
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException("SHA-256 is unavailable", e);
     }
   }
 

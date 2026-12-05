@@ -143,6 +143,53 @@ class CompactPrintTest {
   }
 
   @Test
+  void officeDocumentsThatDifferOnlyInAPhotoAreNotDuplicatesToSendLetter() throws Exception {
+    // Send-letter treats two letters to one recipient as duplicates when their pages' content
+    // streams hash the same, and posts only the first.
+    Path withPhoto = dir.resolve("with-photo.pdf");
+    Path withOtherPhoto = dir.resolve("with-other-photo.pdf");
+    for (Path out : List.of(withPhoto, withOtherPhoto)) {
+      try (PDDocument pdf = new PDDocument()) {
+        PDPage page = new PDPage(PDRectangle.A4);
+        pdf.addPage(page);
+        BufferedImage photo = new BufferedImage(300, 200, BufferedImage.TYPE_INT_RGB);
+        photo.setRGB(10, 10, out == withPhoto ? 0xFF0000 : 0x00FF00);
+        try (PDPageContentStream contents = new PDPageContentStream(pdf, page)) {
+          contents.drawImage(org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory
+              .createFromImage(pdf, photo), 100, 400, 300, 200);
+        }
+        pdf.save(out.toFile());
+      }
+    }
+    List<String> checksums = new java.util.ArrayList<>();
+    for (Path source : List.of(withPhoto, withOtherPhoto)) {
+      DocumentConverter converter = DocumentConverter.builder().tempDirectory(dir)
+          .docmosis((file, fileName, mediaType) -> {
+            try {
+              return Files.copy(source, Files.createTempFile(dir, "docmosis-", ".pdf"),
+                  java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException e) {
+              throw new IllegalStateException(e);
+            }
+          }).build();
+      Path docx = Files.writeString(dir.resolve("statement-" + checksums.size() + ".docx"), "docx");
+      try (ConvertedPdf pdf = converter.toPrintReadyPdf(
+          ConversionSource.of(docx, "statement.docx", DOCX),
+          PrintOptions.builder().officeAsVectors(true).build());
+           PDDocument document = Loader.loadPDF(pdf.file().toFile())) {
+        java.security.MessageDigest md5 = java.security.MessageDigest.getInstance("MD5");
+        for (PDPage page : document.getPages()) {
+          try (var contents = page.getContents()) {
+            md5.update(contents.readAllBytes());
+          }
+        }
+        checksums.add(java.util.HexFormat.of().formatHex(md5.digest()));
+      }
+    }
+    assertThat(checksums.get(0)).isNotEqualTo(checksums.get(1));
+  }
+
+  @Test
   void photographsThatWereNotJpegsAreStoredCompactlyAndPrintTheSame() throws Exception {
     Path png = dir.resolve("photo.png");
     ImageIO.write(ImageIO.read(Fixtures.real(dir, "flying-pig.jpg").toFile()), "png", png.toFile());
