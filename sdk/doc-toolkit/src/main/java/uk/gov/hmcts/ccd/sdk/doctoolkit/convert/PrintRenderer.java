@@ -3,6 +3,7 @@ package uk.gov.hmcts.ccd.sdk.doctoolkit.convert;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferByte;
 import java.awt.image.Raster;
@@ -20,6 +21,7 @@ import javax.imageio.ImageWriter;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.io.MemoryUsageSetting;
+import org.apache.pdfbox.multipdf.LayerUtility;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -28,10 +30,12 @@ import org.apache.pdfbox.pdmodel.common.PDStream;
 import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace;
 import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceCMYK;
 import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceGray;
+import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.rendering.RenderDestination;
+import org.apache.pdfbox.util.Matrix;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PdfStandard;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PrintColour;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PrintOptions;
@@ -99,6 +103,90 @@ final class PrintRenderer {
       }
       return save(out, title, output);
     }
+  }
+
+  /**
+   * Places each page of an open PDF, as vectors, scaled to fit and centred in the printable area,
+   * turned onto portrait paper as {@link #renderPdf} turns it; returns the page count. Text stays
+   * text, so an office document's pages are a fraction of the size of rendered ones. Nothing is
+   * drawn in the margin: each page is clipped to its placement. The output is not identified as
+   * PDF/X, because the pages keep the source's fonts and colours. Annotations are not carried
+   * over; their appearance is not part of the page content.
+   */
+  int placePdf(PDDocument source, String title, Path output) throws IOException {
+    try (PDDocument out = newDocument()) {
+      LayerUtility layers = new LayerUtility(out);
+      for (int i = 0; i < source.getNumberOfPages(); i++) {
+        PDPage page = source.getPage(i);
+        PDRectangle crop = page.getCropBox();
+        int turn = Math.floorMod(page.getRotation(), 360);
+        boolean quarterTurned = turn % 180 != 0;
+        float width = quarterTurned ? crop.getHeight() : crop.getWidth();
+        float height = quarterTurned ? crop.getWidth() : crop.getHeight();
+        final Placement placement = place(width, height, false);
+        // Imported unturned: the turn is applied below, with the rest of the placement.
+        page.setRotation(0);
+        PDFormXObject form = layers.importPageAsForm(source, i);
+        form.setMatrix(new AffineTransform());
+        form.setBBox(new PDRectangle(crop.getLowerLeftX(), crop.getLowerLeftY(), crop.getWidth(),
+            crop.getHeight()));
+        PDPage printed = new PDPage(new PDRectangle(pageBox.getWidth(), pageBox.getHeight()));
+        printed.setTrimBox(new PDRectangle(pageBox.getWidth(), pageBox.getHeight()));
+        out.addPage(printed);
+        try (PDPageContentStream contents = new PDPageContentStream(out, printed)) {
+          contents.saveGraphicsState();
+          contents.addRect(placement.x(), placement.y(), placement.width(), placement.height());
+          contents.clip();
+          contents.transform(new Matrix(placementTransform(placement, crop, turn, width, height)));
+          contents.drawForm(form);
+          contents.restoreGraphicsState();
+        }
+      }
+      out.getDocumentInformation().setTitle(title);
+      out.save(output.toFile());
+      return out.getNumberOfPages();
+    }
+  }
+
+  /**
+   * Maps a source page's crop box, shown upright after its own {@code /Rotate} turn of
+   * {@code turn} degrees clockwise, into the placement: turned a quarter counter-clockwise when
+   * the placement says so, and scaled to the placed size.
+   */
+  static AffineTransform placementTransform(Placement placement, PDRectangle crop, int turn,
+      float uprightWidth, float uprightHeight) {
+    AffineTransform at = new AffineTransform();
+    at.translate(placement.x(), placement.y());
+    float scale;
+    if (placement.rotate()) {
+      // Counter-clockwise onto portrait: the content's top goes to the left edge.
+      at.translate(placement.width(), 0);
+      at.rotate(Math.PI / 2);
+      scale = placement.width() / uprightHeight;
+    } else {
+      scale = placement.width() / uprightWidth;
+    }
+    at.scale(scale, scale);
+    // The source page's own clockwise turn, which a viewer applies when showing it.
+    switch (turn) {
+      case 90 -> {
+        at.translate(0, crop.getWidth());
+        at.rotate(-Math.PI / 2);
+      }
+      case 180 -> {
+        at.translate(crop.getWidth(), crop.getHeight());
+        at.rotate(Math.PI);
+      }
+      case 270 -> {
+        at.translate(crop.getHeight(), 0);
+        at.rotate(Math.PI / 2);
+      }
+      default -> {
+        // Upright already.
+      }
+    }
+    at.translate(-crop.getLowerLeftX(), -crop.getLowerLeftY());
+    return at;
   }
 
   private PDDocument newDocument() {
@@ -252,7 +340,7 @@ final class PrintRenderer {
       }
     }
     PDStream stream = new PDStream(out, new ByteArrayInputStream(samples), COSName.FLATE_DECODE);
-    if (jpeg) {
+    if (jpeg || options.compactImages()) {
       byte[] compressed = jpeg(samples, width, height, components);
       if (compressed.length < stream.getCOSObject().getLength()) {
         try (var raw = stream.getCOSObject().createRawOutputStream()) {

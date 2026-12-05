@@ -170,6 +170,7 @@ public final class DocumentConverter {
     List<Path> pieces = new ArrayList<>();
     String mediaType = SupportedMediaTypes.PDF;
     int pages = 0;
+    boolean anyVectors = false;
     for (PrintPart part : parts) {
       switch (part) {
         case PrintPart.Convert convert -> {
@@ -180,6 +181,7 @@ public final class DocumentConverter {
               warnings, intermediates, convert);
           pieces.add(piece);
           pages = converted.pages();
+          anyVectors |= converted.vectors();
           mediaType = parts.size() == 1 ? converted.mediaType() : SupportedMediaTypes.PDF;
         }
         case PrintPart.AsIs asIs -> {
@@ -197,7 +199,8 @@ public final class DocumentConverter {
     Path output = pieces.get(0);
     if (!alreadyFinal) {
       output = WorkDirectory.createFile(dir, ".pdf");
-      boolean allPrintReady = parts.stream().allMatch(PrintPart.Convert.class::isInstance);
+      boolean allPrintReady = !anyVectors
+          && parts.stream().allMatch(PrintPart.Convert.class::isInstance);
       pages = PrintAssembler.join(pieces, title, options, allPrintReady, dir, output);
       if (!allPrintReady && options.standard() == PdfStandard.PDF_X_1A_2001) {
         warnings.add(new ConversionWarning(Code.STANDARD_NOT_CLAIMED, title + " includes pages"
@@ -239,7 +242,16 @@ public final class DocumentConverter {
         "Local I/O failed while converting " + name, true, e);
   }
 
-  private record Converted(int pages, String mediaType) {
+  /**
+   * What converting one source produced.
+   *
+   * @param vectors whether the pages kept the source's vectors, so they do not meet the print
+   *     standard's colour and font rules
+   */
+  private record Converted(int pages, String mediaType, boolean vectors) {
+    Converted(int pages, String mediaType) {
+      this(pages, mediaType, false);
+    }
   }
 
   /**
@@ -277,6 +289,9 @@ public final class DocumentConverter {
       }
     }
     try (PDDocument document = openUsableOutput(converter, routed, pdf, work)) {
+      if (print.officeAsVectors() && converter instanceof BuiltInConverters.DocmosisOffice) {
+        return new Converted(renderer.placePdf(document, title, output), type, true);
+      }
       return new Converted(renderer.renderPdf(document, title, output), type);
     } finally {
       if (!keep) {

@@ -30,6 +30,13 @@ import java.util.Objects;
  *     fails with {@code OUTPUT_TOO_LARGE}
  * @param greyscaleAboveFraction when CMYK output exceeds this fraction of {@code maxOutputBytes},
  *     it is converted again in greyscale, which is roughly half the size or less
+ * @param compactImages whether every image the output draws is stored as JPEG (quality 0.85)
+ *     when that is smaller than lossless, rather than only images that were JPEGs already;
+ *     photos and scans shrink several times over with no visible change at print resolution
+ * @param officeAsVectors whether a document Docmosis converts (Word, Excel, PowerPoint, text)
+ *     keeps its pages as vectors, scaled into the printable area, rather than being rendered to
+ *     images; its text stays text and its pages are a fraction of the size, but a letter holding
+ *     one is not identified as PDF/X and its colour is not converted
  */
 public record PrintOptions(
     PageSize pageSize,
@@ -41,7 +48,9 @@ public record PrintOptions(
     boolean rotateLandscapePages,
     boolean padToEvenPages,
     long maxOutputBytes,
-    double greyscaleAboveFraction) {
+    double greyscaleAboveFraction,
+    boolean compactImages,
+    boolean officeAsVectors) {
 
   /** The lowest accepted resolution. */
   public static final int MIN_RESOLUTION_DPI = 72;
@@ -119,7 +128,9 @@ public record PrintOptions(
         .rotateLandscapePages(rotateLandscapePages)
         .padToEvenPages(padToEvenPages)
         .maxOutputBytes(maxOutputBytes)
-        .greyscaleAboveFraction(greyscaleAboveFraction);
+        .greyscaleAboveFraction(greyscaleAboveFraction)
+        .compactImages(compactImages)
+        .officeAsVectors(officeAsVectors);
   }
 
   /**
@@ -136,6 +147,8 @@ public record PrintOptions(
     private boolean padToEvenPages = true;
     private long maxOutputBytes = DEFAULT_MAX_OUTPUT_BYTES;
     private double greyscaleAboveFraction = 0.8;
+    private boolean compactImages;
+    private boolean officeAsVectors;
 
     private Builder() {
     }
@@ -202,11 +215,29 @@ public record PrintOptions(
       return this;
     }
 
+    /**
+     * Whether every image is stored as JPEG when that is smaller than lossless. Default false:
+     * only images that were JPEGs already are.
+     */
+    public Builder compactImages(boolean compactImages) {
+      this.compactImages = compactImages;
+      return this;
+    }
+
+    /**
+     * Whether office documents keep their pages as vectors rather than being rendered to images.
+     * Default false.
+     */
+    public Builder officeAsVectors(boolean officeAsVectors) {
+      this.officeAsVectors = officeAsVectors;
+      return this;
+    }
+
     /** Builds and validates the options. */
     public PrintOptions build() {
       return new PrintOptions(pageSize, marginMillimetres, resolutionDpi, colour, standard,
           outputCondition, rotateLandscapePages, padToEvenPages, maxOutputBytes,
-          greyscaleAboveFraction);
+          greyscaleAboveFraction, compactImages, officeAsVectors);
     }
   }
 }
