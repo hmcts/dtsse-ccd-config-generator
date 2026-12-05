@@ -23,6 +23,11 @@ public record ConversionWarning(Code code, String message) {
      * The letter has pages added as they are, which may not meet the requested
      * {@link PdfStandard}, so the file is not identified as meeting it. Converted pages still do.
      */
-    STANDARD_NOT_CLAIMED
+    STANDARD_NOT_CLAIMED,
+    /**
+     * A part meant to be added as it is uses fonts that are not embedded, which a print vendor
+     * cannot print (Xerox removes such files from printing), so it was rendered instead.
+     */
+    FONTS_NOT_EMBEDDED
   }
 }

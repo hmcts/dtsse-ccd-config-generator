@@ -149,6 +149,10 @@ turned, even page counts, a 20 MiB limit and greyscale above 80% of it; change a
 `toBuilder()`. A printed plain join prints each part on its own sheets, `unchanged()` parts as they
 are; a printed bundle is assembled, then printed whole.
 
+An `unchanged()` part whose fonts are not all embedded is rendered rather than added as it is: a
+printer has no copy of a font the PDF only names, and Xerox removes such files from printing (and
+the letter with them). The result carries a `FONTS_NOT_EMBEDDED` warning.
+
 ## Making a document now
 
 ```java
