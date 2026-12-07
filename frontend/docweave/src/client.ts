@@ -10,7 +10,6 @@ import { EditorView } from "prosemirror-view";
 import { createAnnouncer } from "./announcer.js";
 
 import {
-  type DocWeaveDocument,
   getDocumentFacts,
 } from "./builder.js";
 import { createClipboardPlugin } from "./clipboard.js";

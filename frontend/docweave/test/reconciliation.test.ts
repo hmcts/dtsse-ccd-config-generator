@@ -668,8 +668,6 @@ describe("document reconciliation", () => {
         });
       });
     });
-    const items = (runtime: ReturnType<typeof createDocEditorController>) =>
-      runtime.state.doc.child(0).children.map((item) => [item.attrs.id, item.textContent]);
     const revert = (runtime: ReturnType<typeof createDocEditorController>) =>
       runtime.dispatch(restoreGeneratedNode(runtime.state, 1, runtime.generatedDocument.child(0).child(0))!);
 
