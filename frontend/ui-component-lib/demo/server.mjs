@@ -71,6 +71,7 @@ nunjucks.configure(
   }
 );
 
+app.use('/assets', express.static(path.join(__dirname, 'public')));
 app.use('/assets/govuk', express.static(path.join(distRoot, 'govuk')));
 app.use(
   '/assets/govuk/assets',

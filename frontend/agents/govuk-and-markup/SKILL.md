@@ -35,11 +35,12 @@ SCSS: `examples/court-order/application.scss` uses `@use "govuk-frontend/dist/go
 
 | Piece | Implementation today | Preferred practice |
 |-------|----------------------|--------------------|
-| Footer | Custom template using `govuk-footer*` class names + packaged CSS in `src/styles/ui-component-lib.css` | Move to `govukFooter` macro / peer `govuk-frontend` so hosts do not carry forked footer CSS |
+| Footer | Thin `hmctsUiFooter` wrapper around official `govukFooter`; hosts supply peer `govuk-frontend` CSS | Keep peer macro + host-owned GOV.UK CSS; do not reintroduce forked footer styles |
 | Header | HMCTS/XUI markup in declarative Shadow DOM (`xui-header/template.njk`) | Keep product chrome; align interactive semantics (skip link, landmarks, focus) with Design System |
-| Fonts | Self-hosted GDS Transport in footer CSS with `font-display: fallback` | Keep self-hosting; do not hotlink fonts |
+| Fonts | Self-hosted GDS Transport in `ui-component-lib.css` with `font-display: fallback` | Keep self-hosting; do not hotlink fonts |
+| Demo CSS | `demo/application.scss` compiles `@use "govuk-frontend/dist/govuk/index"` via `sass-embedded` (`npm run build:demo-styles`) | Prefer Sass over linking release `govuk-frontend.min.css`; hosts may later import only the components they use |
 
-New window links in the footer already expose visually hidden “(Opens in a new window)” text and `rel="noopener noreferrer"` — preserve that when refactoring (`footer/template.njk`, `footer/defaults.ts`).
+Footer meta links open in a new tab with `(opens in a new tab)` text and `rel="noreferrer noopener"` — preserve that when refactoring (`footer/defaults.ts`).
 
 ## Semantic HTML rules
 

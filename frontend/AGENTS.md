@@ -119,7 +119,7 @@ Do not treat current code as best practice solely because it ships. Documented g
 
 | Area | Current state | Preferred direction | Needs human approval? |
 |------|---------------|---------------------|------------------------|
-| Footer markup | Custom Nunjucks + duplicated GOV.UK-like CSS (`ui-component-lib.css`), fixed desktop `min-width` | Consume official `govukFooter` / GOV.UK Frontend assets as peer dependency; drop parallel styles | Yes — consumer upgrade & visual regression across services |
+| Footer markup | Thin wrapper around official `govukFooter`; hosts must load peer GOV.UK Frontend CSS | Keep peer macro; prefer host Sass compile over release dist CSS; selective component imports later | Yes — consumer upgrade & visual regression across services |
 | Header | Declarative Shadow DOM + HMCTS/XUI chrome, not stock GOV.UK header. Supported in current Chrome, Edge, Firefox, and Safari (HMCTS support list). Unsupported browsers hide the whole header chrome (not merely styles) | Keep isolation; treat declarative Shadow DOM as a **browser requirement** — do not build a fallback; align skip link and focus styles with Design System | Yes for any public markup/API change |
 | Docweave editing | Requires JavaScript by design (judicial users on court devices) | Keep scoped JS editor for court-staff authoring; **no no-JS expectation** for the editor or its hosts | Product/a11y only if introducing a no-JS path (not expected) |
 | Content design | Shared footer link labels are fixed in `footer/defaults.ts` | Follow [GOV.UK content style](https://www.gov.uk/guidance/content-design/writing-for-gov-uk); coordinate copy changes with XUI/content designers | Yes for user-facing copy |
