@@ -7,9 +7,8 @@ import { JSDOM } from "jsdom";
 import { createDocEditor, renderHtml } from "../src/index.js";
 import { installJsdomGlobals } from "./jsdom-globals.js";
 
-// App fixtures hold the clipboard exactly as the app wrote it; regressions/
-// holds reduced reproductions. Each <case>.input.html pasted into an empty
-// editor gives the issued order:
+// Each fixtures/pasted-orders/<app>/<case>.input.html is the clipboard exactly
+// as the app wrote it. Pasted into an empty editor it gives the issued order:
 // <case>.order.html, to open in a browser, and <case>.order.txt, the same order
 // as it reads on the page, numbers included. UPDATE_GOLDEN=1 writes them.
 //
