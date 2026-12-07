@@ -41,6 +41,8 @@ These apply to all new frontend work unless a documented exception already exist
 6. **Native HTML, CSS, and JavaScript** wherever possible.
 7. **Minimal client-side JavaScript** and no unnecessary dependencies.
 8. **No frontend application frameworks** — do not introduce React, Angular, Vue, Svelte, or similar.
+9. **No `!important` in CSS** — it is a code smell. Resolve clashes with standard CSS specificity (and, where needed, more specific selectors), not by escalating with `!important`.
+10. **GOV.UK / host CSS overrides live in a dedicated `govuk-overrides` CSS or SCSS file** (for example `govuk-overrides.css` / `govuk-overrides.scss`). Do not scatter override rules across component stylesheets. That overrides file must be loaded **last** in the CSS cascade so it wins over GOV.UK Frontend and other package styles when intentional clashes need resolving.
 
 Accessibility, web performance, and (for citizen surfaces) SSR / progressive enhancement take priority over visual polish or developer convenience.
 
@@ -130,6 +132,8 @@ Do not treat current code as best practice solely because it ships. Documented g
 - [ ] GOV.UK component preferred over bespoke control
 - [ ] Keyboard and screen-reader paths considered; colour is not the only cue
 - [ ] No unnecessary JS/CSS/dependency added
+- [ ] No `!important` in CSS; specificity used instead
+- [ ] Any GOV.UK / host CSS overrides are in a `govuk-overrides` CSS/SCSS file loaded last
 - [ ] Package tests green (`:ui-component-lib:check` and/or `:docweave:check`)
 - [ ] Manual checks listed in [agents/testing/SKILL.md](agents/testing/SKILL.md) completed or explicitly deferred with reason
 

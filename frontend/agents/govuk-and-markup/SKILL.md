@@ -56,9 +56,13 @@ New window links in the footer already expose visually hidden “(Opens in a new
 - Prefer GOV.UK Frontend classes and Sass APIs over new custom design tokens.
 - Scope package-specific rules under clear prefixes (`.ui-component-lib-footer`, `.xui-header`, `.docweave-*`).
 - Ship plain CSS/SCSS that works if JavaScript fails (no CSS-in-JS).
+- Resolve style clashes with **standard CSS specificity** (more specific selectors, correct cascade order).
+- Put intentional GOV.UK / host overrides in a dedicated **`govuk-overrides`** CSS or SCSS file (`govuk-overrides.css` / `govuk-overrides.scss`), and load that file **last** so it overrides other stylesheets.
 
 **Do not**
 
+- Use `!important` — it is a code smell and must not be used to win specificity battles.
+- Scatter GOV.UK override rules across component stylesheets; keep them in `govuk-overrides`.
 - Re-implement a Design System component’s entire stylesheet when the npm package can supply it.
 - Introduce utility-framework-only styling (Tailwind-as-architecture, etc.) without approval.
 - Widen the footer’s fixed `min-width: 1020px` pattern into new components — it is legacy desktop chrome, not a model for public transactional pages.
