@@ -80,7 +80,7 @@ The useful dividing line is **internal vs external**, not “expert” vs “non
 
 Both should use the GOV.UK Design System / GOV.UK Frontend (or HMCTS Frontend derivative).
 
-Those labels describe **application types**, not the internal/external hardware boundary. **This repository’s packages remain SSR Nunjucks libraries without frontend application frameworks**, even when a professional SPA host consumes them. Host architecture does not override `frontend/AGENTS.md` non-negotiables for code inside `frontend/`.
+Those labels describe **application types**, not the internal/external hardware boundary. **This repository’s packages remain Nunjucks libraries without frontend application frameworks**, even when a professional SPA host consumes them. Preserve those package contracts; do not read them as a no-JS mandate for staff/judicial host pages. Host architecture does not override `frontend/AGENTS.md` non-negotiables for code inside `frontend/`.
 
 ## Decision checklist
 

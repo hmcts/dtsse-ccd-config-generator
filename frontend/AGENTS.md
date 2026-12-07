@@ -69,7 +69,7 @@ Accessibility, web performance, and (for citizen surfaces) SSR / progressive enh
 3. Prefer GOV.UK components over bespoke markup/CSS/JS.
 4. Improve related legacy code incrementally while touching it; do not drive-by rewrite.
 5. Remove unnecessary JavaScript, CSS, and dependencies when safe.
-6. Do not introduce SPA routing, CSS-in-JS, or client-only rendering for chrome or forms.
+6. Do not introduce SPA routing, CSS-in-JS, or frontend application frameworks. Keep published Nunjucks chrome/library contracts. Do not replace **citizen** forms with client-only rendering; staff/judicial hosts may rely on JavaScript.
 7. Flag improvements that need product, accessibility, or architectural approval — do not silently change shared chrome used by multiple services.
 
 ## Commands
@@ -101,7 +101,7 @@ Load only the skill that matches the task:
 | When working on… | Read |
 |------------------|------|
 | Internal vs external audiences (court staff, solicitors, citizens) | [agents/users/SKILL.md](agents/users/SKILL.md) |
-| Package layout, SSR, Nunjucks, consumers | [agents/architecture/SKILL.md](agents/architecture/SKILL.md) |
+| Package layout, Nunjucks contracts, consumers | [agents/architecture/SKILL.md](agents/architecture/SKILL.md) |
 | GOV.UK Frontend, Design System, semantic HTML, CSS | [agents/govuk-and-markup/SKILL.md](agents/govuk-and-markup/SKILL.md) |
 | Progressive enhancement, client JS, forms | [agents/progressive-enhancement/SKILL.md](agents/progressive-enhancement/SKILL.md) |
 | WCAG, inclusive design, performance | [agents/accessibility-and-performance/SKILL.md](agents/accessibility-and-performance/SKILL.md) |
