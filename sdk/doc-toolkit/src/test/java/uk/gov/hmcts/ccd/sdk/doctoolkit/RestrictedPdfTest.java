@@ -15,18 +15,20 @@ import org.apache.pdfbox.rendering.PDFRenderer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * A PDF whose author restricted editing or copying is encrypted, but with an empty user password:
- * anyone can open it, and this one may be printed. It is as usable as any other PDF.
+ * A PDF whose author restricted what can be done with it is encrypted, but with an empty user
+ * password, so anyone can open it. It is used like any other PDF, even if marked as not for printing.
  */
 class RestrictedPdfTest {
-  private static final String FILE_NAME = "restricted-no-password.pdf";
+  private static final String PRINTABLE = "restricted-no-password.pdf";
+  private static final String NOT_PRINTABLE = "restricted-no-printing.pdf";
 
   @TempDir
   private Path work;
 
-  private final byte[] restricted = fixture(FILE_NAME);
   private DocToolkit toolkit;
 
   @BeforeEach
@@ -35,17 +37,20 @@ class RestrictedPdfTest {
   }
 
   @Test
-  void fixtureOpensWithoutAPasswordAndMayBePrinted() throws Exception {
-    try (PDDocument document = Loader.loadPDF(restricted)) {
-      assertThat(document.isEncrypted()).isTrue();
-      assertThat(document.getCurrentAccessPermission().canPrint()).isTrue();
-      assertThat(document.getCurrentAccessPermission().canModify()).isFalse();
+  void fixturesOpenWithoutAPasswordAndOnlyOneMayBePrinted() throws Exception {
+    try (PDDocument printable = Loader.loadPDF(fixture(PRINTABLE));
+        PDDocument notPrintable = Loader.loadPDF(fixture(NOT_PRINTABLE))) {
+      assertThat(printable.isEncrypted()).isTrue();
+      assertThat(printable.getCurrentAccessPermission().canPrint()).isTrue();
+      assertThat(notPrintable.isEncrypted()).isTrue();
+      assertThat(notPrintable.getCurrentAccessPermission().canPrint()).isFalse();
     }
   }
 
-  @Test
-  void restrictedPdfGoesInABundle() throws Exception {
-    PdfRequest request = bundle("Bundle").document(source()).build();
+  @ParameterizedTest
+  @ValueSource(strings = {PRINTABLE, NOT_PRINTABLE})
+  void restrictedPdfGoesInABundle(String pdf) throws Exception {
+    PdfRequest request = bundle("Bundle").document(source(pdf)).build();
 
     try (PdfResult result = toolkit.render(request)) {
       assertThat(result.failures()).isEmpty();
@@ -53,9 +58,10 @@ class RestrictedPdfTest {
     }
   }
 
-  @Test
-  void restrictedPdfGoesInAWatermarkedBundle() throws Exception {
-    PdfRequest request = bundle("Bundle").document(source())
+  @ParameterizedTest
+  @ValueSource(strings = {PRINTABLE, NOT_PRINTABLE})
+  void restrictedPdfGoesInAWatermarkedBundle(String pdf) throws Exception {
+    PdfRequest request = bundle("Bundle").document(source(pdf))
         .watermark(Watermark.image(fixture("schmcts.png"))).build();
 
     try (PdfResult result = toolkit.render(request)) {
@@ -64,10 +70,11 @@ class RestrictedPdfTest {
     }
   }
 
-  @Test
-  void restrictedPdfIsRenderedForAPrintedLetter() throws Exception {
+  @ParameterizedTest
+  @ValueSource(strings = {PRINTABLE, NOT_PRINTABLE})
+  void restrictedPdfIsRenderedForAPrintedLetter(String pdf) throws Exception {
     PdfRequest request = PdfRequest.builder("Letter")
-        .document(source())
+        .document(source(pdf))
         .print(PrintOptions.bulkPrint())
         .build();
 
@@ -80,10 +87,11 @@ class RestrictedPdfTest {
     }
   }
 
-  @Test
-  void restrictedPdfGoesInAPrintedLetterUnchanged() throws Exception {
+  @ParameterizedTest
+  @ValueSource(strings = {PRINTABLE, NOT_PRINTABLE})
+  void restrictedPdfGoesInAPrintedLetterUnchanged(String pdf) throws Exception {
     PdfRequest request = PdfRequest.builder("Letter")
-        .document(PdfPart.builder(source()).unchanged().build())
+        .document(PdfPart.builder(source(pdf)).unchanged().build())
         .print(PrintOptions.bulkPrint())
         .build();
 
@@ -92,8 +100,8 @@ class RestrictedPdfTest {
     }
   }
 
-  private DocSource source() {
-    return DocSource.bytes(restricted, FILE_NAME, "application/pdf");
+  private static DocSource source(String pdf) {
+    return DocSource.bytes(fixture(pdf), pdf, "application/pdf");
   }
 
   private static void assertReadable(PdfResult result) throws Exception {
