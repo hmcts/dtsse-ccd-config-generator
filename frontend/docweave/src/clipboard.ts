@@ -73,22 +73,20 @@ function normalizeWordLists(container: HTMLElement): void {
         continue;
       }
 
-      if (level === 1) {
-        if (itemListId === listId && rootList) {
+      if (itemListId !== listId) reset();
+      const parentLevel = Math.max(
+        ...[...parentByLevel.keys()].filter((existing) => existing < level),
+      );
+      const parent = parentByLevel.get(parentLevel);
+      if (!parent) {
+        // The first clause, or a subclause copied without the one it is under.
+        if (rootList) {
           if (item.parentElement !== rootList) rootList.append(item);
         } else {
           listId = itemListId;
           rootList = list;
         }
       } else {
-        const parent = itemListId === listId
-          ? parentByLevel.get(level - 1)
-          : undefined;
-        if (!parent) {
-          reset();
-          continue;
-        }
-
         let nestedList = parent.querySelector<
           HTMLOListElement | HTMLUListElement
         >(":scope > ol, :scope > ul");
@@ -115,6 +113,8 @@ function normalizeWordLists(container: HTMLElement): void {
     }
   }
 }
+
+const BLOCKS = "p, li, ol, ul, div, h1, h2, h3, h4, h5, h6";
 
 const isList = (node: Node): node is HTMLOListElement | HTMLUListElement =>
   node.nodeName === "OL" || node.nodeName === "UL";
@@ -169,22 +169,40 @@ function removeDeletedText(container: HTMLElement): boolean {
     }
     const parent = emptied.parentElement;
     element.remove();
-    // Keep whitespace outside the deletion when dropping its empty wrappers.
-    if (emptied !== element) emptied.replaceWith(emptied.textContent!);
+    // Keep whitespace outside the deletion when dropping its empty wrappers,
+    // but not a whole block's: Word ends each paragraph with a space.
+    if (emptied.matches(BLOCKS) || emptied.querySelector(BLOCKS)) emptied.remove();
+    else if (emptied !== element) emptied.replaceWith(emptied.textContent!);
     removed = true;
     if (parent?.nodeName === "LI") rehomeSubclauses(parent);
   }
   return removed;
 }
 
+/**
+ * Google Docs puts a clause's subclauses beside its item rather than in it.
+ * Moves them in, as ProseMirror would later, so they are known to be its own.
+ */
+function nestSubclauses(container: HTMLElement): void {
+  for (const list of container.querySelectorAll(":is(ol, ul) > :is(ol, ul)")) {
+    const item = list.previousElementSibling;
+    if (item?.nodeName === "LI") item.append(list);
+  }
+}
+
 /** Cleans rich text from a clipboard or stored wording before it is parsed. */
 export function normalizeRichText(container: HTMLElement): void {
+  nestSubclauses(container);
   // Blank paragraphs around wording that was all deleted are not a paste of
   // blank paragraphs.
   if (removeDeletedText(container) && !container.textContent?.trim()) {
     container.replaceChildren();
   }
   if (container.querySelector("li[data-listid][data-aria-level]")) {
+    // Word wraps each run of paragraphs in a long document in a div of its own.
+    for (const run of container.querySelectorAll(":scope > div:has(> .ListContainerWrapper)")) {
+      run.replaceWith(...run.childNodes);
+    }
     trimTrailingNonBreakingSpaces(container);
     normalizeWordLists(container);
   }
