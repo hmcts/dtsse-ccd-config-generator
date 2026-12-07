@@ -1,9 +1,9 @@
 # UI Component Library
 
 `@hmcts-cft/cft-ui-component-lib` provides shared HMCTS header and footer
-components as server-rendered nunjucks macros with scoped CSS.
-
-The header uses declarative shadow DOM for style isolation.
+components as server-rendered Nunjucks macros. The header and footer compose
+official [GOV.UK Frontend](https://frontend.design-system.service.gov.uk/)
+macros (`govuk-frontend@6.6.0` peer dependency).
 
 ## Install
 
@@ -41,7 +41,22 @@ new CopyWebpackPlugin({
 });
 ```
 
-### 2. Build the models
+Hosts may instead serve the styles directory from
+`require.resolve('@hmcts-cft/cft-ui-component-lib/styles/ui-component-lib.css')`.
+
+### 2. Configure Nunjucks and GOV.UK Frontend CSS
+
+Add both this package’s Nunjucks root and `govuk-frontend/dist` to the Nunjucks
+search path so `govuk/components/...` macros resolve. Load GOV.UK Frontend CSS
+in the host, then load package overrides **last**:
+
+```njk
+<link rel="stylesheet" href="/assets/govuk/govuk-frontend.min.css">
+<link rel="stylesheet" href="/assets/ui-component-lib/ui-component-lib.css">
+<link rel="stylesheet" href="/assets/ui-component-lib/govuk-overrides.css">
+```
+
+### 3. Build the models
 
 ```ts
 import { buildHeaderModel, buildFooterModel } from '@hmcts-cft/cft-ui-component-lib';
@@ -49,18 +64,18 @@ import { buildHeaderModel, buildFooterModel } from '@hmcts-cft/cft-ui-component-
 const headerModel = buildHeaderModel({
   xuiBaseUrl: process.env.XUI_BASE_URL,
   environment: process.env.NODE_ENV === 'production' ? 'prod' : 'aat',
+  feedbackUrl: process.env.FEEDBACK_URL, // optional; defaults to /feedback
   user: { roles: ['caseworker-civil'] },
 });
 
 const footerModel = buildFooterModel();
 ```
 
-### 3. Render in templates
+### 4. Render in templates
 
 ```njk
 {% from "ui-component-lib/xui-header/macro.njk" import hmctsXuiHeader %}
 {% from "ui-component-lib/footer/macro.njk" import hmctsUiFooter %}
-<link rel="stylesheet" href="/assets/ui-component-lib/ui-component-lib.css">
 
 {{ hmctsXuiHeader(headerModel) }}
 {{ hmctsUiFooter(footerModel) }}
@@ -68,40 +83,36 @@ const footerModel = buildFooterModel();
 
 ## Header
 
-`buildHeaderModel(context)` takes the current user and returns a complete
-header model with central theme and navigation rules resolved.
+`buildHeaderModel(context)` returns a model for `hmctsXuiHeader`, which composes:
 
-The package owns the role-to-theme and role-to-XUI-link policy. In particular,
-judicial users always receive the red judicial variant. Hosts supply only the
-XUI URL, deployment environment and user roles. The asset mount
-(`/assets/ui-component-lib`) and logout route (`/logout`) are fixed. Service banners,
-language controls, current-page state and service-specific navigation remain
-the responsibility of the host service.
+1. [`govukSkipLink`](https://design-system.service.gov.uk/components/skip-link/)
+2. [`govukHeader`](https://design-system.service.gov.uk/components/header/)
+3. [`govukServiceNavigation`](https://design-system.service.gov.uk/components/service-navigation/) (role-filtered XUI links, Sign out, 16-digit case reference search via `govukInput` + `govukButton`)
+4. [`govukPhaseBanner`](https://design-system.service.gov.uk/components/phase-banner/) (Beta + feedback link)
+
+The package owns role-to-theme and role-to-XUI-link policy. Themes only change
+the service name (`Manage Cases` vs `Judicial Case Manager`); branding uses the
+stock GOV.UK crown header. Hosts supply the XUI URL, deployment environment,
+optional feedback URL, and user roles. Logout remains `/logout`. Hosts mark the
+active nav item by setting `current: true` on a `HeaderNavItem` in
+`primaryNav` before rendering (`aria-current="page"`).
 
 ### `HeaderContext` input
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `xuiBaseUrl` | `string` | yes | XUI root URL, used to build all nav links |
+| `xuiBaseUrl` | `string` | yes | XUI root URL, used to build all nav links and the case-search form action |
 | `environment` | `'prod' \| 'aat'` | no | Selects production or non-production navigation rules; omitted uses the legacy AAT overlay |
+| `feedbackUrl` | `string` | no | Phase banner feedback link; defaults to `/feedback` |
 | `user.roles` | `string[]` | yes | User roles, drives theme and menu filtering |
 
 ### Header variants
 
-The header resolves its theme from user roles:
+Themes still resolve from roles for service naming:
 
-**Default** — standard caseworker header
+**Default / MyHMCTS** — service name “Manage Cases”
 
-![Default header](docs/screenshots/header-default.png)
-
-**Judicial** — red header with judicial crest, triggered by
-judge/judiciary/panelmember roles
-
-![Judicial header](docs/screenshots/header-judicial.png)
-
-**MyHMCTS** — PUI case manager variant
-
-![MyHMCTS header](docs/screenshots/header-myhmcts.png)
+**Judicial** — service name “Judicial Case Manager” (judge / judiciary / panelmember roles)
 
 ## Footer
 
@@ -111,9 +122,7 @@ judge/judiciary/panelmember roles
 `meta.items` plus `contentLicence: null`).
 
 `hmctsUiFooter` is a thin Nunjucks wrapper around that official macro, so hosts
-get byte-identical HTML to calling `govukFooter` directly. Hosts must resolve
-`govuk/components/...` on their Nunjucks search path and load GOV.UK Frontend
-CSS (peer dependency `govuk-frontend@6.6.0`).
+get byte-identical HTML to calling `govukFooter` directly.
 
 Pass an XUI base URL when the links should resolve directly to XUI. The meta
 links are Accessibility, Terms and conditions, Cookies, Privacy policy,
@@ -161,9 +170,6 @@ fixture through the official GOV.UK Frontend Nunjucks macros, loads
 interactive components (accordion, character count, etc.) work on one page.
 The shell nav (including Gallery) is demo-only — it is not part of the shared
 production menu config.
-
-Hosts can mark the active nav item by setting `current: true` on a
-`HeaderNavItem` before rendering; the header emits `aria-current="page"`.
 
 Parity tests discover `node_modules/govuk-frontend/dist/govuk/components/*/fixtures.json`
 and assert that rendering each fixture’s `options` produces HTML identical to
