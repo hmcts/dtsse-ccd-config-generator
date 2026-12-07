@@ -129,6 +129,78 @@ class TaskOutboxPollerTest {
     verifyNoMoreInteractionsAfterProcessing();
   }
 
+  @Test
+  void skipsWhenMarkProcessingLosesTheRace() {
+    TaskOutboxRecord record = new TaskOutboxRecord(1L, "{}", TaskAction.INITIATE.getId(), 0);
+    when(repository.findPending(5, 0)).thenReturn(List.of(record));
+    when(repository.markProcessing(1L)).thenReturn(false);
+
+    poller.poll();
+
+    verify(repository).findPending(5, 0);
+    verify(repository).markProcessing(1L);
+    verifyNoMoreInteractions(repository);
+  }
+
+  @Test
+  void cancelsRetrievedTasksAndHandlesUnsuccessfulResponses() {
+    TaskOutboxRecord record = new TaskOutboxRecord(
+        1L,
+        """
+            {
+              "case_id": "1234567890123456",
+              "case_type": "E2E",
+              "task_types": ["registerNewCase"]
+            }
+            """,
+        TaskAction.CANCEL.getId(),
+        0
+    );
+    when(repository.findPending(5, 0)).thenReturn(List.of(record));
+    when(taskManagementApiClient.getTasks(eq("1234567890123456"), eq(List.of("registerNewCase"))))
+        .thenReturn(ResponseEntity.ok(GetTasksResponse.builder()
+            .tasks(List.of(uk.gov.hmcts.ccd.sdk.taskmanagement.model.TaskPayload.builder()
+                .id("task-1").build()))
+            .build()));
+    when(taskManagementApiClient.terminateTask(any())).thenReturn(ResponseEntity.ok().build());
+
+    poller.poll();
+
+    verify(taskManagementApiClient).terminateTask(any());
+    verify(repository).markProcessed(1L, 200);
+  }
+
+  @Test
+  void recordsFailuresForBadPayloadsAndNonSuccessResponses() {
+    TaskOutboxRecord badJson = new TaskOutboxRecord(1L, "{", TaskAction.INITIATE.getId(), 0);
+    when(repository.findPending(5, 0)).thenReturn(List.of(badJson));
+
+    poller.poll();
+
+    verify(repository).markFailed(eq(1L), org.mockito.ArgumentMatchers.isNull(), any(), any());
+
+    TaskOutboxRecord unsuccessful = new TaskOutboxRecord(
+        2L,
+        """
+            {
+              "task": {
+                "external_task_id": "task-2",
+                "case_id": "1234567890123456"
+              }
+            }
+            """,
+        TaskAction.INITIATE.getId(),
+        0
+    );
+    when(repository.findPending(5, 0)).thenReturn(List.of(unsuccessful));
+    when(repository.markProcessing(2L)).thenReturn(true);
+    when(taskManagementApiClient.createTask(any())).thenReturn(ResponseEntity.status(500).build());
+
+    poller.poll();
+
+    verify(repository).markFailed(eq(2L), eq(500), any(), any());
+  }
+
   private void verifyNoMoreInteractionsAfterProcessing() {
     verify(repository).findPending(5, 0);
     verify(repository).markProcessing(1L);

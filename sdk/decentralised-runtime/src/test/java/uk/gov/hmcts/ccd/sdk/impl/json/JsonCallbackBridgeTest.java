@@ -122,6 +122,43 @@ class JsonCallbackBridgeTest {
   }
 
   @Test
+  void submittedAdapterInvokesLocalCallback() {
+    JsonCallbackBridge bridge = bridgeWith(
+        new MockEnvironment().withProperty("decentralisation.local-callback-placeholder", "ET_COS_URL"),
+        new LocalCallbackController()
+    );
+    CaseDetails<Object, Object> caseDetails = CaseDetails.builder().data(Map.of("a", 1)).build();
+
+    var submitted = bridge.submitted("${ET_COS_URL}/callbacks/about-to-submit", "evt");
+    assertThat(submitted.handle(caseDetails, null)).isNull();
+  }
+
+  @Test
+  void invokesAbsoluteExternalCallbackSuccessfully() throws Exception {
+    HttpServer server = HttpServer.create(new InetSocketAddress(0), 0);
+    server.createContext("/callback", exchange -> {
+      byte[] body = "{\"source\":\"external\"}".getBytes();
+      exchange.getResponseHeaders().add("Content-Type", "application/json");
+      exchange.sendResponseHeaders(200, body.length);
+      exchange.getResponseBody().write(body);
+      exchange.close();
+    });
+    server.start();
+    try {
+      JsonCallbackBridge bridge = bridgeWith(new MockEnvironment());
+      Object response = bridge.invoke(
+          "http://localhost:%s/callback".formatted(server.getAddress().getPort()),
+          Map.of("event_id", "x")
+      );
+      assertThat(response)
+          .asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP)
+          .containsEntry("source", "external");
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
   void timesOutSlowExternalCallbackUsingConfiguredTimeout() throws Exception {
     HttpServer server = HttpServer.create(new InetSocketAddress(0), 0);
     server.createContext("/callback", exchange -> {
