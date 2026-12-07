@@ -17,6 +17,7 @@
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && node ./scripts/prepare-cjs.mjs",
+    "start": "npm run build && node ./scripts/free-port.mjs && node demo/server.mjs",
     "test": "npm run build && node --test test/*.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
@@ -49,6 +50,8 @@
     "nunjucks": ">=3"
   },
   "devDependencies": {
+    "express": "^4.22.3",
+    "govuk-frontend": "6.6.0",
     "nunjucks": "^3.2.4",
     "typescript": "^7.0.0"
   }

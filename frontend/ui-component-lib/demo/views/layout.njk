@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" class="govuk-template">
+  <head>
+    <meta charset="utf-8">
+    <title>{{ pageTitle }} – Manage Cases (GOV.UK shell)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0b0c0c">
+    <link rel="stylesheet" href="/assets/govuk/govuk-frontend.min.css">
+    <link rel="stylesheet" href="/assets/ui-component-lib/ui-component-lib.css">
+    <style>
+      .fixture-gallery {
+        padding-top: 10px;
+        padding-bottom: 60px;
+      }
+
+      .fixture-gallery__component {
+        margin-top: 50px;
+        padding-top: 20px;
+        border-top: 1px solid #b1b4b6;
+      }
+
+      .fixture-gallery__fixture {
+        margin-top: 30px;
+        padding: 20px;
+        background: #ffffff;
+        border: 1px solid #b1b4b6;
+      }
+
+      .fixture-gallery__fixture-title {
+        margin-top: 0;
+      }
+
+      .fixture-gallery__canvas {
+        /* Contain floated fixtures such as exit-this-page (float: right from tablet). */
+        display: flow-root;
+        margin-top: 15px;
+        padding: 20px;
+        background: #f3f2f1;
+      }
+    </style>
+  </head>
+  <body class="govuk-template__body">
+    <script>
+      document.body.className += ' js-enabled' + ('noModule' in HTMLScriptElement.prototype ? ' govuk-frontend-supported' : '');
+    </script>
+
+    {% from "xui-header/macro.njk" import hmctsXuiHeader %}
+    {% from "footer/macro.njk" import hmctsUiFooter %}
+    {% from "govuk/components/phase-banner/macro.njk" import govukPhaseBanner %}
+
+    {{ hmctsXuiHeader(headerModel) }}
+
+    <div class="govuk-width-container">
+      {{ govukPhaseBanner({
+        tag: { text: "Beta" },
+        html: 'This is a new service – your <a class="govuk-link" href="#">feedback</a> will help us to improve it.'
+      }) }}
+
+      <main class="govuk-main-wrapper{% if fixtureGallery %} fixture-gallery{% endif %}" id="content" role="main">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+
+    {{ hmctsUiFooter(footerModel) }}
+
+    <script type="module">
+      import { initAll } from '/assets/govuk/govuk-frontend.min.js';
+
+      initAll({
+        onError(error) {
+          // Some fixtures intentionally omit pieces JS expects; keep the rest working.
+          console.warn('[govuk-frontend]', error);
+        }
+      });
+    </script>
+  </body>
+</html>

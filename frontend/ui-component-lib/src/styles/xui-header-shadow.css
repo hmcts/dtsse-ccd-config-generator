@@ -213,6 +213,11 @@
   text-decoration: underline;
 }
 
+.xui-header .hmcts-primary-navigation__link[aria-current="page"] {
+  box-shadow: inset 0 -5px 0 0 #fff;
+  text-decoration: underline;
+}
+
 .xui-header .hmcts-header__link:focus,
 .xui-header .govuk-header__link:focus,
 .xui-header .hmcts-header__navigation-link:focus,

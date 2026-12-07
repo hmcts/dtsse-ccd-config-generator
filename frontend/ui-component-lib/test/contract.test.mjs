@@ -179,6 +179,22 @@ test('renders a link-only header with one primary navigation landmark', () => {
   );
 });
 
+test('marks the host-selected primary nav item as the current page', () => {
+  const model = buildHeader(['caseworker-civil']);
+  model.primaryNav.leftItems = [
+    { text: 'Case list', href: '/cases' },
+    { text: 'Gallery', href: '/components', current: true }
+  ];
+
+  const html = renderHeader(model);
+
+  assert.match(
+    html,
+    /href="\/components" aria-current="page"/
+  );
+  assert.doesNotMatch(html, /href="\/cases"[^>]*aria-current/);
+});
+
 test('renders no client-side language action in the footer', () => {
   const html = renderFooter(buildFooterModel({
     xuiBaseUrl: 'https://manage-case.example'

@@ -1,0 +1,14 @@
+{% extends "layout.njk" %}
+
+{% block content %}
+  <h1 class="govuk-heading-xl">{{ heading }}</h1>
+  <p class="govuk-body-l">{{ body }}</p>
+  <p class="govuk-body">
+    This page is part of the local GOV.UK Frontend migration shell. It reuses the
+    shared CFT header/footer and official GOV.UK Frontend components, without
+    changing the Docker ExUI app on port 3000.
+  </p>
+  <p class="govuk-body">
+    <a class="govuk-link" href="/components">Open the component gallery</a>
+  </p>
+{% endblock %}

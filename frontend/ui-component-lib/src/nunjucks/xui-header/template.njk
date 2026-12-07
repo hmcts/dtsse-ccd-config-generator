@@ -69,7 +69,7 @@
                 <ul class="hmcts-primary-navigation__list">
                   {% for item in params.primaryNav.leftItems %}
                     <li class="hmcts-primary-navigation__item">
-                      <a class="hmcts-primary-navigation__link" href="{{ item.href }}">
+                      <a class="hmcts-primary-navigation__link" href="{{ item.href }}"{% if item.current %} aria-current="page"{% endif %}>
                         {{ item.text }}
                       </a>
                     </li>
@@ -80,7 +80,7 @@
                   <ul class="hmcts-primary-navigation__list hmcts-primary-navigation__list--right">
                     {% for item in params.primaryNav.rightItems %}
                       <li class="hmcts-primary-navigation__item">
-                        <a class="hmcts-primary-navigation__link" href="{{ item.href }}">
+                        <a class="hmcts-primary-navigation__link" href="{{ item.href }}"{% if item.current %} aria-current="page"{% endif %}>
                           {{ item.text }}
                         </a>
                       </li>

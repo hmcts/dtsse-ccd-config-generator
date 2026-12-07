@@ -119,6 +119,39 @@ page from [EXUI-5193](https://github.com/hmcts/rpx-xui-webapp/pull/5483).
 
 ![Standard footer](docs/screenshots/footer.png)
 
+## GOV.UK Frontend migration shell and fixture gallery
+
+This package pins `govuk-frontend@6.6.0` as a development dependency and uses
+its published [component fixtures](https://frontend.design-system.service.gov.uk/testing-your-html/)
+for a local Manage Cases shell, gallery, and parity suite.
+
+```bash
+npm test          # includes byte-for-byte fixture parity tests
+npm start         # http://localhost:3001/cases
+```
+
+The demo is a small migration inroad that does **not** change Docker ExUI on
+port 3000. It serves a GOV.UK Frontend shell with ExUI-shaped primary nav:
+
+My work → Case list → Create case → Find case → Search → **Gallery**
+
+- Shell home: `http://localhost:3001/cases`
+- Gallery: `http://localhost:3001/components`
+
+Stub routes stand in for ExUI screens. **Gallery** renders every non-hidden
+fixture through the official GOV.UK Frontend Nunjucks macros, loads
+`govuk-frontend` JavaScript (`initAll`), and namespaces fixture `id`s so
+interactive components (accordion, character count, etc.) work on one page.
+The shell nav (including Gallery) is demo-only — it is not part of the shared
+production menu config.
+
+Hosts can mark the active nav item by setting `current: true` on a
+`HeaderNavItem` before rendering; the header emits `aria-current="page"`.
+
+Parity tests discover `node_modules/govuk-frontend/dist/govuk/components/*/fixtures.json`
+and assert that rendering each fixture’s `options` produces HTML identical to
+the fixture’s `html` field.
+
 ## Consumer compatibility
 
 From the repository root, run:
