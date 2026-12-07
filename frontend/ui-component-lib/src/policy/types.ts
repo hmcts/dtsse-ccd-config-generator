@@ -21,6 +21,8 @@ export type HeaderAccountItem = {
 export type HeaderNavItem = {
   text: string;
   href: string;
+  /** When true, the host marks this item as the current page. */
+  current?: boolean;
 };
 
 export type HeaderMenuItem = {

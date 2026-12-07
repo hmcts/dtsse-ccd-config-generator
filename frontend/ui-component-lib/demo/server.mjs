@@ -3,53 +3,106 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import nunjucks from 'nunjucks';
-import { buildFooterModel, buildHeaderModel } from '../dist/index.js';
+import {
+  buildFooterModel,
+  buildHeaderModel
+} from '../dist/index.js';
+import {
+  createGovukNunjucksEnvironment,
+  loadVisibleFixtures,
+  renderGovukFixture,
+  resolveGovukPaths,
+  slugifyFixtureName,
+  uniquifyFixtureHtml
+} from '../lib/govuk-fixtures.mjs';
+import {
+  SHELL_NAV_ITEMS,
+  SHELL_ROUTES,
+  withCurrentNav
+} from './shell-nav.mjs';
 
 const require = createRequire(import.meta.url);
-const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const govukDistRoot = path.resolve(path.dirname(require.resolve('govuk-frontend')), '..');
-const port = Number(process.env.PORT || 3000);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const packageRoot = path.resolve(__dirname, '..');
+const port = Number(process.env.PORT || 3001);
 const demoBaseUrl = `http://localhost:${port}`;
 
+const { distRoot, packageRoot: govukPackageRoot } = resolveGovukPaths();
+const govukVersion = require(path.join(govukPackageRoot, 'package.json')).version;
+
+const govukEnvironment = createGovukNunjucksEnvironment();
+const fixtureComponents = await loadVisibleFixtures();
+
+if (fixtureComponents.length === 0) {
+  throw new Error('No GOV.UK Frontend fixtures found. Is govuk-frontend installed?');
+}
+
+const components = fixtureComponents.map((component) => ({
+  name: component.name,
+  fixtures: component.fixtures.map((fixture) => {
+    const namespace = `${component.name}--${slugifyFixtureName(fixture.name)}`;
+    const html = uniquifyFixtureHtml(
+      renderGovukFixture(govukEnvironment, component.name, fixture.options),
+      namespace
+    );
+
+    return {
+      name: fixture.name,
+      description: fixture.description,
+      html
+    };
+  })
+}));
+
 const app = express();
+app.disable('x-powered-by');
 
 nunjucks.configure(
   [
-    path.join(packageRoot, 'demo', 'views'),
+    path.join(__dirname, 'views'),
     path.join(packageRoot, 'src', 'nunjucks'),
-    govukDistRoot
+    distRoot
   ],
   {
     autoescape: true,
-    express: app
+    express: app,
+    trimBlocks: true,
+    lstripBlocks: true
   }
 );
 
+app.use('/assets/govuk', express.static(path.join(distRoot, 'govuk')));
+app.use(
+  '/assets/govuk/assets',
+  express.static(path.join(distRoot, 'govuk', 'assets'))
+);
 app.use(
   '/assets/ui-component-lib',
   express.static(path.join(packageRoot, 'src', 'styles'))
 );
-app.use(
-  '/assets/govuk',
-  express.static(path.join(govukDistRoot, 'govuk'))
-);
 
-function pageLocals() {
+function buildShellHeaderModel(currentPath) {
   const headerModel = buildHeaderModel({
     xuiBaseUrl: demoBaseUrl,
     environment: 'aat',
     user: { roles: ['caseworker-civil'] }
   });
 
-  const caseList = headerModel.primaryNav.leftItems.find((item) => item.text === 'Case list');
-  if (caseList) {
-    caseList.href = '/cases';
-  }
+  // Replace role-derived XUI links with the local migration shell nav.
+  headerModel.primaryNav.leftItems = withCurrentNav(SHELL_NAV_ITEMS, currentPath);
+  headerModel.primaryNav.rightItems = [];
+  headerModel.title.href = '/cases';
 
+  return headerModel;
+}
+
+function pageLocals(currentPath, extras = {}) {
   return {
-    pageTitle: 'Case list',
-    headerModel,
-    footerModel: buildFooterModel({ xuiBaseUrl: demoBaseUrl })
+    govukVersion,
+    components,
+    headerModel: buildShellHeaderModel(currentPath),
+    footerModel: buildFooterModel({ xuiBaseUrl: demoBaseUrl }),
+    ...extras
   };
 }
 
@@ -57,10 +110,40 @@ app.get('/', (_request, response) => {
   response.redirect('/cases');
 });
 
-app.get('/cases', (_request, response) => {
-  response.render('cases.njk', pageLocals());
+for (const route of SHELL_ROUTES) {
+  app.get(route.path, (_request, response) => {
+    response.render('shell.njk', pageLocals(route.path, {
+      pageTitle: route.pageTitle,
+      heading: route.heading,
+      body: route.body
+    }));
+  });
+}
+
+app.get('/components', (_request, response) => {
+  response.render('components.njk', pageLocals('/components', {
+    pageTitle: 'GOV.UK Frontend components',
+    fixtureGallery: true
+  }));
 });
 
-app.listen(port, () => {
-  console.log(`UI component lib shell: ${demoBaseUrl}/cases`);
+const server = app.listen(port, () => {
+  console.log(`Manage Cases GOV.UK shell: ${demoBaseUrl}/cases`);
+  console.log(`Component gallery: ${demoBaseUrl}/components`);
+  console.log(
+    `Rendering ${components.length} components / ${
+      components.reduce((count, component) => count + component.fixtures.length, 0)
+    } fixtures from govuk-frontend@${govukVersion}`
+  );
 });
+
+server.on('error', (error) => {
+  if (error.code === 'EADDRINUSE') {
+    console.error(
+      `Port ${port} is already in use. Stop the other process, or start with PORT=<free-port> npm start.`
+    );
+    process.exit(1);
+  }
+  throw error;
+});
+

@@ -17,9 +17,9 @@
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && node ./scripts/prepare-cjs.mjs",
+    "start": "npm run build && node demo/server.mjs",
     "test": "npm run build && node --test test/*.test.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "start": "node ./demo/server.mjs"
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "exports": {
     "./package.json": "./package.json",
