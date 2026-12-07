@@ -16,7 +16,7 @@ public class ConversionException extends Exception {
     MEDIA_TYPE_CONFLICT,
     /** The content is corrupt, empty, or not what it claims to be. */
     INVALID_CONTENT,
-    /** The PDF is encrypted or password protected. */
+    /** The PDF needs a password to open. */
     ENCRYPTED,
     /** The media type needs Docmosis, and no Docmosis client is configured. */
     CONVERTER_NOT_CONFIGURED,

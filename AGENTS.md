@@ -18,6 +18,8 @@ gradlew `e2e:cftlibtest` runs a `CallbackLoggingFilter` that captures every HTTP
 
 /sdk - contains the CCD SDK tooling
 
+/frontend - shared Nunjucks/GOV.UK frontend packages (`ui-component-lib`, `docweave`). Follow [frontend/AGENTS.md](frontend/AGENTS.md) for GDS-aligned frontend work.
+
 # Automated tests must adhere to guidance in docs/testing-strategy.md
 
 # CCD & Architecture
@@ -27,3 +29,9 @@ Services & CCD are cyclically dependent
 * ccd-data-store-api makes callbacks to services based on their ccd definitions.
 * services may initiate ccd events by calling ccd-data-store-api
 
+
+# Doc toolkit: bump RENDERING_VERSION when output changes
+
+If a change to `sdk/doc-toolkit` means the same request could now produce a different PDF (layout, page numbering, conversion, or which files are accepted), bump `DocRequestJson.RENDERING_VERSION` in the same PR, on both 7.x and master.
+
+The renderer does not read it. It is part of each stored request, so it changes the fingerprint `DocJobs.submit` uses to decide whether a document is up to date. Without the bump, documents already delivered are skipped and keep their old output, even when submitted again.

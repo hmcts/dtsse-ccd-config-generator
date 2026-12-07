@@ -47,10 +47,11 @@
     "registry": "https://pkgs.dev.azure.com/hmcts/Artifacts/_packaging/hmcts-lib/npm/registry/"
   },
   "peerDependencies": {
+    "govuk-frontend": "6.6.0",
     "nunjucks": ">=3"
   },
   "devDependencies": {
-    "express": "^4.22.3",
+    "express": "^5.1.0",
     "govuk-frontend": "6.6.0",
     "nunjucks": "^3.2.4",
     "typescript": "^7.0.0"

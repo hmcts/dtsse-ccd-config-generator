@@ -8,12 +8,19 @@ import nunjucks from 'nunjucks';
 import * as packageApi from '../dist/index.js';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const require = createRequire(import.meta.url);
+const govukDistRoot = path.resolve(
+  path.dirname(require.resolve('govuk-frontend')),
+  '..'
+);
 const nunjucksEnvironment = nunjucks.configure(
-  path.join(packageRoot, 'src', 'nunjucks'),
+  [
+    path.join(packageRoot, 'src', 'nunjucks'),
+    govukDistRoot
+  ],
   { autoescape: true }
 );
 const { buildFooterModel, buildHeaderModel } = packageApi;
-const require = createRequire(import.meta.url);
 
 function buildHeader(roles, overrides = {}) {
   return buildHeaderModel({
@@ -41,6 +48,13 @@ function renderHeader(model) {
 function renderFooter(model) {
   return nunjucksEnvironment.renderString(
     '{% from "footer/macro.njk" import hmctsUiFooter %}{{ hmctsUiFooter(model) }}',
+    { model }
+  );
+}
+
+function renderGovukFooter(model) {
+  return nunjucksEnvironment.renderString(
+    '{% from "govuk/components/footer/macro.njk" import govukFooter %}{{ govukFooter(model) }}',
     { model }
   );
 }
@@ -135,13 +149,14 @@ test('uses the fixed logout path only for signed-in users', () => {
   assert.deepEqual(signedOut.primaryNav.rightItems, []);
 });
 
-test('resolves footer navigation against XUI', () => {
+test('resolves footer meta links against XUI', () => {
   const model = buildFooterModel({
     xuiBaseUrl: 'https://manage-case.example/xui/'
   });
 
+  assert.equal(model.contentLicence, null);
   assert.equal(
-    model.navigation.items[0]?.href,
+    model.meta.items[0]?.href,
     'https://manage-case.example/xui/accessibility'
   );
 });
@@ -156,7 +171,8 @@ test('supports the legacy minimal builders without host configuration', () => {
   assert.equal(header.assetsPath, '/assets/ui-component-lib');
   assert.equal(header.accountNav.items[0]?.href, '/logout');
   assert.equal(navTexts(header).includes('My work'), true);
-  assert.equal(footer.navigation.items[0]?.href, '/accessibility');
+  assert.equal(footer.meta.items[0]?.href, '/accessibility');
+  assert.equal(footer.contentLicence, null);
 });
 
 test('rejects non-HTTP XUI base URLs', () => {
@@ -195,17 +211,32 @@ test('marks the host-selected primary nav item as the current page', () => {
   assert.doesNotMatch(html, /href="\/cases"[^>]*aria-current/);
 });
 
+test('footer HTML is byte-identical to official govukFooter output', () => {
+  const model = buildFooterModel({
+    xuiBaseUrl: 'https://manage-case.example'
+  });
+
+  assert.equal(renderFooter(model), renderGovukFooter(model));
+});
+
 test('renders no client-side language action in the footer', () => {
   const html = renderFooter(buildFooterModel({
     xuiBaseUrl: 'https://manage-case.example'
   }));
 
   assert.doesNotMatch(html, /<button|data-footer-action|toggle-language/);
+  assert.match(html, /class="govuk-footer"/);
   assert.match(html, /href="https:\/\/manage-case\.example\/accessibility"/);
-  assert.match(html, /target="_blank" rel="noopener noreferrer"/);
+  assert.match(html, /target="_blank" rel="noreferrer noopener"/);
+  assert.match(
+    html,
+    /Accessibility \(opens in new tab\)/
+  );
+  assert.doesNotMatch(html, /Open Government Licence/);
+  assert.doesNotMatch(html, /Opens in a new window/i);
 });
 
-test('renders Site map after Get help with a safe new-window link', () => {
+test('renders Site map after Get help with a GDS new-tab warning', () => {
   for (const [context, href] of [
     [{}, '/sitemap'],
     [{ xuiBaseUrl: 'https://manage-case.example/xui/' }, 'https://manage-case.example/xui/sitemap']
@@ -215,12 +246,9 @@ test('renders Site map after Get help with a safe new-window link', () => {
     const siteMapIndex = links.findIndex((link) => link.includes(`href="${href}"`));
 
     assert.ok(siteMapIndex > 0);
-    assert.match(links[siteMapIndex - 1], /Get help/);
-    assert.match(links[siteMapIndex], /target="_blank" rel="noopener noreferrer"/);
-    assert.match(
-      links[siteMapIndex],
-      /<span class="visuallyhidden">\(Opens in a new window\)<\/span>Site map/
-    );
+    assert.match(links[siteMapIndex - 1], /Get help \(opens in new tab\)/);
+    assert.match(links[siteMapIndex], /target="_blank" rel="noreferrer noopener"/);
+    assert.match(links[siteMapIndex], /Site map \(opens in new tab\)/);
   }
 });
 
@@ -231,5 +259,6 @@ test('keeps header CSS in the shadow stylesheet only', async () => {
   ]);
 
   assert.doesNotMatch(globalCss, /\.xui-header/);
+  assert.doesNotMatch(globalCss, /ui-component-lib-footer|hmcts-footer/);
   assert.doesNotMatch(shadowCss, /phase-banner|search-form|action-link/);
 });
