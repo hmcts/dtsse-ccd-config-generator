@@ -10,20 +10,16 @@ import {
 } from './defaults.js';
 import {
   filterNavItems,
+  resolveNavItems,
   splitNavItems
 } from './navigation.js';
 import { resolveMenuConfig, selectMenuItems } from './menu-config.js';
 import { resolveTheme } from './theme.js';
-import {
-  normaliseRequiredBaseUrl,
-  resolveUrl
-} from '../urls.js';
+import { normaliseRequiredBaseUrl, resolveUrl } from '../urls.js';
 import type {
   HeaderCaseReferenceSearch,
   HeaderContext,
-  HeaderMenuItem,
   HeaderModel,
-  HeaderNavItem,
   HeaderPhaseBanner
 } from './types.js';
 
@@ -107,7 +103,7 @@ function escapeHtmlAttribute(value: string): string {
 
 function buildCaseReferenceSearch(xuiBaseUrl: string): HeaderCaseReferenceSearch {
   return {
-    action: resolveXuiUrl(xuiBaseUrl, DEFAULT_CASE_REFERENCE_SEARCH_PATH),
+    action: resolveUrl(xuiBaseUrl, DEFAULT_CASE_REFERENCE_SEARCH_PATH),
     method: DEFAULT_CASE_REFERENCE_SEARCH.method,
     input: {
       id: DEFAULT_CASE_REFERENCE_SEARCH.input.id,
@@ -126,23 +122,6 @@ function buildCaseReferenceSearch(xuiBaseUrl: string): HeaderCaseReferenceSearch
 function resolveTitle(title: HeaderModel['title'], xuiBaseUrl: string): HeaderModel['title'] {
   return {
     ...title,
-    href: resolveXuiUrl(xuiBaseUrl, title.href)
+    href: resolveUrl(xuiBaseUrl, title.href)
   };
-}
-
-function resolveNavItems(items: HeaderMenuItem[], xuiBaseUrl: string): HeaderNavItem[] {
-  return items.map((item) => {
-    if (!item.href) {
-      throw new Error(`Header menu item "${item.text}" must have an href.`);
-    }
-
-    return {
-      text: item.text,
-      href: resolveXuiUrl(xuiBaseUrl, item.href)
-    };
-  });
-}
-
-function resolveXuiUrl(xuiBaseUrl: string, href: string): string {
-  return resolveUrl(xuiBaseUrl, href);
 }

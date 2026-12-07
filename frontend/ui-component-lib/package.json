@@ -21,7 +21,8 @@
     "start": "npm run build && npm run build:demo-styles && node demo/server.mjs",
     "lint": "oxlint --deny-warnings",
     "lint:fix": "oxlint --fix --deny-warnings",
-    "test": "npm run lint && npm run build && npm run build:demo-styles && node --test test/*.test.mjs",
+    "test": "npm run lint && npm run build && npm run build:demo-styles && npm run test:coverage",
+    "test:coverage": "c8 --all --check-coverage --statements 100 --lines 100 --branches 100 --functions 100 --include 'dist/**/*.js' --exclude 'dist/cjs/**' --exclude 'dist/**/*.d.ts' --exclude 'dist/**/types.js' node --test test/*.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "exports": {
@@ -55,6 +56,7 @@
     "nunjucks": ">=3"
   },
   "devDependencies": {
+    "c8": "^10.1.3",
     "express": "^5.1.0",
     "govuk-frontend": "6.6.0",
     "nunjucks": "^3.2.4",

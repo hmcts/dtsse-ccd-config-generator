@@ -5,7 +5,10 @@ import {
 import type { FooterContext, FooterMetaItem, FooterModel } from './types.js';
 import { normaliseRequiredBaseUrl, resolveUrl } from '../urls.js';
 
-function linkTextForNewTab(text: string, attributes?: FooterMetaItem['attributes']): string {
+export function linkTextForNewTab(
+  text: string,
+  attributes?: FooterMetaItem['attributes']
+): string {
   if (attributes?.target !== '_blank') {
     return text;
   }
@@ -17,15 +20,11 @@ function linkTextForNewTab(text: string, attributes?: FooterMetaItem['attributes
     : `${text}${FOOTER_OPENS_IN_NEW_TAB_SUFFIX}`;
 }
 
-export function buildFooterModel(context: FooterContext = {}): FooterModel {
-  const xuiBaseUrl = context.xuiBaseUrl === undefined
-    ? undefined
-    : normaliseRequiredBaseUrl(
-        context.xuiBaseUrl,
-        'FooterContext.xuiBaseUrl'
-      );
-
-  const items: FooterMetaItem[] = DEFAULT_FOOTER_META_ITEMS.map((item) => {
+export function resolveFooterMetaItems(
+  items: readonly FooterMetaItem[],
+  xuiBaseUrl?: string
+): FooterMetaItem[] {
+  return items.map((item) => {
     const resolved: FooterMetaItem = {
       text: linkTextForNewTab(item.text, item.attributes),
       href: xuiBaseUrl ? resolveUrl(xuiBaseUrl, item.href) : item.href
@@ -37,9 +36,18 @@ export function buildFooterModel(context: FooterContext = {}): FooterModel {
 
     return resolved;
   });
+}
+
+export function buildFooterModel(context: FooterContext = {}): FooterModel {
+  const xuiBaseUrl = context.xuiBaseUrl === undefined
+    ? undefined
+    : normaliseRequiredBaseUrl(
+        context.xuiBaseUrl,
+        'FooterContext.xuiBaseUrl'
+      );
 
   return {
-    meta: { items },
+    meta: { items: resolveFooterMetaItems(DEFAULT_FOOTER_META_ITEMS, xuiBaseUrl) },
     contentLicence: null
   };
 }

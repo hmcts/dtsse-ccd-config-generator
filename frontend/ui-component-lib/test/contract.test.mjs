@@ -198,6 +198,14 @@ test('includes default phase banner with overridable feedback URL', () => {
     /href="\/feedback&quot; onclick=&quot;alert\(1\)">feedback<\/a>/
   );
   assert.doesNotMatch(hostile.phaseBanner.html, /onclick="/);
+
+  const blank = buildHeader(['caseworker-civil'], {
+    feedbackUrl: '   '
+  });
+  assert.match(
+    blank.phaseBanner.html,
+    /href="\/feedback">feedback<\/a>/
+  );
 });
 
 test('includes default case reference search resolved against XUI', () => {
