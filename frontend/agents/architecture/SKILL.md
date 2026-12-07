@@ -1,0 +1,109 @@
+---
+name: frontend-architecture
+description: >-
+  SSR-first architecture for HMCTS frontend packages (ui-component-lib and
+  Docweave): Nunjucks layouts, model builders, consumer integration, and
+  what not to rewrite. Use when changing package structure, templates,
+  Express demos, or host integration.
+---
+
+# Service architecture and application structure
+
+## Scope
+
+Apply when changing layout under `frontend/`, package exports, Nunjucks macros, model builders, or how PCS/other hosts consume the libraries.
+
+## Package map
+
+```text
+frontend/
+  AGENTS.md                 ← non-negotiables and entry point
+  agents/                   ← progressive disclosure skills
+  ui-component-lib/         ← @hmcts-cft/cft-ui-component-lib
+    src/
+      index.ts              ← buildHeaderModel, buildFooterModel
+      policy/               ← theme + navigation rules from roles
+      footer/               ← footer model + defaults
+      nunjucks/
+        xui-header/         ← declarative shadow DOM header
+        footer/             ← footer macro/template
+      styles/               ← packaged CSS (header shadow + footer)
+    test/contract.test.mjs  ← Nunjucks contract tests
+  docweave/                 ← @hmcts-cft/docweave
+    src/                    ← editor, reconciliation, renderHtml
+    examples/court-order/   ← Nunjucks + Express + GOV.UK Frontend demo
+    architecture.md         ← canonical editor design notes
+```
+
+Gradle modules: `:ui-component-lib`, `:docweave` (see root `settings.gradle`).
+
+## SSR model
+
+**Mandatory:** pages and shared chrome are rendered on the server with Nunjucks.
+
+### ui-component-lib pattern (approved)
+
+1. Host builds models in Node/TypeScript:
+
+```ts
+import { buildHeaderModel, buildFooterModel } from '@hmcts-cft/cft-ui-component-lib';
+
+const headerModel = buildHeaderModel({
+  xuiBaseUrl: process.env.XUI_BASE_URL,
+  environment: process.env.NODE_ENV === 'production' ? 'prod' : 'aat',
+  user: { roles: ['caseworker-civil'] },
+});
+const footerModel = buildFooterModel();
+```
+
+2. Host copies `src/styles` and `src/nunjucks` into its asset/view trees at build time (see package `README.md`).
+3. Templates import macros and render models — no client hydration step.
+
+Evidence: `frontend/ui-component-lib/README.md`, consumer check in `frontend/ui-component-lib/build.gradle` (`pcsConsumerCheck`).
+
+### Docweave hosting pattern (approved)
+
+- Demo app: `examples/court-order/server/app.ts` configures Nunjucks with GOV.UK Frontend `dist` on the search path and extends `govuk/template.njk`.
+- Library can serialise review HTML without a DOM via `renderHtml(snapshot)` (`architecture.md`).
+- Editor mount is a progressive layer on a server-rendered page (`views/index.njk`).
+
+## Routing, controllers, middleware
+
+These packages are libraries, not full casework apps:
+
+| Concern | Where it lives | Guidance |
+|---------|----------------|----------|
+| Demo HTTP routes | `docweave/examples/court-order/server/app.ts` | Keep demos thin; disable `x-powered-by`; static GOV.UK assets from `govuk-frontend` |
+| Template search API | `docweave/src/templates/express.ts` | JSON API for template proxy — not a substitute for HTML forms |
+| Session / auth | Host services (e.g. PCS); demo has `local-auth.ts` | Do not invent auth inside ui-component-lib |
+| Form posts | Host / demo | Prefer standard form POST + SSR error pages over XHR-only submits |
+
+## Established decisions (preserve until approved otherwise)
+
+- **Policy centralisation** — header theme and XUI links are computed in `ui-component-lib/src/policy/`, not in each host.
+- **Fixed host contracts** — asset mount `/assets/ui-component-lib` and logout `/logout` are fixed for the header package.
+- **Shadow DOM header** — style isolation for XUI/HMCTS chrome embedded in diverse hosts.
+- **ProseMirror for Docweave** — complex document editing without adopting React/Vue/Angular.
+- **PCS as consumer fixture** — `test-projects/pcs-frontend` submodule validates real template integration; do not edit the submodule checkout in CI (disposable copy under `build/pcs-consumer`).
+
+## Common pitfalls
+
+- Adding a client SPA shell “for consistency” with Docweave’s editor.
+- Duplicating role→nav rules in a host template.
+- Changing macro parameter shapes without updating `test/contract.test.mjs` and PCS consumer check.
+- Assuming `frontend/` is a deployable service — publish npm artefacts; hosts deploy.
+
+## Verification
+
+```bash
+./gradlew :ui-component-lib:check
+./gradlew :docweave:check
+```
+
+Manual: for chrome changes, run `./gradlew :ui-component-lib:pcsConsumerRun` and inspect header/footer on a real legal-representative page.
+
+## References
+
+- [GOV.UK Frontend — Nunjucks](https://frontend.design-system.service.gov.uk/)
+- [Service Manual — progressive enhancement](https://www.gov.uk/service-manual/technology/using-progressive-enhancement)
+- Package READMEs under `frontend/ui-component-lib` and `frontend/docweave`

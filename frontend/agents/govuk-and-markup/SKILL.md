@@ -1,0 +1,93 @@
+---
+name: frontend-govuk-and-markup
+description: >-
+  GOV.UK Frontend and Design System usage, semantic HTML, and CSS conventions
+  for ui-component-lib and Docweave. Use when adding or changing components,
+  Nunjucks macros, class names, or stylesheets.
+---
+
+# GOV.UK Frontend, semantic HTML, and CSS
+
+## Requirements
+
+- **Mandatory:** meet public sector accessibility duties; prefer Design System components that already target WCAG 2.2 AA.
+- **Recommended:** use official Nunjucks macros from `govuk-frontend` rather than hand-copied HTML/CSS.
+- **Experimental:** Design System discussions and roadmap items — do not ship speculative markup without human approval.
+
+## Approved patterns in this repository
+
+### Prefer official macros (Docweave demo)
+
+`frontend/docweave/examples/court-order/views/index.njk` extends `govuk/template.njk` and imports macros:
+
+```njk
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
+{% from "govuk/components/date-input/macro.njk" import govukDateInput %}
+{% from "govuk/components/input/macro.njk" import govukInput %}
+```
+
+Nunjucks path setup: `examples/court-order/server/app.ts` adds `govuk-frontend/dist` to the search path — follow [Use Nunjucks](https://frontend.design-system.service.gov.uk/use-nunjucks/).
+
+SCSS: `examples/court-order/application.scss` uses `@use "govuk-frontend/dist/govuk/index"` and Design System spacing/colour helpers.
+
+### ui-component-lib chrome
+
+| Piece | Implementation today | Preferred practice |
+|-------|----------------------|--------------------|
+| Footer | Custom template using `govuk-footer*` class names + packaged CSS in `src/styles/ui-component-lib.css` | Move to `govukFooter` macro / peer `govuk-frontend` so hosts do not carry forked footer CSS |
+| Header | HMCTS/XUI markup in declarative Shadow DOM (`xui-header/template.njk`) | Keep product chrome; align interactive semantics (skip link, landmarks, focus) with Design System |
+| Fonts | Self-hosted GDS Transport in footer CSS with `font-display: fallback` | Keep self-hosting; do not hotlink fonts |
+
+New window links in the footer already expose visually hidden “(Opens in a new window)” text and `rel="noopener noreferrer"` — preserve that when refactoring (`footer/template.njk`, `footer/defaults.ts`).
+
+## Semantic HTML rules
+
+- Use the correct element for the job (`button`, `a`, `nav`, `header`, `footer`, `main`, form controls) — never clickable `div`s.
+- Preserve landmark roles already present (`role="contentinfo"` on footer; header inside Shadow DOM).
+- Keep skip link as the first focusable control in the header surface (`govuk-skip-link`).
+- Decorative images use empty `alt=""` (judicial crest in header).
+- Do not rely on CSS order to invent a reading order different from the DOM.
+
+## CSS architecture
+
+**Do**
+
+- Prefer GOV.UK Frontend classes and Sass APIs over new custom design tokens.
+- Scope package-specific rules under clear prefixes (`.ui-component-lib-footer`, `.xui-header`, `.docweave-*`).
+- Ship plain CSS/SCSS that works if JavaScript fails (no CSS-in-JS).
+
+**Do not**
+
+- Re-implement a Design System component’s entire stylesheet when the npm package can supply it.
+- Introduce utility-framework-only styling (Tailwind-as-architecture, etc.) without approval.
+- Widen the footer’s fixed `min-width: 1020px` pattern into new components — it is legacy desktop chrome, not a model for public transactional pages.
+
+## Parity testing
+
+When wrapping or replacing GOV.UK components, use official fixtures:
+
+[Test if your HTML matches GOV.UK Frontend](https://frontend.design-system.service.gov.uk/testing-your-html/)
+
+Fixtures live under `node_modules/govuk-frontend/dist/govuk/components/<name>/fixtures.json`.
+
+## Content design
+
+- User-facing strings in shared packages (footer links, skip link, open-in-new-window text) are product content — change only with content design review.
+- Follow [Writing for GOV.UK](https://www.gov.uk/guidance/content-design/writing-for-gov-uk) and Design System content guidance on component pages.
+- Prefer sentence case and clear link text; avoid “click here”.
+
+## Common pitfalls
+
+- Copy-pasting outdated GOV.UK HTML from blogs instead of current macros.
+- Styling focus outlines away inside Shadow DOM.
+- Adding `target="_blank"` without warning text and `rel="noopener noreferrer"`.
+- Treating HMCTS header branding as interchangeable with the GOV.UK crown header.
+
+## References
+
+- [GOV.UK Design System](https://design-system.service.gov.uk/)
+- [GOV.UK Frontend](https://frontend.design-system.service.gov.uk/)
+- [GOV.UK Frontend releases](https://github.com/alphagov/govuk-frontend/releases)
+- [Footer component](https://design-system.service.gov.uk/components/footer/)
+- [Skip link](https://design-system.service.gov.uk/components/skip-link/)

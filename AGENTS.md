@@ -18,6 +18,8 @@ gradlew `e2e:cftlibtest` runs a `CallbackLoggingFilter` that captures every HTTP
 
 /sdk - contains the CCD SDK tooling
 
+/frontend - shared Nunjucks/GOV.UK frontend packages (`ui-component-lib`, `docweave`). Follow [frontend/AGENTS.md](frontend/AGENTS.md) for GDS-aligned frontend work.
+
 # Automated tests must adhere to guidance in docs/testing-strategy.md
 
 # CCD & Architecture
