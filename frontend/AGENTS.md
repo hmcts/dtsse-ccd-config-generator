@@ -111,6 +111,7 @@ Load only the skill that matches the task:
 | Internal vs external audiences (court staff, solicitors, citizens) | [agents/users/SKILL.md](agents/users/SKILL.md) |
 | Package layout, Nunjucks contracts, consumers | [agents/architecture/SKILL.md](agents/architecture/SKILL.md) |
 | GOV.UK Frontend, Design System, semantic HTML, CSS | [agents/govuk-and-markup/SKILL.md](agents/govuk-and-markup/SKILL.md) |
+| Upgrading `govuk-frontend` and 100% HTML fixture parity | [agents/govuk-frontend-upgrade/SKILL.md](agents/govuk-frontend-upgrade/SKILL.md) |
 | Progressive enhancement, client JS, forms | [agents/progressive-enhancement/SKILL.md](agents/progressive-enhancement/SKILL.md) |
 | WCAG, inclusive design, performance | [agents/accessibility-and-performance/SKILL.md](agents/accessibility-and-performance/SKILL.md) |
 | Security, privacy, dependencies | [agents/security-and-dependencies/SKILL.md](agents/security-and-dependencies/SKILL.md) |

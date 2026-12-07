@@ -36,7 +36,7 @@ description: >-
 - Introducing a no-JS path for Docweave (there is none today — JS authoring on court devices is by design).
 - Introducing any frontend application framework or SPA routing.
 - Broad responsive redesign of judicial desktop chrome.
-- Dependency majors for `govuk-frontend` or ProseMirror.
+- Dependency majors for `govuk-frontend` or ProseMirror. For any `govuk-frontend` bump (including minors), follow [govuk-frontend-upgrade/SKILL.md](../govuk-frontend-upgrade/SKILL.md) and keep 100% fixture HTML parity.
 - Anything that needs a Service Standard / accessibility assessment judgement.
 
 Document discrepancies in PRs using the table style in `frontend/AGENTS.md` (current state → preferred direction → approval needed).
