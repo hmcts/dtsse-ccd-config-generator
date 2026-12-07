@@ -194,6 +194,11 @@ Parity tests discover `node_modules/govuk-frontend/dist/govuk/components/*/fixtu
 and assert that rendering each fixture’s `options` produces HTML identical to
 the fixture’s `html` field.
 
+When upgrading `govuk-frontend`, follow
+[`frontend/agents/govuk-frontend-upgrade/SKILL.md`](../agents/govuk-frontend-upgrade/SKILL.md)
+so peer/dev pins stay aligned and every visible fixture remains **100%**
+byte-for-byte identical.
+
 ## Consumer compatibility
 
 From the repository root, run:

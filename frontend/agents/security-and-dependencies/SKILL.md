@@ -47,7 +47,7 @@ NCSC developer guidance: [NCSC developer collection](https://www.ncsc.gov.uk/col
 
 - **Prefer zero new dependencies.** Implement with platform HTML/CSS/JS or existing ProseMirror plugins when possible.
 - **Pin or lock** via package-lock; do not casually widen ranges on security-sensitive parsers.
-- **Peer vs bundle:** UI chrome should peer on `govuk-frontend` when consuming official components (direction of travel for footer modernisation) so hosts dedupe assets.
+- **Peer vs bundle:** UI chrome should peer on `govuk-frontend` when consuming official components so hosts dedupe assets. Keep `peerDependencies` and `devDependencies` pins equal in `ui-component-lib`. For version bumps and HTML fixture parity, follow [govuk-frontend-upgrade/SKILL.md](../govuk-frontend-upgrade/SKILL.md).
 - **Publish surface — distinguish two npm fields:**
   - `"files"` (and npm’s defaults) control **what enters the tarball**. Anything under an allowed directory is published, including private fixtures or demos if they live there.
   - `"exports"` controls **which entry points are importable**, not what is packed. Omitting an export does **not** keep a file out of the package.

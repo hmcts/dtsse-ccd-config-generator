@@ -18,7 +18,7 @@ Use this register when deciding whether a practice is mandatory, recommended, or
 | [GOV.UK Design System](https://design-system.service.gov.uk/) | Components, patterns, styles, accessibility guidance |
 | [GOV.UK Frontend](https://frontend.design-system.service.gov.uk/) | Installation, Nunjucks macros, JS init, releases |
 | [GOV.UK Frontend releases](https://github.com/alphagov/govuk-frontend/releases) | Upgrade planning and breaking changes |
-| [Test if your HTML matches GOV.UK Frontend](https://frontend.design-system.service.gov.uk/testing-your-html/) | Fixture-based parity checks when wrapping or re-implementing components |
+| [Test if your HTML matches GOV.UK Frontend](https://frontend.design-system.service.gov.uk/testing-your-html/) | Fixture-based parity checks when wrapping or re-implementing components; see also [govuk-frontend-upgrade/SKILL.md](govuk-frontend-upgrade/SKILL.md) for the repo upgrade process |
 | [Building a robust frontend using progressive enhancement](https://www.gov.uk/service-manual/technology/using-progressive-enhancement) | HTML-first, no SPA default, JS as enhancement |
 | [Making your frontend accessible](https://www.gov.uk/service-manual/technology/accessibility-for-developers-an-introduction) | Developer-facing a11y practice |
 | [Service Manual](https://www.gov.uk/service-manual) | Broader delivery practice |

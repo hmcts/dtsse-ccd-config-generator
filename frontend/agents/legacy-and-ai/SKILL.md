@@ -36,7 +36,7 @@ description: >-
 - Introducing a no-JS path for Docweave (there is none today — JS authoring on court devices is by design).
 - Introducing any frontend application framework or SPA routing.
 - Broad responsive redesign of judicial desktop chrome.
-- Dependency majors for `govuk-frontend` or ProseMirror.
+- Dependency majors for `govuk-frontend` or ProseMirror. For any `govuk-frontend` bump (including minors), follow [govuk-frontend-upgrade/SKILL.md](../govuk-frontend-upgrade/SKILL.md) and keep 100% fixture HTML parity.
 - Anything that needs a Service Standard / accessibility assessment judgement.
 
 Document discrepancies in PRs using the table style in `frontend/AGENTS.md` (current state → preferred direction → approval needed).
@@ -57,6 +57,7 @@ Follow the [AI Playbook for the UK Government](https://www.gov.uk/government/pub
 
 - Rewrite Docweave onto React/Vue/Angular/Svelte.
 - Replace published Nunjucks library contracts (macros, model builders, demo templates) with client-only templating or a frontend framework. Staff/judicial **host pages** may still rely on JavaScript — that is not the same as rewriting these packages.
+- Invent custom HTML/CSS that recreates GOV.UK Design System components. Call official `govuk-frontend` Nunjucks macros instead; only wrap them when the package needs thin product defaults. Custom lookalike markup makes upgrades harder, can introduce accessibility defects, and duplicates maintained upstream behaviour.
 - Invent product policy (which roles see which nav).
 - Claim WCAG conformance without stating what was actually tested.
 - Bypass CI or weaken axe/contract assertions to make a change pass.
