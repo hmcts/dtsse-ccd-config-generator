@@ -127,7 +127,7 @@ app.get('/components', (_request, response) => {
   }));
 });
 
-app.listen(port, () => {
+const server = app.listen(port, () => {
   console.log(`Manage Cases GOV.UK shell: ${demoBaseUrl}/cases`);
   console.log(`Component gallery: ${demoBaseUrl}/components`);
   console.log(
@@ -136,3 +136,14 @@ app.listen(port, () => {
     } fixtures from govuk-frontend@${govukVersion}`
   );
 });
+
+server.on('error', (error) => {
+  if (error.code === 'EADDRINUSE') {
+    console.error(
+      `Port ${port} is already in use. Stop the other process, or start with PORT=<free-port> npm start.`
+    );
+    process.exit(1);
+  }
+  throw error;
+});
+

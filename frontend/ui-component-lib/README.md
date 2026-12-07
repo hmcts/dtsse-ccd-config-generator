@@ -128,10 +128,13 @@ for a local Manage Cases shell, gallery, and parity suite.
 ```bash
 npm test          # includes byte-for-byte fixture parity tests
 npm start         # http://localhost:3001/cases
+PORT=3010 npm start   # if 3001 is already in use
 ```
 
-The demo is a small migration inroad that does **not** change Docker ExUI on
-port 3000. It serves a GOV.UK Frontend shell with ExUI-shaped primary nav:
+`npm start` does **not** kill other processes on the port — if bind fails, stop
+the existing listener or choose another `PORT`. The demo is a small migration
+inroad that does **not** change Docker ExUI on port 3000. It serves a GOV.UK
+Frontend shell with ExUI-shaped primary nav:
 
 My work → Case list → Create case → Find case → Search → **Gallery**
 
