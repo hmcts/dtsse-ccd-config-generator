@@ -159,10 +159,16 @@ Success criteria for an upgrade:
 
 #### Interpreting parity failures
 
+`govuk-parity.test.mjs` passes `fixture.options` straight into the **installed
+official macro** via `renderGovukFixture` — it does **not** exercise our model
+builders or wrapper templates. Triage renderer / Nunjucks env / upstream
+fixture mismatches here. Reserve application-parameter and wrapper fixes for
+the composed contract checks in step 5.
+
 | Failure pattern | Likely cause | Fix |
 |-----------------|--------------|-----|
 | Many components fail after bump | Nunjucks env wrong (search path, trim/lstrip, autoescape) | Align `createGovukNunjucksEnvironment` with [Use Nunjucks](https://frontend.design-system.service.gov.uk/use-nunjucks/) |
-| One component’s fixtures fail | Macro/option rename for that component | Update callers; re-read component docs and release notes |
+| One component’s fixtures fail | Fixture renderer bug for that component (wrong macro name/path), or installed package fixture/macro mismatch | Inspect `toMacroName` / `renderGovukFixture` and the component’s `fixtures.json` vs `macro.njk`; re-install if the tree looks corrupt; report upstream if official fixtures disagree with the shipped macro |
 | Whitespace-only diffs | Env trim settings or double-trim | Prefer matching GDS env; only trim outer wrapper once as today |
 | New component appears / old disappears | Expected on some releases | Parity suite auto-discovers — ensure gallery still loads; update docs if we document a component list |
 | Fixture `html` changed vs old golden snapshots elsewhere | Upstream intentional | Trust new fixtures; update any **host** expectations, not by forking markup |
