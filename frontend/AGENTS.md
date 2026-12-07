@@ -24,17 +24,17 @@ The primary split is **internal vs external**: can HMCTS **predict and control t
 | Audience | Internal / external | Who | Frontend implication |
 |----------|---------------------|-----|----------------------|
 | **Court staff** | Internal | Judges, caseworkers, court and tribunal staff | Managed estate devices; desktop-first products can be deliberate (Docweave); still WCAG 2.2 AA and keyboard/AT |
-| **Solicitors and legal professionals** | External | Solicitors, legal representatives, organisation case managers (for example MyHMCTS) | Own / firm devices and IT — not HMCTS-controlled; design for corporate browsers and firewalls; may use professional **and** public-facing UIs |
+| **Solicitors and legal professionals** | External | Solicitors, legal representatives, organisation case managers (for example MyHMCTS) | Own / firm devices and IT — not HMCTS-controlled. **Surface decides the PE rule:** professional UI (ExUI / MyHMCTS-style) may rely on JavaScript; public-facing / citizen journeys use the citizen no-JS bar |
 | **Citizens** | External | Litigants in person and other members of the public | Any device, connection, and accessibility need; strictest progressive enhancement and performance bar |
 
-Never export **internal** desktop constraints into **external** journeys. `ui-component-lib` serves internal court staff and external solicitors via professional hosts; Docweave editing is internal (judicial) desktop.
+Never export **internal** desktop constraints into **citizen** journeys. `ui-component-lib` serves internal court staff and external solicitors via professional hosts; Docweave editing is internal (judicial) desktop.
 
 ## Non-negotiable requirements
 
 These apply to all new frontend work unless a documented exception already exists and human approval is recorded:
 
-1. **Server-side rendering with Nunjucks** for **citizen-facing** pages, chrome, and form controls that can be rendered as HTML. Staff and judicial surfaces on managed devices may rely on JavaScript; SSR is still preferred for shared chrome libraries in this repo, but it is not a no-JS mandate for internal products.
-2. **Progressive enhancement** for **citizen-facing** journeys — core citizen journeys must work without client-side JavaScript. See [progressive enhancement](https://www.gov.uk/service-manual/technology/using-progressive-enhancement). Accessibility regulations cover internal systems; they do **not** require staff/judicial products to work without JavaScript.
+1. **Server-side rendering with Nunjucks** for **citizen-facing** pages, chrome, and form controls that can be rendered as HTML. Staff/judicial surfaces and **solicitor professional UIs** (ExUI / MyHMCTS-style) may rely on JavaScript. SSR is still preferred for shared chrome libraries in this repo, but that is not a no-JS mandate for those hosts.
+2. **Progressive enhancement** for **citizen-facing** journeys — core citizen journeys must work without client-side JavaScript. See [progressive enhancement](https://www.gov.uk/service-manual/technology/using-progressive-enhancement). **No no-JS expectation** for staff/judicial products or for solicitors in the professional UI (ExUI already requires JavaScript). When solicitors use a **public-facing / citizen** journey, apply the citizen bar. Accessibility regulations still apply to everyone; they do not require professional or internal products to work without JavaScript.
 3. **Accessibility** — meet [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/) and [public sector accessibility requirements](https://www.gov.uk/guidance/accessibility-requirements-for-public-sector-websites-and-apps). This bar applies to **everyone** (internal and external).
 4. **Web performance** as a usability, accessibility, and digital inclusion concern — not an afterthought.
 5. **Correct GOV.UK Frontend / Design System** usage: prefer official components, styles, and patterns over bespoke copies. See [GOV.UK Design System](https://design-system.service.gov.uk/) and [GOV.UK Frontend](https://frontend.design-system.service.gov.uk/).
@@ -59,7 +59,7 @@ Accessibility, web performance, and (for citizen surfaces) SSR / progressive enh
 - Document **editing** intentionally depends on client-side JavaScript (ProseMirror). That is by design for judicial users on court devices — there is **no no-JS expectation** for the editor or its hosts. It is not a precedent for SPA architecture on citizen journeys.
 - Prefer semantic HTML for static/review outputs (`renderHtml`). Host pages may rely on JavaScript; they do not need a plain-HTML POST fallback.
 - Preserve accessibility behaviours documented in `frontend/docweave/architecture.md` (live regions, keyboard model, fact navigation, toolbar pattern).
-- Target audience is **court staff** (judicial users) on desktop; mobile support is not required (`frontend/docweave/AGENTS.md`). Still meet WCAG 2.2 AA for that context. Do not generalise that desktop constraint to solicitors’ or citizens’ journeys.
+- Target audience is **court staff** (judicial users) on desktop; **mobile support is not required** (`frontend/docweave/AGENTS.md`). Still meet WCAG 2.2 AA for that context — the editor must remain usable at **400% browser zoom on desktop** (WCAG reflow). Do not generalise that desktop constraint to solicitors’ or citizens’ journeys.
 - Do not rewrite Docweave onto a frontend application framework.
 
 ## How to work (legacy-safe)
@@ -69,7 +69,7 @@ Accessibility, web performance, and (for citizen surfaces) SSR / progressive enh
 3. Prefer GOV.UK components over bespoke markup/CSS/JS.
 4. Improve related legacy code incrementally while touching it; do not drive-by rewrite.
 5. Remove unnecessary JavaScript, CSS, and dependencies when safe.
-6. Do not introduce SPA routing, CSS-in-JS, or frontend application frameworks. Keep published Nunjucks chrome/library contracts. Do not replace **citizen** forms with client-only rendering; staff/judicial hosts may rely on JavaScript.
+6. Do not introduce SPA routing, CSS-in-JS, or frontend application frameworks. Keep published Nunjucks chrome/library contracts. Do not replace **citizen** forms with client-only rendering; staff/judicial hosts and solicitor professional UIs may rely on JavaScript.
 7. Flag improvements that need product, accessibility, or architectural approval — do not silently change shared chrome used by multiple services.
 
 ## Commands
@@ -124,8 +124,8 @@ Do not treat current code as best practice solely because it ships. Documented g
 
 ## Verification checklist (every frontend change)
 
-- [ ] Named audience: internal vs external, then court staff / solicitors / citizens as needed
-- [ ] Citizen surfaces: SSR-friendly and no-JS core journey preserved where applicable; staff/judicial surfaces: WCAG 2.2 AA without inventing a no-JS path
+- [ ] Named audience: internal vs external, then court staff / solicitors / citizens as needed; for solicitors, named **surface** (professional UI vs public-facing)
+- [ ] Citizen / public-facing surfaces: SSR-friendly and no-JS core journey preserved where applicable; staff/judicial and solicitor professional UIs: WCAG 2.2 AA without inventing a no-JS path
 - [ ] No new frontend application framework or SPA router
 - [ ] GOV.UK component preferred over bespoke control
 - [ ] Keyboard and screen-reader paths considered; colour is not the only cue

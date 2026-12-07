@@ -22,7 +22,7 @@ The useful dividing line is **internal vs external**, not “expert” vs “non
 | **Question** | Can HMCTS predict and control the hardware and network? | Hardware and network are outside HMCTS control |
 | **Who** | Court staff: judges, caseworkers, court and tribunal staff | Solicitors and other legal professionals; citizens / members of the public |
 | **Devices** | Prescribed / managed estate devices and networks | Own devices, organisation IT, phones, shared machines, any connection |
-| **Frontend implication** | Desktop-first constraints can be a deliberate product choice (for example Docweave) | Do not assume managed desktops; progressive enhancement, performance, and resilient HTML matter more |
+| **Frontend implication** | Desktop-first constraints can be a deliberate product choice (for example Docweave); JS may be required | Do not assume managed desktops. For PE/no-JS, use the **surface**: professional UI may require JS; public-facing / citizen journeys need HTML-first PE |
 
 ### Do not use “expert” as the boundary
 
@@ -50,9 +50,12 @@ The useful dividing line is **internal vs external**, not “expert” vs “non
 - **External**, even though they are legal professionals doing frequent casework.
 - Use **their own** hardware and organisation IT (firewalls, VPNs, locked browsers). HMCTS does **not** control that estate.
 - May use **professional UIs and public-facing UIs** depending on the journey — design for the surface in front of them, not a single “expert user” stereotype.
+- **Which PE / no-JS rule applies?** Decide by **surface**, not by “solicitor”:
+  - **Professional UI** (ExUI / MyHMCTS-style casework hosts): **no no-JS expectation** — ExUI already requires JavaScript. Still meet WCAG 2.2 AA; keep JS and dependencies lean for firm IT constraints.
+  - **Public-facing / citizen journeys** that solicitors also use: apply the **citizen** SSR and no-JS bar.
 - MyHMCTS guidance recommends up-to-date **Chrome or Edge** and calls out firewall/security settings ([Submit or respond with MyHMCTS](https://www.gov.uk/guidance/submit-or-respond-to-an-application-with-myhmcts)).
 - `ui-component-lib` MyHMCTS / PUI themes and the PCS legal-representative consumer check exercise professional external hosts.
-- Corporate proxies and locked-down browsers remain a resilience concern — progressive enhancement and minimal JS still matter.
+- Corporate proxies and locked-down browsers remain a resilience concern on professional UIs — prefer minimal JS and resilient chrome, without inventing a no-JS core-journey mandate for ExUI.
 
 ### Citizens (external)
 
@@ -80,7 +83,7 @@ The useful dividing line is **internal vs external**, not “expert” vs “non
 
 Both should use the GOV.UK Design System / GOV.UK Frontend (or HMCTS Frontend derivative).
 
-Those labels describe **application types**, not the internal/external hardware boundary. **This repository’s packages remain Nunjucks libraries without frontend application frameworks**, even when a professional SPA host consumes them. Preserve those package contracts; do not read them as a no-JS mandate for staff/judicial host pages. Host architecture does not override `frontend/AGENTS.md` non-negotiables for code inside `frontend/`.
+Those labels describe **application types**, not the internal/external hardware boundary. **This repository’s packages remain Nunjucks libraries without frontend application frameworks**, even when a professional SPA host consumes them. Preserve those package contracts; do not read them as a no-JS mandate for staff/judicial hosts or solicitor professional UIs. Host architecture does not override `frontend/AGENTS.md` non-negotiables for code inside `frontend/`.
 
 ## Decision checklist
 
@@ -88,10 +91,11 @@ Before implementing UI behaviour, answer:
 
 1. Is the audience **internal** or **external** (can HMCTS predict and control the hardware)?
 2. Within that, which audience(s): court staff, solicitors/legal professionals, citizens?
-3. Which **UI surface** is this (professional host, public-facing service, Docweave editor)? Do not derive audience from a product nickname such as “expert UI”.
-4. Is mobile and slow-network support required? (Default **yes** for external citizens; often needed for external solicitors’ varied IT; product-constrained for internal Docweave judicial editing.)
-5. Are we about to spread an **internal** desktop constraint into a shared artefact used on **external** journeys?
-6. Have we preserved WCAG 2.2 AA for the named audience?
+3. Which **UI surface** is this (professional host, public-facing / citizen service, Docweave editor)? Do not derive audience from a product nickname such as “expert UI”.
+4. **PE / no-JS rule for this surface?** Citizen and public-facing: HTML-first, no-JS core journey. Staff/judicial and solicitor **professional UI** (ExUI): JS allowed — no no-JS mandate. Do not default solicitors to the citizen PE bar when they are in ExUI.
+5. Is mobile and slow-network support required? (Default **yes** for citizens / public-facing; professional UIs: evergreen desktop browsers and firm IT; Docweave: desktop only, no mobile, but 400% zoom.)
+6. Are we about to spread an **internal** or **professional-UI** constraint into a **citizen** journey (or the reverse)?
+7. Have we preserved WCAG 2.2 AA for the named audience and surface?
 
 ## References
 

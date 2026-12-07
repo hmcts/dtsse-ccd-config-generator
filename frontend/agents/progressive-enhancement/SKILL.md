@@ -10,13 +10,18 @@ description: >-
 
 ## Where progressive enhancement is mandatory
 
-[Progressive enhancement](https://www.gov.uk/service-manual/technology/using-progressive-enhancement) is required for **citizen-facing** journeys:
+[Progressive enhancement](https://www.gov.uk/service-manual/technology/using-progressive-enhancement) is required for **citizen-facing / public-facing** journeys:
 
 1. Make it work with HTML.
 2. Enhance with CSS.
 3. Enhance with JavaScript only where needed, with safe failure.
 
-Staff and judges work on **managed devices** where JavaScript can be relied on. Accessibility regulations still apply to internal systems; they do **not** require those products to work without JavaScript. Do not invent no-JS fallbacks for Docweave hosts or other staff-only surfaces.
+**No no-JS expectation** for:
+
+- Staff and judges on managed devices (including Docweave hosts).
+- Solicitors in the **professional UI** (ExUI / MyHMCTS-style) — ExUI already requires JavaScript.
+
+When solicitors use a **public-facing / citizen** journey, apply the citizen bar above. Accessibility regulations still apply to everyone; they do **not** require professional or internal products to work without JavaScript. Do not invent no-JS fallbacks for Docweave, staff-only surfaces, or ExUI.
 
 **Do not** build single-page applications for **citizen** service chrome or transactional flows. The Service Manual explicitly advises against SPAs for government services.
 
@@ -57,7 +62,7 @@ Audience: **court staff** (judicial desktop) per `frontend/docweave/AGENTS.md` a
 
 - New SPA routers or client-side page navigation.
 - New large UI libraries or frameworks.
-- Making **citizen** form submission depend solely on `fetch` with no HTML action. (Does not apply to Docweave hosts or other staff-only surfaces.)
+- Making **citizen / public-facing** form submission depend solely on `fetch` with no HTML action. (Does not apply to Docweave hosts, staff-only surfaces, or solicitor professional UIs such as ExUI.)
 - CSS-in-JS as the only way styles appear.
 
 **Dependency posture:** every new npm dependency must justify user benefit against download cost, supply-chain risk, and maintenance. Prefer deleting code to wrapping it.
@@ -69,7 +74,7 @@ Audience: **court staff** (judicial desktop) per `frontend/docweave/AGENTS.md` a
 - Docweave demo controls: `examples/court-order/views/partials/order-controls.njk` — GOV.UK date input, checkboxes, inputs, radios.
 - Snapshot field pattern: editor can bind to a hidden form field (`architecture.md`) when a host chooses to persist via form POST.
 
-### Preferred production pattern (**citizen** / external transactional hosts)
+### Preferred production pattern (**citizen / public-facing** hosts)
 
 1. Native `<form method="post">` with server-side validation.
 2. Re-render with [error summary](https://design-system.service.gov.uk/components/error-summary/) and per-field errors.

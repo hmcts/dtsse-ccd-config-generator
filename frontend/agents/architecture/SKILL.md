@@ -45,8 +45,8 @@ Gradle modules: `:ui-component-lib`, `:docweave` (see root `settings.gradle`).
 
 **Host pages (audience-scoped):**
 
-- **Citizen-facing** hosts: server-render pages, chrome, and form controls with Nunjucks (or equivalent HTML) so core journeys work without client JavaScript.
-- **Staff / judicial** hosts on managed devices (including Docweave): may rely on JavaScript. Prefer reusing the Nunjucks chrome libraries where they fit; do not invent a no-JS page fallback for those surfaces.
+- **Citizen-facing / public-facing** hosts: server-render pages, chrome, and form controls with Nunjucks (or equivalent HTML) so core journeys work without client JavaScript.
+- **Staff / judicial** hosts and **solicitor professional UIs** (ExUI / MyHMCTS-style, including Docweave): may rely on JavaScript. Prefer reusing the Nunjucks chrome libraries where they fit; do not invent a no-JS page fallback for those surfaces.
 
 ### ui-component-lib pattern (approved)
 
@@ -83,7 +83,7 @@ These packages are libraries, not full casework apps:
 | Demo HTTP routes | `docweave/examples/court-order/server/app.ts` | Keep demos thin; disable `x-powered-by`; static GOV.UK assets from `govuk-frontend` |
 | Template search API | `docweave/src/templates/express.ts` | JSON API for template proxy — not a substitute for HTML forms |
 | Session / auth | Host services (e.g. PCS); demo has `local-auth.ts` | Do not invent auth inside ui-component-lib |
-| Form posts | Host / demo | For **citizen** transactional hosts: prefer standard form POST + SSR error pages over XHR-only submits. Docweave / staff-only hosts have no no-JS POST requirement |
+| Form posts | Host / demo | For **citizen / public-facing** hosts: prefer standard form POST + SSR error pages over XHR-only submits. Docweave, staff-only, and solicitor professional UIs (ExUI) have no no-JS POST requirement |
 
 ## Established decisions (preserve until approved otherwise)
 
