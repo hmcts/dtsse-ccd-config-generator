@@ -1,0 +1,84 @@
+---
+name: frontend-testing
+description: >-
+  Automated and manual testing, browser and device expectations for HMCTS
+  frontend packages. Use when adding tests, changing CI, or verifying
+  accessibility, visual, or consumer regressions.
+---
+
+# Testing and browser compatibility
+
+## Strategy alignment
+
+Root `docs/testing-strategy.md` emphasises behaviour over mocks for the CCD SDK. Frontend packages add complementary gates:
+
+| Gate | Command / location | Intent |
+|------|--------------------|--------|
+| ui-component-lib unit/contract | `./gradlew :ui-component-lib:check` → `npm test` → `test/contract.test.mjs` | Model policy + Nunjucks HTML contracts |
+| PCS consumer render | same Gradle check (`pcsConsumerCheck`) | Real host template still renders header/footer |
+| Docweave tests | `./gradlew :docweave:check` | Editor behaviour, a11y unit coverage, package smoke |
+| CI | `ui-component-consumer-check.yml`, `docweave-check.yml` | Path-filtered PR protection |
+
+Prefer extending existing contract/a11y tests over new mock-heavy suites.
+
+## What to test when you change…
+
+### Nunjucks / models (ui-component-lib)
+
+- Theme selection and nav filtering by role (`contract.test.mjs`).
+- Rendered markers: `shadowrootmode="open"`, footer class, logout href, stylesheet hooks (mirrored in Gradle consumer script).
+- Open-in-new-window affordances for footer links.
+
+### GOV.UK wrappers
+
+- Use [GOV.UK Frontend HTML fixtures](https://frontend.design-system.service.gov.uk/testing-your-html/) when claiming parity with official components.
+
+### Docweave editor
+
+- Accessibility **behaviour** assertions in `test/accessibility.test.ts` (not axe-core).
+- axe-core today: `test/demo/docs.test.ts`, `test/template-dialog.test.ts` — **not** the court-order playground.
+- Reconciliation, clipboard, keyboard, and golden HTML tests already under `frontend/docweave/test/`.
+- Extend the matching gate when changing docs, dialogs, or playground markup.
+
+## Manual testing (required for meaningful UI change)
+
+Automated CI does **not** replace:
+
+1. **Keyboard-only** walkthrough of header, footer, and editor.
+2. **Screen reader** spot check (VoiceOver on macOS is typical for local HMCTS frontend work).
+3. **No-JS** check for footer and non-editor content; for the header, confirm behaviour on browsers **with** declarative Shadow DOM support, and treat lack of support as a known chrome outage unless a fallback exists.
+4. **Consumer visual check** via `./gradlew :ui-component-lib:pcsConsumerRun` when chrome CSS/markup changes (solicitor / legal-representative host path).
+5. **Forced colours / focus** smoke test when custom CSS changes.
+6. Name **internal vs external** and the audience under test (court staff, solicitors, citizens); match device assumptions — see [users/SKILL.md](../users/SKILL.md). Do not infer audience from product nicknames such as “expert UI”.
+
+Record in the PR if a manual item was skipped and why.
+
+## Browser and device compatibility
+
+Follow [browsers and devices](https://www.gov.uk/service-manual/technology/designing-for-different-browsers-and-devices) and [HMCTS frontend standards](https://hmcts.github.io/standards/practices/frontend.html) (latest Chrome, Edge, Firefox, Safari; responsive where the audience requires it).
+
+Package-specific expectations by audience:
+
+| Surface | Audience | Expectation |
+|---------|----------|-------------|
+| ui-component-lib | Internal court staff and external solicitors / legal professionals | Evergreen browsers used by XUI/MyHMCTS-style hosts; MyHMCTS guidance emphasises current Chrome/Edge for professionals |
+| Docweave editor | Internal court staff (judicial) | **Desktop** only per `frontend/docweave/AGENTS.md`; mobile not in scope |
+| Citizen hosts (consumers) | External citizens | Do not push internal desktop-only shared CSS into citizen journeys; responsive + slow-network testing required in those services |
+| Declarative Shadow DOM header | Professional hosts | **Required** for header chrome to appear. Unsupported browsers leave `<template shadowrootmode="open">` inert — navigation, logout, and skip link are hidden, not merely unstyled. Document supported browsers; any fallback needs human approval |
+
+Do not add polyfill stacks casually — weigh weight vs audience.
+
+## Common pitfalls
+
+- Asserting on implementation class names that GOV.UK may rename — prefer stable contracts and fixtures.
+- Updating `test-projects/pcs-frontend` gitlink without intentional consumer upgrade.
+- Assuming axe-clean means WCAG-complete.
+- Assuming `accessibility.test.ts` or the playground is axe-covered — check the actual gate.
+- Testing only internal desktops when the change affects external solicitor or citizen journeys.
+- Using “expert” or an “expert UI” label instead of internal/external to decide device support.
+
+## References
+
+- Root `docs/testing-strategy.md`
+- [Testing with assistive technologies](https://www.gov.uk/service-manual/technology/testing-with-assistive-technologies)
+- [Browsers and devices](https://www.gov.uk/service-manual/technology/designing-for-different-browsers-and-devices)
