@@ -65,8 +65,9 @@ public final class DocumentConverter {
   }
 
   /**
-   * Converts to PDF without changing the layout: a PDF is validated and copied, an image is
-   * centred on a Letter page, and an office document is whatever Docmosis returns.
+   * Converts to PDF without changing the layout: a PDF is validated and copied, without any
+   * restrictions its author set, an image is centred on a Letter page, and an office document is
+   * whatever Docmosis returns.
    */
   public ConvertedPdf toPdf(ConversionSource source) throws ConversionException {
     return convert(Objects.requireNonNull(source, "source must be provided"), null);
