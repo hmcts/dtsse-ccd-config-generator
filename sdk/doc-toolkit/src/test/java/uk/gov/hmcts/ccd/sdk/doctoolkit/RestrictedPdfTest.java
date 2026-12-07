@@ -6,9 +6,12 @@ import static uk.gov.hmcts.ccd.sdk.doctoolkit.support.ToolkitFixtures.fixture;
 import static uk.gov.hmcts.ccd.sdk.doctoolkit.support.ToolkitFixtures.load;
 import static uk.gov.hmcts.ccd.sdk.doctoolkit.support.ToolkitFixtures.text;
 
+import java.awt.image.BufferedImage;
 import java.nio.file.Path;
+import java.util.Arrays;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.rendering.PDFRenderer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -47,6 +50,33 @@ class RestrictedPdfTest {
     try (PdfResult result = toolkit.render(request)) {
       assertThat(result.failures()).isEmpty();
       assertReadable(result);
+    }
+  }
+
+  @Test
+  void restrictedPdfGoesInAWatermarkedBundle() throws Exception {
+    PdfRequest request = bundle("Bundle").document(source())
+        .watermark(Watermark.image(fixture("schmcts.png"))).build();
+
+    try (PdfResult result = toolkit.render(request)) {
+      assertThat(result.failures()).isEmpty();
+      assertReadable(result);
+    }
+  }
+
+  @Test
+  void restrictedPdfIsRenderedForAPrintedLetter() throws Exception {
+    PdfRequest request = PdfRequest.builder("Letter")
+        .document(source())
+        .print(PrintOptions.bulkPrint())
+        .build();
+
+    try (PdfResult result = toolkit.render(request); PDDocument document = load(result)) {
+      assertThat(document.isEncrypted()).isFalse();
+      BufferedImage page = new PDFRenderer(document).renderImage(0);
+      int[] pixels = page.getRGB(0, 0, page.getWidth(), page.getHeight(), null, 0, page.getWidth());
+      assertThat(Arrays.stream(pixels).anyMatch(rgb -> (rgb & 0xFF) < 0x60))
+          .as("the page's text is drawn").isTrue();
     }
   }
 
