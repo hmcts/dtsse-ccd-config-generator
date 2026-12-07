@@ -35,6 +35,41 @@ export type HeaderMenuItem = {
 
 export type HeaderMenuConfig = Record<string, HeaderMenuItem[]>;
 
+export type HeaderPhaseBanner = {
+  tag: {
+    text: string;
+  };
+  html: string;
+};
+
+export type HeaderCaseReferenceSearch = {
+  action: string;
+  method: 'get';
+  input: {
+    id: string;
+    name: string;
+    label: {
+      text: string;
+    };
+  };
+  button: {
+    text: string;
+    classes: string;
+  };
+};
+
+/** Params passed through to official `govukHeader`. */
+export type HeaderGovukHeader = {
+  homepageUrl: string;
+};
+
+/** Params passed through to official `govukServiceNavigation`. */
+export type HeaderServiceNavigation = {
+  serviceName: string;
+  serviceUrl: string;
+  navigation: HeaderNavItem[];
+};
+
 export type HeaderModel = {
   /** @deprecated The package always serves assets from /assets/ui-component-lib. */
   assetsPath: string;
@@ -58,11 +93,19 @@ export type HeaderModel = {
     leftItems: HeaderNavItem[];
     rightItems: HeaderNavItem[];
   };
+  /** Official `govukHeader` params. */
+  header: HeaderGovukHeader;
+  /** Official `govukServiceNavigation` params (nav items flattened). */
+  serviceNavigation: HeaderServiceNavigation;
+  phaseBanner: HeaderPhaseBanner;
+  caseReferenceSearch: HeaderCaseReferenceSearch;
 };
 
 export type HeaderContext = {
   xuiBaseUrl: string;
   environment?: HeaderEnvironment;
+  /** Host feedback URL used in the phase banner; defaults to `/feedback`. */
+  feedbackUrl?: string;
   user: {
     roles: string[];
   };

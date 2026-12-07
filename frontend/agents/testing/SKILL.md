@@ -14,10 +14,11 @@ Root `docs/testing-strategy.md` emphasises behaviour over mocks for the CCD SDK.
 
 | Gate | Command / location | Intent |
 |------|--------------------|--------|
+| ui-component-lib lint | `npm run lint` (Oxlint; also via `npm test`) | JS/TS correctness rules for package sources |
 | ui-component-lib unit/contract | `./gradlew :ui-component-lib:check` → `npm test` → `test/*.test.mjs` | Model policy + Nunjucks HTML contracts |
 | ui-component-lib coverage | same `npm test` via **c8 --all** (`--statements/lines/branches/functions 100`) on published `src/**/*.ts` | Fail the build if library TypeScript coverage drops below 100% on any metric, including files no test imported |
 | PCS consumer render | same Gradle check (`pcsConsumerCheck`) | Real host template still renders header/footer |
-| Docweave tests | `./gradlew :docweave:check` | Editor behaviour, a11y unit coverage, package smoke |
+| Docweave lint + tests | `./gradlew :docweave:check` → `npm run test:built` (Oxlint + typecheck + tests) | Editor behaviour, a11y unit coverage, package smoke |
 | Docweave coverage | follow-up (not gated yet) | Same c8 100% pattern planned for `frontend/docweave/src` |
 | CI | `ui-component-consumer-check.yml`, `docweave-check.yml` | Path-filtered PR protection |
 
@@ -28,12 +29,14 @@ Prefer extending existing contract/a11y tests over new mock-heavy suites.
 ### Nunjucks / models (ui-component-lib)
 
 - Theme selection and nav filtering by role (`contract.test.mjs`).
-- Rendered markers: `shadowrootmode="open"`, footer class, logout href, stylesheet hooks (mirrored in Gradle consumer script).
-- Open-in-new-window affordances for footer links.
+- Rendered markers: `govuk-header`, `govuk-service-navigation`, `govuk-phase-banner`, case-ref search (`govuk-input` / `govuk-button`), logout href, stylesheet hooks (mirrored in Gradle consumer script).
+- No declarative Shadow DOM on the production header (`shadowrootmode` must stay absent).
+- Open-in-new-tab affordances for footer links.
 
 ### GOV.UK wrappers
 
 - Use [GOV.UK Frontend HTML fixtures](https://frontend.design-system.service.gov.uk/testing-your-html/) when claiming parity with official components.
+- For composed chrome, assert byte-identical HTML for each official macro’s params (header homepage, phase banner), not the full shell.
 
 ### Docweave editor
 
@@ -66,7 +69,6 @@ Package-specific expectations by audience:
 | ui-component-lib | Internal court staff and external solicitors / legal professionals | Evergreen browsers used by XUI/MyHMCTS-style hosts; MyHMCTS guidance emphasises current Chrome/Edge for professionals |
 | Docweave editor | Internal court staff (judicial) | **Desktop** only per `frontend/docweave/AGENTS.md`; mobile not in scope |
 | Citizen hosts (consumers) | External citizens | Do not push internal desktop-only shared CSS into citizen journeys; responsive + slow-network testing required in those services |
-| Declarative Shadow DOM header | Professional hosts | **Browser requirement** — supported in current Chrome, Edge, Firefox, and Safari (HMCTS support list). Unsupported browsers leave `<template shadowrootmode="open">` inert — navigation, logout, and skip link are hidden, not merely unstyled. Do **not** build a fallback |
 
 Do not add polyfill stacks casually — weigh weight vs audience.
 

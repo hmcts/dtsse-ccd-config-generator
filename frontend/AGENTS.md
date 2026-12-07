@@ -52,9 +52,9 @@ Accessibility, web performance, and (for citizen surfaces) SSR / progressive enh
 
 - Models are built in TypeScript (`buildHeaderModel`, `buildFooterModel`); markup is Nunjucks macros under `src/nunjucks/`.
 - Hosts copy styles and templates at build time; the package does not ship a runtime UI framework.
-- The XUI header uses **declarative Shadow DOM** for style isolation. Treat that as an established encapsulation choice, not a licence to add client frameworks. Declarative Shadow DOM is supported in current Chrome, Edge, Firefox, and Safari (the HMCTS support list) and is a **browser requirement** for header hosts — do not build a fallback. Unsupported browsers leave the header `<template>` inert (navigation, logout, and skip link are not shown).
-- Role → theme and role → navigation policy is owned by this package. Hosts must not fork that policy in templates.
-- Prefer evolving the footer toward the official GOV.UK footer component rather than maintaining parallel CSS. See [Known gaps](#known-gaps-and-human-decisions).
+- The XUI header composes official GOV.UK Frontend Nunjucks macros in the light DOM (`govukHeader`, `govukServiceNavigation`, `govukPhaseBanner`, `govukInput`, `govukButton`). Hosts must load `govuk-frontend` CSS and put package `govuk-overrides.css` last.
+- Role → theme (service name) and role → navigation policy is owned by this package. Hosts must not fork that policy in templates.
+- Footer already wraps `govukFooter`. Keep chrome on official macros rather than parallel CSS. See [Known gaps](#known-gaps-and-human-decisions).
 
 ### Docweave
 
@@ -79,14 +79,18 @@ Accessibility, web performance, and (for citizen surfaces) SSR / progressive enh
 From the repository root:
 
 ```bash
-# UI component library (unit + PCS consumer template render)
+# UI component library (Oxlint + unit + PCS consumer template render)
 ./gradlew :ui-component-lib:check
 
 # Optional: run disposable PCS with the packed library
 ./gradlew :ui-component-lib:pcsConsumerRun
 
-# Docweave library tests
+# Docweave library tests (includes Oxlint)
 ./gradlew :docweave:check
+
+# Lint only (from each package)
+cd frontend/ui-component-lib && npm run lint
+cd frontend/docweave && npm run lint
 
 # Docweave interactive demo (from package)
 cd frontend/docweave && npm ci && npm run dev
@@ -120,7 +124,7 @@ Do not treat current code as best practice solely because it ships. Documented g
 | Area | Current state | Preferred direction | Needs human approval? |
 |------|---------------|---------------------|------------------------|
 | Footer markup | Thin wrapper around official `govukFooter`; hosts must load peer GOV.UK Frontend CSS | Keep peer macro; prefer host Sass compile over release dist CSS; selective component imports later | Yes — consumer upgrade & visual regression across services |
-| Header | Declarative Shadow DOM + HMCTS/XUI chrome, not stock GOV.UK header. Supported in current Chrome, Edge, Firefox, and Safari (HMCTS support list). Unsupported browsers hide the whole header chrome (not merely styles) | Keep isolation; treat declarative Shadow DOM as a **browser requirement** — do not build a fallback; align skip link and focus styles with Design System | Yes for any public markup/API change |
+| Header | Stock GOV.UK macros in light DOM (`govukHeader`, `govukServiceNavigation`, phase banner, case-ref search). Former Shadow DOM / HMCTS crest themes removed | Keep official macros; use `govuk-overrides.css` for end-slot layout only; coordinate visual change with XUI hosts | Yes for any public markup/API change |
 | Docweave editing | Requires JavaScript by design (judicial users on court devices) | Keep scoped JS editor for court-staff authoring; **no no-JS expectation** for the editor or its hosts | Product/a11y only if introducing a no-JS path (not expected) |
 | Content design | Shared footer link labels are fixed in `footer/defaults.ts` | Follow [GOV.UK content style](https://www.gov.uk/guidance/content-design/writing-for-gov-uk); coordinate copy changes with XUI/content designers | Yes for user-facing copy |
 

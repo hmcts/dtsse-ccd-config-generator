@@ -19,7 +19,9 @@
     "build": "rm -rf dist && tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && node ./scripts/prepare-cjs.mjs",
     "build:demo-styles": "sass --load-path=node_modules demo/application.scss demo/public/application.css --no-source-map",
     "start": "npm run build && npm run build:demo-styles && node demo/server.mjs",
-    "test": "npm run build && npm run build:demo-styles && npm run test:coverage",
+    "lint": "oxlint --deny-warnings",
+    "lint:fix": "oxlint --fix --deny-warnings",
+    "test": "npm run lint && npm run build && npm run build:demo-styles && npm run test:coverage",
     "test:coverage": "c8 --all --check-coverage --statements 100 --lines 100 --branches 100 --functions 100 --include 'dist/**/*.js' --exclude 'dist/cjs/**' --exclude 'dist/**/*.d.ts' --exclude 'dist/**/types.js' node --test test/*.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
@@ -43,6 +45,7 @@
     "./nunjucks/xui-header/macro.njk": "./src/nunjucks/xui-header/macro.njk",
     "./nunjucks/footer/macro.njk": "./src/nunjucks/footer/macro.njk",
     "./styles/ui-component-lib.css": "./src/styles/ui-component-lib.css",
+    "./styles/govuk-overrides.css": "./src/styles/govuk-overrides.css",
     "./styles/xui-header.css": "./src/styles/xui-header-shadow.css"
   },
   "publishConfig": {
@@ -57,6 +60,7 @@
     "express": "^5.1.0",
     "govuk-frontend": "6.6.0",
     "nunjucks": "^3.2.4",
+    "oxlint": "^1.97.0",
     "sass-embedded": "1.108.2",
     "typescript": "^7.0.0"
   }

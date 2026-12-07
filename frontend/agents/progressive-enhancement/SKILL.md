@@ -31,9 +31,8 @@ When solicitors use a **public-facing / citizen** journey, apply the citizen bar
 
 ### ui-component-lib — HTML-first chrome
 
-- Footer markup is complete in the HTML response and needs no package JavaScript for links to work.
-- Header markup is also server-rendered, but it uses **declarative Shadow DOM** (`shadowrootmode="open"`). That is markup, not a client framework — do not “fix” it with a SPA.
-- **Browser requirement:** declarative Shadow DOM is supported in current Chrome, Edge, Firefox, and Safari (the HMCTS support list). In unsupported browsers the header’s `<template>` stays inert — navigation, logout, and the skip link are **not shown**. Treat support as required for header hosts; **do not build a fallback**. See also [testing/SKILL.md](../testing/SKILL.md).
+- Footer and header markup are complete in the HTML response and need no package JavaScript for links, search, or the phase banner to work.
+- The header composes official GOV.UK Frontend Nunjucks macros in the light DOM — do not “fix” it with a SPA. Hosts must load `govuk-frontend` CSS (and `govuk-overrides.css` last). See also [testing/SKILL.md](../testing/SKILL.md).
 
 ### Docweave — JavaScript by design (internal)
 
