@@ -16,4 +16,14 @@ public class PluginTest {
     assertNotNull(project.getTasks().findByName("generateCCDConfig"));
   }
 
+  @Test
+  public void pluginRegistersJacksonCompatibilityGuards() {
+    Project project = ProjectBuilder.builder().build();
+    project.getPlugins().apply("java");
+    project.getPlugins().apply("hmcts.ccd.sdk");
+
+    assertNotNull(project.getTasks().findByName("jackson2CompatibilityGuard"));
+    assertNotNull(project.getTasks().findByName("jackson2ClasspathGuard"));
+  }
+
 }

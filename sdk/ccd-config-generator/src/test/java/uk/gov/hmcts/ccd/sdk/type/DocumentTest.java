@@ -26,4 +26,24 @@ public class DocumentTest {
 
     assertThat(json).contains("\"document_hash\":\"hash-token\"");
   }
+
+  @Test
+  public void constructorsPopulateUrlFilenameAndOptionalFields() {
+    Document threeArg = new Document("u", "f.pdf", "b");
+    assertThat(threeArg.getUrl()).isEqualTo("u");
+    assertThat(threeArg.getFilename()).isEqualTo("f.pdf");
+    assertThat(threeArg.getBinaryUrl()).isEqualTo("b");
+
+    @SuppressWarnings("deprecation")
+    Document fourArg = new Document("u", "f.pdf", "b", "cat");
+    assertThat(fourArg.getCategoryId()).isEqualTo("cat");
+
+    Document fiveArg = new Document("u", "f.pdf", "b", "cat", java.time.LocalDateTime.of(2026, 2, 18, 9, 0));
+    assertThat(fiveArg.getUploadTimestamp()).isEqualTo(java.time.LocalDateTime.of(2026, 2, 18, 9, 0));
+    assertThat(fiveArg.getHashToken()).isNull();
+
+    Document full = new Document("u", "f.pdf", "b", "cat",
+        java.time.LocalDateTime.of(2026, 2, 18, 9, 0), "hash");
+    assertThat(full.getHashToken()).isEqualTo("hash");
+  }
 }
