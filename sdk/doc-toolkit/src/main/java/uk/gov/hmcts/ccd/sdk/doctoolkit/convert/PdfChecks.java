@@ -4,10 +4,21 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.Set;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
+import org.apache.pdfbox.pdmodel.font.PDFont;
+import org.apache.pdfbox.pdmodel.font.PDType3Font;
+import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.ConversionException.Reason;
 
 /**
@@ -39,6 +50,50 @@ final class PdfChecks {
       throw new ConversionException(Reason.INVALID_CONTENT,
           "The PDF is corrupt or unreadable: it could not be closed", e);
     }
+  }
+
+  /**
+   * Whether every font the document's pages, their forms and their annotations' appearances use is
+   * embedded. Type 3 fonts are drawn by the document itself, so count as embedded.
+   */
+  static boolean allFontsEmbedded(PDDocument document) throws IOException {
+    Set<COSBase> seen = new HashSet<>();
+    for (PDPage page : document.getPages()) {
+      if (!fontsEmbedded(page.getResources(), seen)) {
+        return false;
+      }
+      for (PDAnnotation annotation : page.getAnnotations()) {
+        PDAppearanceStream appearance = annotation.getNormalAppearanceStream();
+        if (appearance != null && !fontsEmbedded(appearance.getResources(), seen)) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  private static boolean fontsEmbedded(PDResources resources, Set<COSBase> seen)
+      throws IOException {
+    if (resources == null || !seen.add(resources.getCOSObject())) {
+      return true;
+    }
+    for (COSName name : resources.getFontNames()) {
+      PDFont font = resources.getFont(name);
+      if (font instanceof PDType3Font type3) {
+        if (!fontsEmbedded(type3.getResources(), seen)) {
+          return false;
+        }
+      } else if (font != null && !font.isEmbedded()) {
+        return false;
+      }
+    }
+    for (COSName name : resources.getXObjectNames()) {
+      if (resources.getXObject(name) instanceof PDFormXObject form
+          && !fontsEmbedded(form.getResources(), seen)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /**

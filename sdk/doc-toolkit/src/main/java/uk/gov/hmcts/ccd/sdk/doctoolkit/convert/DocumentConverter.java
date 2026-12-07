@@ -181,12 +181,26 @@ public final class DocumentConverter {
           mediaType = parts.size() == 1 ? converted.mediaType() : SupportedMediaTypes.PDF;
         }
         case PrintPart.AsIs asIs -> {
-          try {
-            PdfChecks.requireUsablePdf(asIs.pdf(), dir);
+          boolean embedded;
+          try (PDDocument document = PdfChecks.openUsablePdf(asIs.pdf(), dir)) {
+            embedded = PdfChecks.allFontsEmbedded(document);
           } catch (ConversionException e) {
             throw new ConversionException(e.reason(), asIs.name() + ": " + e.getMessage(), e);
           }
-          pieces.add(asIs.pdf());
+          if (embedded) {
+            pieces.add(asIs.pdf());
+          } else {
+            // A printer has no copy of a font the PDF only names, so render the pages instead,
+            // which draws the text with the fonts available here.
+            warnings.add(new ConversionWarning(Code.FONTS_NOT_EMBEDDED, asIs.name()
+                + " uses fonts that are not embedded, so it was rendered rather than added as it"
+                + " is."));
+            Path piece = WorkDirectory.createFile(dir, ".pdf");
+            ConversionSource source =
+                new ConversionSource(asIs.pdf(), asIs.name(), SupportedMediaTypes.PDF);
+            convertInto(source, options, asIs.name(), dir, piece, warnings, null, null);
+            pieces.add(piece);
+          }
         }
       }
     }
