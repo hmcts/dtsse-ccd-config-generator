@@ -1,10 +1,21 @@
 import {
-  DEFAULT_COPYRIGHT,
-  DEFAULT_FOOTER_NAVIGATION,
-  DEFAULT_OPEN_IN_NEW_WINDOW_TEXT
+  DEFAULT_FOOTER_META_ITEMS,
+  FOOTER_OPENS_IN_NEW_TAB_SUFFIX
 } from './defaults.js';
-import type { FooterContext, FooterModel } from './types.js';
+import type { FooterContext, FooterMetaItem, FooterModel } from './types.js';
 import { normaliseRequiredBaseUrl, resolveUrl } from '../urls.js';
+
+function linkTextForNewTab(text: string, attributes?: FooterMetaItem['attributes']): string {
+  if (attributes?.target !== '_blank') {
+    return text;
+  }
+
+  // GDS: include “opens in new tab” as part of the link text (not “new window”).
+  // https://design-system.service.gov.uk/styles/links/#opening-links-in-a-new-tab
+  return text.endsWith(FOOTER_OPENS_IN_NEW_TAB_SUFFIX)
+    ? text
+    : `${text}${FOOTER_OPENS_IN_NEW_TAB_SUFFIX}`;
+}
 
 export function buildFooterModel(context: FooterContext = {}): FooterModel {
   const xuiBaseUrl = context.xuiBaseUrl === undefined
@@ -14,16 +25,21 @@ export function buildFooterModel(context: FooterContext = {}): FooterModel {
         'FooterContext.xuiBaseUrl'
       );
 
-  return {
-    navigation: {
-      items: DEFAULT_FOOTER_NAVIGATION.items.map((item) => ({
-        ...item,
-        href: xuiBaseUrl ? resolveUrl(xuiBaseUrl, item.href) : item.href
-      }))
-    },
-    openInNewWindowText: DEFAULT_OPEN_IN_NEW_WINDOW_TEXT,
-    copyright: {
-      ...DEFAULT_COPYRIGHT
+  const items: FooterMetaItem[] = DEFAULT_FOOTER_META_ITEMS.map((item) => {
+    const resolved: FooterMetaItem = {
+      text: linkTextForNewTab(item.text, item.attributes),
+      href: xuiBaseUrl ? resolveUrl(xuiBaseUrl, item.href) : item.href
+    };
+
+    if (item.attributes) {
+      resolved.attributes = { ...item.attributes };
     }
+
+    return resolved;
+  });
+
+  return {
+    meta: { items },
+    contentLicence: null
   };
 }

@@ -105,11 +105,25 @@ judge/judiciary/panelmember roles
 
 ## Footer
 
-`buildFooterModel()` returns the standard root-relative footer links. Pass an
-XUI base URL when the links should resolve directly to XUI.
-The links include Site map (`/sitemap`) after Get help, opening in a new window.
-Before upgrading consuming services, deploy an XUI version with the `/sitemap`
-page from [EXUI-5193](https://github.com/hmcts/rpx-xui-webapp/pull/5483).
+`buildFooterModel()` returns options for GOV.UK Frontend’s
+[`govukFooter`](https://design-system.service.gov.uk/components/footer/) macro
+(shape matching the published **with only meta links** fixture:
+`meta.items` plus `contentLicence: null`).
+
+`hmctsUiFooter` is a thin Nunjucks wrapper around that official macro, so hosts
+get byte-identical HTML to calling `govukFooter` directly. Hosts must resolve
+`govuk/components/...` on their Nunjucks search path and load GOV.UK Frontend
+CSS (peer dependency `govuk-frontend@6.6.0`).
+
+Pass an XUI base URL when the links should resolve directly to XUI. The meta
+links are Accessibility, Terms and conditions, Cookies, Privacy policy,
+Get help, then Site map (`/sitemap`). Each opens in a new tab with
+`target="_blank"` / `rel="noreferrer noopener"` and includes
+`(opens in new tab)` in the link text per
+[GOV.UK Design System link guidance](https://design-system.service.gov.uk/styles/links/#opening-links-in-a-new-tab)
+(avoid “new window” wording). Before upgrading consuming services, deploy an
+XUI version with the `/sitemap` page from
+[EXUI-5193](https://github.com/hmcts/rpx-xui-webapp/pull/5483).
 
 ### `FooterContext` input
 
@@ -118,6 +132,17 @@ page from [EXUI-5193](https://github.com/hmcts/rpx-xui-webapp/pull/5483).
 | `xuiBaseUrl` | `string` | no | Optional XUI root URL used to build absolute footer links |
 
 ![Standard footer](docs/screenshots/footer.png)
+
+### Local shell
+
+```bash
+npm test
+npm start   # http://localhost:3000/cases
+```
+
+The shell renders the published footer API on a placeholder Case list page.
+Default port is **3000** (`PORT` overrides). If Docker ExUI already owns 3000,
+start with `PORT=3002 npm start` (or any free port).
 
 ## Consumer compatibility
 

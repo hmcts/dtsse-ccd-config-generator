@@ -1,3 +1,4 @@
-{% macro hmctsUiFooter(params) %}
-{%- include "./template.njk" -%}
-{% endmacro %}
+{% from "govuk/components/footer/macro.njk" import govukFooter -%}
+{% macro hmctsUiFooter(params) -%}
+{{ govukFooter(params) }}
+{%- endmacro %}

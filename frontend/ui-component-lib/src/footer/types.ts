@@ -1,20 +1,29 @@
-export type FooterNavigationItem = {
+export type FooterMetaItemAttributes = {
+  target?: string;
+  rel?: string;
+  [attribute: string]: string | undefined;
+};
+
+export type FooterMetaItem = {
   text: string;
   href: string;
-  target?: string;
+  attributes?: FooterMetaItemAttributes;
 };
 
-export type FooterNavigation = {
-  items: FooterNavigationItem[];
+export type FooterMeta = {
+  items: FooterMetaItem[];
+  visuallyHiddenTitle?: string;
+  text?: string;
+  html?: string;
 };
 
+/**
+ * Options passed straight through to GOV.UK Frontend's `govukFooter` macro.
+ * Shape matches the "with only meta links" fixture (`meta.items` + no OGL).
+ */
 export type FooterModel = {
-  navigation: FooterNavigation;
-  openInNewWindowText: string;
-  copyright: {
-    text: string;
-    href: string;
-  };
+  meta: FooterMeta;
+  contentLicence: null;
 };
 
 export type FooterContext = {

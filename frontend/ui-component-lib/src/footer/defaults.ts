@@ -1,19 +1,22 @@
-import type { FooterModel, FooterNavigation } from './types.js';
+import type { FooterMetaItem } from './types.js';
 
-export const DEFAULT_FOOTER_NAVIGATION: FooterNavigation = {
-  items: [
-    { text: 'Accessibility', href: '/accessibility', target: '_blank' },
-    { text: 'Terms and conditions', href: '/terms-and-conditions', target: '_blank' },
-    { text: 'Cookies', href: '/cookies', target: '_blank' },
-    { text: 'Privacy policy', href: '/privacy-policy', target: '_blank' },
-    { text: 'Get help', href: '/get-help', target: '_blank' },
-    { text: 'Site map', href: '/sitemap', target: '_blank' }
-  ]
-};
+/** Attributes for links that must open in a new tab (GDS: rel + target). */
+export const FOOTER_NEW_TAB_ATTRIBUTES = {
+  target: '_blank',
+  rel: 'noreferrer noopener'
+} as const;
 
-export const DEFAULT_OPEN_IN_NEW_WINDOW_TEXT = '(Opens in a new window)';
+/**
+ * GDS link text suffix when a link opens in a new tab.
+ * @see https://design-system.service.gov.uk/styles/links/#opening-links-in-a-new-tab
+ */
+export const FOOTER_OPENS_IN_NEW_TAB_SUFFIX = ' (opens in new tab)';
 
-export const DEFAULT_COPYRIGHT: FooterModel['copyright'] = {
-  text: '© Crown copyright',
-  href: 'https://www.nationalarchives.gov.uk/information-management/re-using-public-sector-information/uk-government-licensing-framework/crown-copyright/'
-};
+export const DEFAULT_FOOTER_META_ITEMS: FooterMetaItem[] = [
+  { text: 'Accessibility', href: '/accessibility', attributes: { ...FOOTER_NEW_TAB_ATTRIBUTES } },
+  { text: 'Terms and conditions', href: '/terms-and-conditions', attributes: { ...FOOTER_NEW_TAB_ATTRIBUTES } },
+  { text: 'Cookies', href: '/cookies', attributes: { ...FOOTER_NEW_TAB_ATTRIBUTES } },
+  { text: 'Privacy policy', href: '/privacy-policy', attributes: { ...FOOTER_NEW_TAB_ATTRIBUTES } },
+  { text: 'Get help', href: '/get-help', attributes: { ...FOOTER_NEW_TAB_ATTRIBUTES } },
+  { text: 'Site map', href: '/sitemap', attributes: { ...FOOTER_NEW_TAB_ATTRIBUTES } }
+];
