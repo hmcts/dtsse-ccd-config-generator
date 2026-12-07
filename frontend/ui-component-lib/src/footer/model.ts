@@ -1,9 +1,5 @@
-import {
-  DEFAULT_COPYRIGHT,
-  DEFAULT_FOOTER_NAVIGATION,
-  DEFAULT_OPEN_IN_NEW_WINDOW_TEXT
-} from './defaults.js';
-import type { FooterContext, FooterModel } from './types.js';
+import { DEFAULT_FOOTER_META_ITEMS } from './defaults.js';
+import type { FooterContext, FooterMetaItem, FooterModel } from './types.js';
 import { normaliseRequiredBaseUrl, resolveUrl } from '../urls.js';
 
 export function buildFooterModel(context: FooterContext = {}): FooterModel {
@@ -14,16 +10,21 @@ export function buildFooterModel(context: FooterContext = {}): FooterModel {
         'FooterContext.xuiBaseUrl'
       );
 
-  return {
-    navigation: {
-      items: DEFAULT_FOOTER_NAVIGATION.items.map((item) => ({
-        ...item,
-        href: xuiBaseUrl ? resolveUrl(xuiBaseUrl, item.href) : item.href
-      }))
-    },
-    openInNewWindowText: DEFAULT_OPEN_IN_NEW_WINDOW_TEXT,
-    copyright: {
-      ...DEFAULT_COPYRIGHT
+  const items: FooterMetaItem[] = DEFAULT_FOOTER_META_ITEMS.map((item) => {
+    const resolved: FooterMetaItem = {
+      text: item.text,
+      href: xuiBaseUrl ? resolveUrl(xuiBaseUrl, item.href) : item.href
+    };
+
+    if (item.attributes) {
+      resolved.attributes = { ...item.attributes };
     }
+
+    return resolved;
+  });
+
+  return {
+    meta: { items },
+    contentLicence: null
   };
 }
