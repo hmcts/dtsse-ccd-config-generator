@@ -1,0 +1,33 @@
+@use "govuk-frontend/dist/govuk/index" as * with (
+  $govuk-assets-path: "/assets/govuk/assets/"
+);
+
+.fixture-gallery {
+  padding-top: govuk-spacing(2);
+  padding-bottom: govuk-spacing(9);
+}
+
+.fixture-gallery__component {
+  margin-top: govuk-spacing(8);
+  padding-top: govuk-spacing(4);
+  border-top: 1px solid govuk-colour("black", $variant: "tint-80");
+}
+
+.fixture-gallery__fixture {
+  margin-top: govuk-spacing(6);
+  padding: govuk-spacing(4);
+  background: govuk-colour("white");
+  border: 1px solid govuk-colour("black", $variant: "tint-80");
+}
+
+.fixture-gallery__fixture-title {
+  margin-top: 0;
+}
+
+.fixture-gallery__canvas {
+  /* Contain floated fixtures such as exit-this-page (float: right from tablet). */
+  display: flow-root;
+  margin-top: govuk-spacing(3);
+  padding: govuk-spacing(4);
+  background: govuk-colour("black", $variant: "tint-95");
+}

@@ -113,7 +113,12 @@ judge/judiciary/panelmember roles
 `hmctsUiFooter` is a thin Nunjucks wrapper around that official macro, so hosts
 get byte-identical HTML to calling `govukFooter` directly. Hosts must resolve
 `govuk/components/...` on their Nunjucks search path and load GOV.UK Frontend
-CSS (peer dependency `govuk-frontend@6.6.0`).
+CSS (peer dependency `govuk-frontend@6.6.0`). Prefer compiling that CSS from
+Sass (`@use "govuk-frontend/dist/govuk/index"` or `@use "govuk-frontend"` with
+a bundler that resolves package exports) rather than linking the release
+`govuk-frontend.min.css` — see the local demo SCSS entry and the PCS consumer
+Webpack Sass build. Selective component imports are a later host optimisation
+once you no longer need the full Design System surface.
 
 Pass an XUI base URL when the links should resolve directly to XUI. The meta
 links are Accessibility, Terms and conditions, Cookies, Privacy policy,
@@ -141,14 +146,17 @@ for a local Manage Cases shell, gallery, and parity suite.
 
 ```bash
 npm test          # includes byte-for-byte fixture parity tests
-npm start         # http://localhost:3001/cases
+npm start         # compiles demo SCSS, then http://localhost:3001/cases
 PORT=3010 npm start   # if 3001 is already in use
 ```
 
-`npm start` does **not** kill other processes on the port — if bind fails, stop
-the existing listener or choose another `PORT`. The demo is a small migration
-inroad that does **not** change Docker ExUI on port 3000. It serves a GOV.UK
-Frontend shell with ExUI-shaped primary nav:
+`npm start` compiles GOV.UK Frontend (and demo gallery styles) from
+`demo/application.scss` into `demo/public/application.css` via
+`build:demo-styles`, then serves the shell. It does **not** kill other
+processes on the port — if bind fails, stop the existing listener or choose
+another `PORT`. The demo is a small migration inroad that does **not** change
+Docker ExUI on port 3000. It serves a GOV.UK Frontend shell with ExUI-shaped
+primary nav:
 
 My work → Case list → Create case → Find case → Search → **Gallery**
 
