@@ -135,6 +135,23 @@ public class EventBuilderCoverageTest {
     assertThat(event.getDescription()).isEqualTo("OnlyName");
   }
 
+
+  @Test
+  public void webhookUrlCallbacksWireThrough() {
+    Event.EventBuilder<CaseData, UserRole, State> builder = Event.EventBuilder.builder(
+        "urls", CaseData.class, new PropertyUtils(), Set.of(State.Open), Set.of(State.Submitted)
+    );
+    builder.aboutToStartCallback("${URL.base}/start")
+        .aboutToSubmitCallback("${URL.base}/submit", 1, 2)
+        .submittedCallback("${URL.base}/submitted");
+
+    Event<CaseData, UserRole, State> event = builder.build();
+    assertThat(event.getCallbackUrls()).containsKeys(
+        Webhook.AboutToStart, Webhook.AboutToSubmit, Webhook.Submitted);
+    assertThat(event.getRetries().get(Webhook.AboutToSubmit)).isEqualTo("1,2");
+  }
+
+
   private static AboutToStartOrSubmitResponse<CaseData, State> typedResponse(CaseData data) {
     return AboutToStartOrSubmitResponse.<CaseData, State>builder().data(data).build();
   }

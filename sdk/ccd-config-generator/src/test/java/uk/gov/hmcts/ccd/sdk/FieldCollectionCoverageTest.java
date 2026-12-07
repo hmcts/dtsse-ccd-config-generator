@@ -44,6 +44,18 @@ public class FieldCollectionCoverageTest {
 
     fields.label("lbl", "text", "show=\"y\"");
 
+    fields.optional(CaseData::getCaseName)
+        .publish(true)
+        .publishAs("pub")
+        .showSummaryContentOption(2)
+        .defaultValue("x")
+        .retainHiddenValue()
+        .nullifyByDefault()
+        .eventHint("event-hint")
+        .eventLabel("event-label")
+        .displayContextParameter("DATE")
+        .fieldShowCondition("show=\"z\"");
+
     Event<CaseData, UserRole, State> built = event.doBuild();
     assertThat(built.getFields()).isNotNull();
   }
