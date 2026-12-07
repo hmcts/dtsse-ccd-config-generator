@@ -85,14 +85,24 @@ function buildAccountItems(roles: string[]): HeaderModel['accountNav']['items'] 
 }
 
 function buildPhaseBanner(feedbackUrl = DEFAULT_FEEDBACK_URL): HeaderPhaseBanner {
-  const href = feedbackUrl.trim() || DEFAULT_FEEDBACK_URL;
+  const href = escapeHtmlAttribute(feedbackUrl.trim() || DEFAULT_FEEDBACK_URL);
 
   return {
     tag: {
       text: DEFAULT_PHASE_BANNER_TAG
     },
+    // govukPhaseBanner renders `html` with `| safe`, so escape before interpolation.
     html: `This is a new service – your <a class="govuk-link" href="${href}">feedback</a> will help us to improve it.`
   };
+}
+
+function escapeHtmlAttribute(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
 }
 
 function buildCaseReferenceSearch(xuiBaseUrl: string): HeaderCaseReferenceSearch {

@@ -181,6 +181,23 @@ test('includes default phase banner with overridable feedback URL', () => {
     custom.phaseBanner.html,
     /href="https:\/\/example\.com\/feedback">feedback<\/a>/
   );
+
+  const query = buildHeader(['caseworker-civil'], {
+    feedbackUrl: '/feedback?source=xui&utm=1'
+  });
+  assert.match(
+    query.phaseBanner.html,
+    /href="\/feedback\?source=xui&amp;utm=1">feedback<\/a>/
+  );
+
+  const hostile = buildHeader(['caseworker-civil'], {
+    feedbackUrl: '/feedback" onclick="alert(1)'
+  });
+  assert.match(
+    hostile.phaseBanner.html,
+    /href="\/feedback&quot; onclick=&quot;alert\(1\)">feedback<\/a>/
+  );
+  assert.doesNotMatch(hostile.phaseBanner.html, /onclick="/);
 });
 
 test('includes default case reference search resolved against XUI', () => {
@@ -323,7 +340,11 @@ test('renders the case reference search form contract', () => {
 test('renders the phase banner contract', () => {
   const html = renderHeader(buildHeader(['caseworker-civil']));
 
-  assert.match(html, /govuk-phase-banner/);
+  assert.match(html, /class="govuk-phase-banner govuk-width-container/);
+  assert.doesNotMatch(
+    html,
+    /govuk-width-container">\s*<div class="govuk-phase-banner govuk-width-container/
+  );
   assert.match(html, />\s*Beta\s*</);
   assert.match(html, /class="govuk-link"[^>]*>feedback</);
 });

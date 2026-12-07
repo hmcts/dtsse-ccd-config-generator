@@ -71,9 +71,7 @@
   }
 }) }}
 
-<div class="govuk-width-container">
-  {{ govukPhaseBanner({
-    tag: params.phaseBanner.tag,
-    html: params.phaseBanner.html
-  }) }}
-</div>
+{{ govukPhaseBanner({
+  tag: params.phaseBanner.tag,
+  html: params.phaseBanner.html
+}) }}
