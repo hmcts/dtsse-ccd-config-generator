@@ -33,7 +33,7 @@ public final class DocRequestJson {
    * bumping it (for a change to layout, page numbering or conversion) changes every fingerprint
    * and re-renders each kept-up-to-date document on its case's next event.
    */
-  public static final int RENDERING_VERSION = 1;
+  public static final int RENDERING_VERSION = 2;
 
   private static final ObjectMapper JSON = new ObjectMapper()
       .setSerializationInclusion(JsonInclude.Include.NON_NULL)
