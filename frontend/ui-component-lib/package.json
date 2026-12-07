@@ -19,7 +19,7 @@
     "build": "rm -rf dist && tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && node ./scripts/prepare-cjs.mjs",
     "build:demo-styles": "sass --load-path=node_modules demo/application.scss demo/public/application.css --no-source-map",
     "start": "npm run build && npm run build:demo-styles && node demo/server.mjs",
-    "test": "npm run build && node --test test/*.test.mjs",
+    "test": "npm run build && npm run build:demo-styles && node --test test/*.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "exports": {
