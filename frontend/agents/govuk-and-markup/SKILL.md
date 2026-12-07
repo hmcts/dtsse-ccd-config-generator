@@ -35,11 +35,12 @@ SCSS: `examples/court-order/application.scss` uses `@use "govuk-frontend/dist/go
 
 | Piece | Implementation today | Preferred practice |
 |-------|----------------------|--------------------|
-| Footer | Thin `govukFooter` wrapper (`footer/macro.njk`) | Keep byte-identical to official fixtures; hosts load peer `govuk-frontend` CSS |
+| Footer | Thin `hmctsUiFooter` wrapper around official `govukFooter`; hosts supply peer `govuk-frontend` CSS | Keep peer macro + host-owned GOV.UK CSS; do not reintroduce forked footer styles |
 | Header | Composes `govukSkipLink`, `govukHeader`, `govukServiceNavigation`, `govukPhaseBanner`, `govukInput`, `govukButton` in light DOM (`xui-header/template.njk`) | Keep official macros; put layout tweaks in `govuk-overrides.css` loaded last |
-| Fonts | Self-hosted GDS Transport in package CSS with `font-display: fallback` | Keep self-hosting; do not hotlink fonts |
+| Fonts | Self-hosted GDS Transport in `ui-component-lib.css` with `font-display: fallback` | Keep self-hosting; do not hotlink fonts |
+| Demo CSS | `demo/application.scss` compiles `@use "govuk-frontend/dist/govuk/index"` via `sass-embedded` (`npm run build:demo-styles`) | Prefer Sass over linking release `govuk-frontend.min.css`; hosts may later import only the components they use |
 
-Footer meta links open in a new tab with `(opens in new tab)` wording and `rel="noreferrer noopener"` — preserve that when refactoring (`footer/defaults.ts`).
+Footer meta links open in a new tab with `(opens in a new tab)` text and `rel="noreferrer noopener"` — preserve that when refactoring (`footer/defaults.ts`).
 
 ## Semantic HTML rules
 

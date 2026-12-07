@@ -119,7 +119,7 @@ Do not treat current code as best practice solely because it ships. Documented g
 
 | Area | Current state | Preferred direction | Needs human approval? |
 |------|---------------|---------------------|------------------------|
-| Footer markup | Thin `govukFooter` wrapper; hosts load peer `govuk-frontend` CSS | Keep parity with official fixtures; avoid reintroducing forked footer CSS | Yes — consumer upgrade & visual regression across services |
+| Footer markup | Thin wrapper around official `govukFooter`; hosts must load peer GOV.UK Frontend CSS | Keep peer macro; prefer host Sass compile over release dist CSS; selective component imports later | Yes — consumer upgrade & visual regression across services |
 | Header | Stock GOV.UK macros in light DOM (`govukHeader`, `govukServiceNavigation`, phase banner, case-ref search). Former Shadow DOM / HMCTS crest themes removed | Keep official macros; use `govuk-overrides.css` for end-slot layout only; coordinate visual change with XUI hosts | Yes for any public markup/API change |
 | Docweave editing | Requires JavaScript by design (judicial users on court devices) | Keep scoped JS editor for court-staff authoring; **no no-JS expectation** for the editor or its hosts | Product/a11y only if introducing a no-JS path (not expected) |
 | Content design | Shared footer link labels are fixed in `footer/defaults.ts` | Follow [GOV.UK content style](https://www.gov.uk/guidance/content-design/writing-for-gov-uk); coordinate copy changes with XUI/content designers | Yes for user-facing copy |
