@@ -117,8 +117,11 @@ CSS (peer dependency `govuk-frontend@6.6.0`).
 
 Pass an XUI base URL when the links should resolve directly to XUI. The meta
 links are Accessibility, Terms and conditions, Cookies, Privacy policy,
-Get help, then Site map (`/sitemap`), each opening in a new window via
-`target` / `rel` attributes. Before upgrading consuming services, deploy an
+Get help, then Site map (`/sitemap`). Each opens in a new tab with
+`target="_blank"` / `rel="noreferrer noopener"` and includes
+`(opens in new tab)` in the link text per
+[GOV.UK Design System link guidance](https://design-system.service.gov.uk/styles/links/#opening-links-in-a-new-tab)
+(avoid “new window” wording). Before upgrading consuming services, deploy an
 XUI version with the `/sitemap` page from
 [EXUI-5193](https://github.com/hmcts/rpx-xui-webapp/pull/5483).
 

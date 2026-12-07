@@ -1,6 +1,21 @@
-import { DEFAULT_FOOTER_META_ITEMS } from './defaults.js';
+import {
+  DEFAULT_FOOTER_META_ITEMS,
+  FOOTER_OPENS_IN_NEW_TAB_SUFFIX
+} from './defaults.js';
 import type { FooterContext, FooterMetaItem, FooterModel } from './types.js';
 import { normaliseRequiredBaseUrl, resolveUrl } from '../urls.js';
+
+function linkTextForNewTab(text: string, attributes?: FooterMetaItem['attributes']): string {
+  if (attributes?.target !== '_blank') {
+    return text;
+  }
+
+  // GDS: include “opens in new tab” as part of the link text (not “new window”).
+  // https://design-system.service.gov.uk/styles/links/#opening-links-in-a-new-tab
+  return text.endsWith(FOOTER_OPENS_IN_NEW_TAB_SUFFIX)
+    ? text
+    : `${text}${FOOTER_OPENS_IN_NEW_TAB_SUFFIX}`;
+}
 
 export function buildFooterModel(context: FooterContext = {}): FooterModel {
   const xuiBaseUrl = context.xuiBaseUrl === undefined
@@ -12,7 +27,7 @@ export function buildFooterModel(context: FooterContext = {}): FooterModel {
 
   const items: FooterMetaItem[] = DEFAULT_FOOTER_META_ITEMS.map((item) => {
     const resolved: FooterMetaItem = {
-      text: item.text,
+      text: linkTextForNewTab(item.text, item.attributes),
       href: xuiBaseUrl ? resolveUrl(xuiBaseUrl, item.href) : item.href
     };
 

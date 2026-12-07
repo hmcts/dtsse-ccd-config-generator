@@ -211,11 +211,16 @@ test('renders no client-side language action in the footer', () => {
   assert.doesNotMatch(html, /<button|data-footer-action|toggle-language/);
   assert.match(html, /class="govuk-footer"/);
   assert.match(html, /href="https:\/\/manage-case\.example\/accessibility"/);
-  assert.match(html, /target="_blank" rel="noopener noreferrer"/);
+  assert.match(html, /target="_blank" rel="noreferrer noopener"/);
+  assert.match(
+    html,
+    /Accessibility \(opens in new tab\)/
+  );
   assert.doesNotMatch(html, /Open Government Licence/);
+  assert.doesNotMatch(html, /Opens in a new window/i);
 });
 
-test('renders Site map after Get help with a safe new-window link', () => {
+test('renders Site map after Get help with a GDS new-tab warning', () => {
   for (const [context, href] of [
     [{}, '/sitemap'],
     [{ xuiBaseUrl: 'https://manage-case.example/xui/' }, 'https://manage-case.example/xui/sitemap']
@@ -225,9 +230,9 @@ test('renders Site map after Get help with a safe new-window link', () => {
     const siteMapIndex = links.findIndex((link) => link.includes(`href="${href}"`));
 
     assert.ok(siteMapIndex > 0);
-    assert.match(links[siteMapIndex - 1], /Get help/);
-    assert.match(links[siteMapIndex], /target="_blank" rel="noopener noreferrer"/);
-    assert.match(links[siteMapIndex], /Site map/);
+    assert.match(links[siteMapIndex - 1], /Get help \(opens in new tab\)/);
+    assert.match(links[siteMapIndex], /target="_blank" rel="noreferrer noopener"/);
+    assert.match(links[siteMapIndex], /Site map \(opens in new tab\)/);
   }
 });
 
