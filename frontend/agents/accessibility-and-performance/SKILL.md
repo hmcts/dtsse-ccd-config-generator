@@ -35,7 +35,7 @@ See [users/SKILL.md](../users/SKILL.md). Never weaken **external** resilience be
 3. **No keyboard traps** — Tab must leave the editor when indent is refused.
 4. **Name, role, value** — ProseMirror surface is a named multiline text box; facts expose role descriptions and `aria-details`.
 5. **Live regions** — polite status announcer in `src/announcer.ts` (`role="status"`, `aria-live="polite"`). Preserve debounce behaviour so held keys do not flood AT.
-6. **Target size / focus** — do not shrink GOV.UK hit areas; keep visible focus inside Shadow DOM header styles.
+6. **Target size / focus** — do not shrink GOV.UK hit areas; keep visible focus styles on header chrome (skip link, nav, search, phase banner).
 
 ### Docweave-specific context
 
@@ -47,9 +47,9 @@ See [users/SKILL.md](../users/SKILL.md). Never weaken **external** resilience be
 
 ### ui-component-lib-specific risks
 
-- Shadow DOM can break host-page CSS assumptions — test skip link and focus visibility inside the shadow root.
-- Footer packaged CSS currently sets large `min-width` values — poor for smaller viewports; do not spread that constraint. Prefer GOV.UK footer layout when modernising.
-- New-window footer links must keep the visually hidden open-in-new-window announcement.
+- Hosts must load GOV.UK Frontend CSS before `govuk-overrides.css` — test skip link, service navigation, case-ref search, and phase banner focus visibility.
+- Do not reintroduce desktop-only `min-width` constraints on shared chrome.
+- New-tab footer links must keep the `(opens in new tab)` announcement.
 
 ## Performance as inclusion
 

@@ -15,7 +15,7 @@ description: >-
 ### Before changing behaviour
 
 1. Read neighbouring code, package README, and `frontend/AGENTS.md`.
-2. Identify whether the pattern is **intentional** (e.g. Shadow DOM header, ProseMirror editor) or **debt** (e.g. forked footer CSS, desktop `min-width`).
+2. Identify whether the pattern is **intentional** (e.g. GOV.UK header composer, ProseMirror editor) or **debt** (e.g. leftover shadow stylesheet export, desktop `min-width`).
 3. Prefer the smallest diff that fixes the user need.
 4. Extend tests that already encode the contract.
 
@@ -23,7 +23,7 @@ description: >-
 
 | Opportunity | Safe incremental step | Avoid |
 |-------------|----------------------|--------|
-| Footer not using GOV.UK macro | Introduce `govuk-frontend` peer, swap template, delete duplicate CSS behind consumer tests | Big-bang redesign of all XUI chrome |
+| Leftover header shadow CSS export | Keep empty shim only while hosts migrate; document `govuk-overrides.css` | Reintroducing Shadow DOM or forked header CSS |
 | Custom CSS duplication | Delete rules once official assets load in hosts | Copying yet another partial GOV.UK subset |
 | Heavy client JS ideas | Challenge need; keep Docweave as the sole complex island | Spreading editor assumptions into chrome |
 | Outdated class names | Align to current Frontend release notes | Silent visual changes without PCS run |

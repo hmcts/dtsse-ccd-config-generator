@@ -1,0 +1,36 @@
+/* Hosts must load this file after GOV.UK Frontend CSS. */
+
+.hmcts-xui-header__end {
+  align-items: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.hmcts-xui-header__account-list {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.hmcts-xui-header__account-item {
+  margin: 0;
+}
+
+.hmcts-xui-header__case-reference-search {
+  align-items: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hmcts-xui-header__case-reference-search .govuk-form-group {
+  margin-bottom: 0;
+}
+
+.hmcts-xui-header__case-reference-search .govuk-button {
+  margin-bottom: 0;
+}

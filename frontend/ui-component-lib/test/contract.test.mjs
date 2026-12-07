@@ -59,6 +59,20 @@ function renderGovukFooter(model) {
   );
 }
 
+function renderGovukHeader(params) {
+  return nunjucksEnvironment.renderString(
+    '{% from "govuk/components/header/macro.njk" import govukHeader %}{{ govukHeader(params) }}',
+    { params }
+  );
+}
+
+function renderGovukPhaseBanner(params) {
+  return nunjucksEnvironment.renderString(
+    '{% from "govuk/components/phase-banner/macro.njk" import govukPhaseBanner %}{{ govukPhaseBanner(params) }}',
+    { params }
+  );
+}
+
 test('exports only the two model builders at runtime', () => {
   assert.deepEqual(
     Object.keys(packageApi).sort(),
@@ -135,6 +149,8 @@ test('resolves XUI links and host-owned paths without losing base paths', () => 
     'https://manage-case.example/xui/work/my-work/list'
   );
   assert.equal(model.accountNav.items[0]?.href, '/logout');
+  assert.equal(model.header.homepageUrl, model.title.href);
+  assert.equal(model.serviceNavigation.serviceUrl, model.title.href);
 });
 
 test('uses the fixed logout path only for signed-in users', () => {
@@ -147,6 +163,93 @@ test('uses the fixed logout path only for signed-in users', () => {
   assert.deepEqual(signedOut.accountNav.items, []);
   assert.deepEqual(signedOut.primaryNav.leftItems, []);
   assert.deepEqual(signedOut.primaryNav.rightItems, []);
+});
+
+test('includes default phase banner with overridable feedback URL', () => {
+  const model = buildHeader(['caseworker-civil']);
+
+  assert.equal(model.phaseBanner.tag.text, 'Beta');
+  assert.match(
+    model.phaseBanner.html,
+    /href="\/feedback">feedback<\/a>/
+  );
+
+  const custom = buildHeader(['caseworker-civil'], {
+    feedbackUrl: 'https://example.com/feedback'
+  });
+  assert.match(
+    custom.phaseBanner.html,
+    /href="https:\/\/example\.com\/feedback">feedback<\/a>/
+  );
+
+  const query = buildHeader(['caseworker-civil'], {
+    feedbackUrl: '/feedback?source=xui&utm=1'
+  });
+  assert.match(
+    query.phaseBanner.html,
+    /href="\/feedback\?source=xui&amp;utm=1">feedback<\/a>/
+  );
+
+  const hostile = buildHeader(['caseworker-civil'], {
+    feedbackUrl: '/feedback" onclick="alert(1)'
+  });
+  assert.match(
+    hostile.phaseBanner.html,
+    /href="\/feedback&quot; onclick=&quot;alert\(1\)">feedback<\/a>/
+  );
+  assert.doesNotMatch(hostile.phaseBanner.html, /onclick="/);
+});
+
+test('includes default case reference search resolved against XUI', () => {
+  const model = buildHeader(['caseworker-civil']);
+
+  assert.equal(
+    model.caseReferenceSearch.action,
+    'https://manage-case.example/xui/cases/case-search'
+  );
+  assert.equal(model.caseReferenceSearch.method, 'get');
+  assert.equal(
+    model.caseReferenceSearch.input.label.text,
+    '16-digit case reference:'
+  );
+  assert.equal(model.caseReferenceSearch.button.text, 'Find');
+  assert.equal(
+    model.caseReferenceSearch.button.classes,
+    'govuk-button--secondary'
+  );
+});
+
+test('keeps phase banner and case search for signed-out users', () => {
+  const signedOut = buildHeader([]);
+
+  assert.equal(signedOut.phaseBanner.tag.text, 'Beta');
+  assert.equal(
+    signedOut.caseReferenceSearch.input.label.text,
+    '16-digit case reference:'
+  );
+  assert.match(
+    signedOut.caseReferenceSearch.action,
+    /\/cases\/case-search$/
+  );
+});
+
+test('maps themes to service names without crest asset paths', () => {
+  assert.equal(
+    buildHeader(['caseworker-civil']).serviceNavigation.serviceName,
+    'Manage Cases'
+  );
+  assert.equal(
+    buildHeader(['pui-case-manager']).serviceNavigation.serviceName,
+    'Manage Cases'
+  );
+  assert.equal(
+    buildHeader(['caseworker-divorce-judge']).serviceNavigation.serviceName,
+    'Judicial Case Manager'
+  );
+  assert.equal(
+    buildHeader(['caseworker-divorce-judge']).theme.logo,
+    'judicial'
+  );
 });
 
 test('resolves footer meta links against XUI', () => {
@@ -182,17 +285,77 @@ test('rejects non-HTTP XUI base URLs', () => {
   );
 });
 
-test('renders a link-only header with one primary navigation landmark', () => {
+test('renders GOV.UK header chrome with service navigation and search', () => {
   const html = renderHeader(buildHeader(['pui-case-manager']));
 
-  assert.match(html, /shadowrootmode="open"/);
+  assert.doesNotMatch(html, /shadowrootmode/);
+  assert.match(html, /class="govuk-skip-link"/);
+  assert.match(html, /class="govuk-header/);
+  assert.match(html, /govuk-service-navigation/);
+  assert.match(html, /govuk-phase-banner/);
+  assert.match(html, /hmcts-xui-header__case-reference-search/);
+  assert.match(html, /class="[^"]*govuk-input/);
+  assert.match(html, /class="[^"]*govuk-button/);
+  assert.match(html, />\s*Find\s*</);
   assert.match(html, /href="\/logout"/);
   assert.doesNotMatch(html, /href="#"/);
-  assert.doesNotMatch(html, /<form|<button|phase-banner|case-reference-search/);
   assert.equal(
-    (html.match(/<nav class="hmcts-primary-navigation__nav"/g) ?? []).length,
-    1
+    (html.match(/aria-label="Menu"|govuk-service-navigation__wrapper/g) ?? []).length > 0,
+    true
   );
+  assert.equal(
+    (html.match(/<nav\b[^>]*govuk-service-navigation/g) ?? []).length
+      + (html.match(/govuk-service-navigation__wrapper/g) ?? []).length > 0,
+    true
+  );
+});
+
+test('renders service name from the resolved theme', () => {
+  assert.match(
+    renderHeader(buildHeader(['caseworker-civil'])),
+    /Manage Cases/
+  );
+  assert.match(
+    renderHeader(buildHeader(['caseworker-divorce-judge'])),
+    /Judicial Case Manager/
+  );
+});
+
+test('renders the case reference search form contract', () => {
+  const model = buildHeader(['caseworker-civil']);
+  const html = renderHeader(model);
+
+  assert.match(
+    html,
+    new RegExp(
+      `action="${model.caseReferenceSearch.action.replaceAll('/', '\\/')}"`
+    )
+  );
+  assert.match(html, /method="get"/);
+  assert.match(html, /16-digit case reference:/);
+  assert.match(html, /name="caseReference"/);
+  assert.match(html, /<button\b[^>]*>\s*Find\s*<\/button>/);
+});
+
+test('renders the phase banner contract', () => {
+  const html = renderHeader(buildHeader(['caseworker-civil']));
+
+  assert.match(html, /class="govuk-phase-banner govuk-width-container/);
+  assert.doesNotMatch(
+    html,
+    /govuk-width-container">\s*<div class="govuk-phase-banner govuk-width-container/
+  );
+  assert.match(html, />\s*Beta\s*</);
+  assert.match(html, /class="govuk-link"[^>]*>feedback</);
+});
+
+test('omits sign out for signed-out users but keeps chrome', () => {
+  const html = renderHeader(buildHeader([]));
+
+  assert.doesNotMatch(html, /href="\/logout"/);
+  assert.match(html, /govuk-header/);
+  assert.match(html, /govuk-phase-banner/);
+  assert.match(html, /hmcts-xui-header__case-reference-search/);
 });
 
 test('marks the host-selected primary nav item as the current page', () => {
@@ -209,6 +372,23 @@ test('marks the host-selected primary nav item as the current page', () => {
     /href="\/components" aria-current="page"/
   );
   assert.doesNotMatch(html, /href="\/cases"[^>]*aria-current/);
+});
+
+test('govukHeader params render byte-identical to official macro', () => {
+  const model = buildHeader(['caseworker-civil']);
+  const composed = renderHeader(model);
+  const official = renderGovukHeader(model.header);
+
+  assert.equal(composed.includes(official.trim()), true);
+  assert.equal(official, renderGovukHeader({ homepageUrl: model.header.homepageUrl }));
+});
+
+test('phase banner params render byte-identical to official macro', () => {
+  const model = buildHeader(['caseworker-civil']);
+  const composed = renderHeader(model);
+  const official = renderGovukPhaseBanner(model.phaseBanner);
+
+  assert.equal(composed.includes(official.trim()), true);
 });
 
 test('footer HTML is byte-identical to official govukFooter output', () => {
@@ -252,13 +432,17 @@ test('renders Site map after Get help with a GDS new-tab warning', () => {
   }
 });
 
-test('keeps header CSS in the shadow stylesheet only', async () => {
-  const [globalCss, shadowCss] = await Promise.all([
+test('keeps header overrides out of the global package stylesheet', async () => {
+  const [globalCss, shadowCss, overridesCss] = await Promise.all([
     readFile(path.join(packageRoot, 'src', 'styles', 'ui-component-lib.css'), 'utf8'),
-    readFile(path.join(packageRoot, 'src', 'styles', 'xui-header-shadow.css'), 'utf8')
+    readFile(path.join(packageRoot, 'src', 'styles', 'xui-header-shadow.css'), 'utf8'),
+    readFile(path.join(packageRoot, 'src', 'styles', 'govuk-overrides.css'), 'utf8')
   ]);
 
   assert.doesNotMatch(globalCss, /\.xui-header/);
+  assert.doesNotMatch(globalCss, /phase-banner|case-reference-search/);
   assert.doesNotMatch(globalCss, /ui-component-lib-footer|hmcts-footer/);
-  assert.doesNotMatch(shadowCss, /phase-banner|search-form|action-link/);
+  assert.doesNotMatch(shadowCss, /\.xui-header\s*\{/);
+  assert.match(overridesCss, /\.hmcts-xui-header__case-reference-search/);
+  assert.match(overridesCss, /\.hmcts-xui-header__end/);
 });

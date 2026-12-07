@@ -37,7 +37,7 @@ These apply to all new frontend work unless a documented exception already exist
 2. **Progressive enhancement** for **citizen-facing** journeys — core citizen journeys must work without client-side JavaScript. See [progressive enhancement](https://www.gov.uk/service-manual/technology/using-progressive-enhancement). **No no-JS expectation** for staff/judicial products or for solicitors in the professional UI (ExUI already requires JavaScript). When solicitors use a **public-facing / citizen** journey, apply the citizen bar. Accessibility regulations still apply to everyone; they do not require professional or internal products to work without JavaScript.
 3. **Accessibility** — meet [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/) and [public sector accessibility requirements](https://www.gov.uk/guidance/accessibility-requirements-for-public-sector-websites-and-apps). This bar applies to **everyone** (internal and external).
 4. **Web performance** as a usability, accessibility, and digital inclusion concern — not an afterthought.
-5. **GOV.UK Frontend Nunjucks macros first** — the vast majority of HTML for Design System components must come from official `govuk-frontend` Nunjucks macros (for example `{% from "govuk/components/button/macro.njk" import govukButton %}`), not hand-written or AI-authored HTML that only looks like GOV.UK. Thin wrappers around those macros are fine; forked or reinvented component markup is not, unless a documented exception already exists (for example the HMCTS/XUI header chrome). See [Use Nunjucks](https://frontend.design-system.service.gov.uk/use-nunjucks/), [GOV.UK Design System](https://design-system.service.gov.uk/), and [GOV.UK Frontend](https://frontend.design-system.service.gov.uk/).
+5. **GOV.UK Frontend Nunjucks macros first** — the vast majority of HTML for Design System components must come from official `govuk-frontend` Nunjucks macros (for example `{% from "govuk/components/button/macro.njk" import govukButton %}`), not hand-written or AI-authored HTML that only looks like GOV.UK. Thin wrappers / composers around those macros are fine (for example `hmctsUiFooter` → `govukFooter`, or `hmctsXuiHeader` composing official macros); forked or reinvented component markup is not, unless a documented exception already exists and human approval is recorded. See [Use Nunjucks](https://frontend.design-system.service.gov.uk/use-nunjucks/), [GOV.UK Design System](https://design-system.service.gov.uk/), and [GOV.UK Frontend](https://frontend.design-system.service.gov.uk/).
 6. **Correct GOV.UK Frontend / Design System** usage: prefer official components, styles, and patterns over bespoke copies. When a Design System component exists, call its macro; do not rebuild it from scratch.
 7. **Native HTML, CSS, and JavaScript** wherever possible — for structure that is *not* a Design System component (landmarks, page scaffolding, semantic prose). Do not use this as a licence to reinvent GOV.UK components.
 8. **Minimal client-side JavaScript** and no unnecessary dependencies.
@@ -53,9 +53,9 @@ Accessibility, web performance, and (for citizen surfaces) SSR / progressive enh
 
 - Models are built in TypeScript (`buildHeaderModel`, `buildFooterModel`); markup is Nunjucks macros under `src/nunjucks/`.
 - Hosts copy styles and templates at build time; the package does not ship a runtime UI framework.
-- The XUI header uses **declarative Shadow DOM** for style isolation. Treat that as an established encapsulation choice, not a licence to add client frameworks. Declarative Shadow DOM is supported in current Chrome, Edge, Firefox, and Safari (the HMCTS support list) and is a **browser requirement** for header hosts — do not build a fallback. Unsupported browsers leave the header `<template>` inert (navigation, logout, and skip link are not shown).
-- Role → theme and role → navigation policy is owned by this package. Hosts must not fork that policy in templates.
-- Prefer evolving the footer toward the official GOV.UK footer component rather than maintaining parallel CSS. See [Known gaps](#known-gaps-and-human-decisions).
+- The XUI header composes official GOV.UK Frontend Nunjucks macros in the light DOM (`govukHeader`, `govukServiceNavigation`, `govukPhaseBanner`, `govukInput`, `govukButton`). Hosts must load `govuk-frontend` CSS and put package `govuk-overrides.css` last.
+- Role → theme (service name) and role → navigation policy is owned by this package. Hosts must not fork that policy in templates.
+- Footer already wraps `govukFooter`. Keep chrome on official macros rather than parallel CSS. See [Known gaps](#known-gaps-and-human-decisions).
 
 ### Docweave
 
@@ -81,14 +81,18 @@ Accessibility, web performance, and (for citizen surfaces) SSR / progressive enh
 From the repository root:
 
 ```bash
-# UI component library (unit + PCS consumer template render)
+# UI component library (Oxlint + unit + PCS consumer template render)
 ./gradlew :ui-component-lib:check
 
 # Optional: run disposable PCS with the packed library
 ./gradlew :ui-component-lib:pcsConsumerRun
 
-# Docweave library tests
+# Docweave library tests (includes Oxlint)
 ./gradlew :docweave:check
+
+# Lint only (from each package)
+cd frontend/ui-component-lib && npm run lint
+cd frontend/docweave && npm run lint
 
 # Docweave interactive demo (from package)
 cd frontend/docweave && npm ci && npm run dev
@@ -122,7 +126,7 @@ Do not treat current code as best practice solely because it ships. Documented g
 | Area | Current state | Preferred direction | Needs human approval? |
 |------|---------------|---------------------|------------------------|
 | Footer markup | Thin wrapper around official `govukFooter`; hosts must load peer GOV.UK Frontend CSS | Keep peer macro; prefer host Sass compile over release dist CSS; selective component imports later | Yes — consumer upgrade & visual regression across services |
-| Header | Declarative Shadow DOM + HMCTS/XUI chrome, not stock GOV.UK header. Supported in current Chrome, Edge, Firefox, and Safari (HMCTS support list). Unsupported browsers hide the whole header chrome (not merely styles) | Keep isolation; treat declarative Shadow DOM as a **browser requirement** — do not build a fallback; align skip link and focus styles with Design System | Yes for any public markup/API change |
+| Header | Stock GOV.UK macros in light DOM (`govukHeader`, `govukServiceNavigation`, phase banner, case-ref search). Former Shadow DOM / HMCTS crest themes removed | Keep official macros; use `govuk-overrides.css` for end-slot layout only; coordinate visual change with XUI hosts | Yes for any public markup/API change |
 | Docweave editing | Requires JavaScript by design (judicial users on court devices) | Keep scoped JS editor for court-staff authoring; **no no-JS expectation** for the editor or its hosts | Product/a11y only if introducing a no-JS path (not expected) |
 | Content design | Shared footer link labels are fixed in `footer/defaults.ts` | Follow [GOV.UK content style](https://www.gov.uk/guidance/content-design/writing-for-gov-uk); coordinate copy changes with XUI/content designers | Yes for user-facing copy |
 

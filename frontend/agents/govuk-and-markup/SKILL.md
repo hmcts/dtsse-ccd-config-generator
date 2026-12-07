@@ -11,7 +11,7 @@ description: >-
 ## Requirements
 
 - **Mandatory:** meet public sector accessibility duties; prefer Design System components that already target WCAG 2.2 AA.
-- **Mandatory:** render Design System components with official Nunjucks macros from `govuk-frontend`. Do **not** hand-write or AI-author lookalike HTML/CSS for buttons, inputs, error summaries, footers, and other Design System components. Thin wrappers that call those macros are allowed; reinvented markup is not (documented product chrome such as the HMCTS/XUI header is the exception).
+- **Mandatory:** render Design System components with official Nunjucks macros from `govuk-frontend`. Do **not** hand-write or AI-author lookalike HTML/CSS for buttons, inputs, error summaries, footers, headers, service navigation, phase banners, and other Design System components. Thin wrappers / composers that call those macros are allowed (for example `hmctsUiFooter` → `govukFooter`, or `hmctsXuiHeader` composing official macros); reinvented component markup is not.
 - **Recommended:** keep host Sass/`govuk-frontend` peer wiring current so macro output stays styled by the package version you depend on.
 - **Experimental:** Design System discussions and roadmap items — do not ship speculative markup without human approval.
 
@@ -47,7 +47,7 @@ SCSS: `examples/court-order/application.scss` uses `@use "govuk-frontend/dist/go
 | Piece | Implementation today | Preferred practice |
 |-------|----------------------|--------------------|
 | Footer | Thin `hmctsUiFooter` wrapper around official `govukFooter`; hosts supply peer `govuk-frontend` CSS | Keep peer macro + host-owned GOV.UK CSS; do not reintroduce forked footer styles |
-| Header | HMCTS/XUI markup in declarative Shadow DOM (`xui-header/template.njk`) | Keep product chrome; align interactive semantics (skip link, landmarks, focus) with Design System |
+| Header | Composes `govukSkipLink`, `govukHeader`, `govukServiceNavigation`, `govukPhaseBanner`, `govukInput`, `govukButton` in light DOM (`xui-header/template.njk`) | Keep official macros; put layout tweaks in `govuk-overrides.css` loaded last |
 | Fonts | Self-hosted GDS Transport in `ui-component-lib.css` with `font-display: fallback` | Keep self-hosting; do not hotlink fonts |
 | Demo CSS | `demo/application.scss` compiles `@use "govuk-frontend/dist/govuk/index"` via `sass-embedded` (`npm run build:demo-styles`) | Prefer Sass over linking release `govuk-frontend.min.css`; hosts may later import only the components they use |
 
@@ -56,9 +56,8 @@ Footer meta links open in a new tab with `(opens in a new tab)` text and `rel="n
 ## Semantic HTML rules
 
 - Use the correct element for the job (`button`, `a`, `nav`, `header`, `footer`, `main`, form controls) — never clickable `div`s.
-- Preserve landmark roles already present (`role="contentinfo"` on footer; header inside Shadow DOM).
-- Keep skip link as the first focusable control in the header surface (`govuk-skip-link`).
-- Decorative images use empty `alt=""` (judicial crest in header).
+- Preserve landmark roles already present (`role="contentinfo"` on footer; service navigation / account nav in the header composer).
+- Keep skip link as the first focusable control in the header surface (`govukSkipLink` / `govuk-skip-link`).
 - Do not rely on CSS order to invent a reading order different from the DOM.
 
 ## CSS architecture
@@ -98,9 +97,9 @@ Fixtures live under `node_modules/govuk-frontend/dist/govuk/components/<name>/fi
 - Asking an AI (or a human) to invent GOV.UK-looking HTML instead of importing the current macro.
 - Copy-pasting outdated GOV.UK HTML from blogs, ChatGPT snippets, or old PRs instead of current macros.
 - Shipping a partial recreation of a component (missing hint/error markup, wrong `id`/`for` wiring, or incomplete ARIA).
-- Styling focus outlines away inside Shadow DOM.
+- Styling focus outlines away on interactive chrome.
 - Adding `target="_blank"` without warning text and `rel="noopener noreferrer"`.
-- Treating HMCTS header branding as interchangeable with the GOV.UK crown header.
+- Reintroducing bespoke header markup instead of the official GOV.UK macros.
 
 ## References
 

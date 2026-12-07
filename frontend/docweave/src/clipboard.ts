@@ -27,7 +27,8 @@ function normalizeWordLists(container: HTMLElement): void {
   let rootList: HTMLOListElement | HTMLUListElement | undefined;
   const parentByLevel = new Map<number, HTMLLIElement>();
 
-  for (const wrapper of [...container.children]) {
+  // Snapshot children: normalizeWordLists mutates the DOM while iterating.
+  for (const wrapper of Array.from(container.children)) {
     const list = wrapper.matches("ol, ul")
       ? wrapper as HTMLOListElement | HTMLUListElement
       : wrapper.querySelector<HTMLOListElement | HTMLUListElement>(
