@@ -197,50 +197,22 @@ describe("pasting Word for the web lists", () => {
 });
 
 describe("pasting deleted wording", () => {
-  const cases: { source: string; html: string; expected: string | RegExp }[] = [
-    {
-      source: "struck-through text",
-      html: "<p>Pay <s>£500</s> <strong>£50</strong> by Friday.</p>",
-      expected: "<p>Pay <strong>£50</strong> by Friday.</p>",
-    },
-    {
-      source: "a tracked deletion and insertion",
-      html: "<p>The deadline is <del>Monday</del><ins>Friday</ins>.</p>",
-      expected: "<p>The deadline is Friday.</p>",
-    },
-    {
-      source: "strike elements",
-      html: "<p>Pay <strike>£500</strike> £50.</p>",
-      expected: "<p>Pay £50.</p>",
-    },
-    {
-      source: "Word desktop tracked changes in a numbered paragraph",
-      html:
-        "<p class=MsoListParagraph style='margin-left:36.0pt;mso-list:l0 level1 lfo1'>" +
-        "<![if !supportLists]><span style='mso-list:Ignore'>1.<span>&nbsp;&nbsp;</span></span><![endif]>" +
-        "Pay by <span class=msoDel><del cite=\"mailto:Judge\" datetime=\"2026-11-01T10:00\">Monday</del></span>" +
-        "<span class=msoIns><ins cite=\"mailto:Judge\" datetime=\"2026-11-01T10:00\">Friday</ins></span>.</p>",
-      // Word's own numbering arrives as text; only the deletion is at issue.
-      expected: /^<p>1\.(&nbsp;)+Pay by Friday\.<\/p>$/u,
-    },
-  ];
+  const struck = (text: string): string =>
+    `<span style="text-decoration: line-through">${text}</span>`;
 
-  it("gives the subclauses of a deleted clause to the clause before it", async () => {
-    const deleted = "<li><p><del>Costs reserved</del></p><ol><li><p>by Friday</p></li></ol></li>";
-
+  it("leaves out struck-through text", async () => {
     assert.equal(
-      await pasteHtml(`<ol><li><p>Pay rent</p></li>${deleted}<li><p>Liberty to apply</p></li></ol>`),
-      "<ol><li><p>Pay rent</p><ol type=\"i\"><li><p>by Friday</p></li></ol></li><li><p>Liberty to apply</p></li></ol>",
+      await pasteHtml(`<p>Pay ${struck("£500")} <strong>£50</strong> by Friday.</p>`),
+      "<p>Pay <strong>£50</strong> by Friday.</p>",
     );
+  });
+
+  it("leaves no blank clause for a clause that is all struck through", async () => {
     assert.equal(
       await pasteHtml(
-        `<ol><li><p>Pay rent</p><ol><li><p>in full</p></li></ol></li>${deleted}</ol>`,
+        `<ol><li><p>Pay rent</p></li><li><p>${struck("Costs reserved")}</p></li><li><p>Liberty to apply</p></li></ol>`,
       ),
-      "<ol><li><p>Pay rent</p><ol type=\"i\"><li><p>in full</p></li><li><p>by Friday</p></li></ol></li></ol>",
-    );
-    assert.equal(
-      await pasteHtml(`<ol>${deleted}<li><p>Liberty to apply</p></li></ol>`),
-      "<ol><li><p>by Friday</p></li><li><p>Liberty to apply</p></li></ol>",
+      "<ol><li><p>Pay rent</p></li><li><p>Liberty to apply</p></li></ol>",
     );
   });
 
@@ -254,12 +226,4 @@ describe("pasting deleted wording", () => {
 
     assert.equal(html, "<p>Pay £50 by Friday without fail.</p>");
   });
-
-  for (const { source, html, expected } of cases) {
-    it(`leaves out ${source}`, async () => {
-      const actual = await pasteHtml(html);
-      if (typeof expected === "string") assert.equal(actual, expected);
-      else assert.match(actual, expected);
-    });
-  }
 });

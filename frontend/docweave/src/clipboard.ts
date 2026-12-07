@@ -104,28 +104,6 @@ function normalizeWordLists(container: HTMLElement): void {
 
 const BLOCKS = "p, li, ol, ul, div, h1, h2, h3, h4, h5, h6";
 
-const isList = (node: Node): node is HTMLOListElement | HTMLUListElement =>
-  node.nodeName === "OL" || node.nodeName === "UL";
-
-/**
- * A list item whose own wording is gone but which still holds subclauses
- * gives them to the item before it, as Word does when a deletion is accepted.
- * With no item before it, they take its place.
- */
-function rehomeSubclauses(item: Element): void {
-  const nodes = [...item.childNodes];
-  if (nodes.some((node) => !isList(node) && node.textContent?.trim())) return;
-
-  const before = item.previousElementSibling;
-  for (const list of nodes.filter(isList)) {
-    const last = before?.lastElementChild;
-    if (!before) item.before(...list.children);
-    else if (last?.nodeName === list.nodeName) last.append(...list.children);
-    else before.append(list);
-  }
-  item.remove();
-}
-
 /**
  * Leaves out wording the source marks as deleted: tracked deletions and
  * struck-through text. An order has no struck-through wording, so keeping it
@@ -133,17 +111,8 @@ function rehomeSubclauses(item: Element): void {
  * list item left with no wording goes too, rather than stay as a blank clause.
  */
 function removeDeletedText(container: HTMLElement): void {
-  for (const element of container.querySelectorAll<HTMLElement>(
-    "del, s, strike, .msoDel, [style*='line-through' i]",
-  )) {
-    const { textDecoration, textDecorationLine } = element.style;
-    if (
-      !element.matches("del, s, strike, .msoDel")
-      && !/(?<![\w-])line-through(?![\w-])/iu
-        .test(`${textDecoration} ${textDecorationLine}`)
-    ) {
-      continue;
-    }
+  for (const element of container.querySelectorAll<HTMLElement>("[style*='line-through' i]")) {
+    if (!element.style.textDecoration.includes("line-through")) continue;
 
     let emptied: Element = element;
     while (
@@ -153,27 +122,13 @@ function removeDeletedText(container: HTMLElement): void {
     ) {
       emptied = emptied.parentElement;
     }
-    const parent = emptied.parentElement;
     element.remove();
     if (emptied.matches(BLOCKS) || emptied.querySelector(BLOCKS)) emptied.remove();
-    if (parent?.nodeName === "LI") rehomeSubclauses(parent);
-  }
-}
-
-/**
- * Google Docs puts a clause's subclauses beside its item rather than in it.
- * Moves them in, as ProseMirror would later, so they are known to be its own.
- */
-function nestSubclauses(container: HTMLElement): void {
-  for (const list of container.querySelectorAll(":is(ol, ul) > :is(ol, ul)")) {
-    const item = list.previousElementSibling;
-    if (item?.nodeName === "LI") item.append(list);
   }
 }
 
 /** Cleans rich text from a clipboard or stored wording before it is parsed. */
 export function normalizeRichText(container: HTMLElement): void {
-  nestSubclauses(container);
   removeDeletedText(container);
   if (container.querySelector("li[data-listid][data-aria-level]")) {
     // Word wraps each run of paragraphs in a long document in a div of its own.

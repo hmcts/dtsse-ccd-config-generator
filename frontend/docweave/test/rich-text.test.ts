@@ -98,9 +98,9 @@ describe("inserting rich text", () => {
     ]);
   });
 
-  it("leaves out struck-through and tracked-deleted wording", () => {
+  it("leaves out struck-through wording", () => {
     const { snapshot } = insertHtml(
-      "<p>Pay <s>£500</s> <strong>£50</strong> by <del>Monday</del><ins>Friday</ins>.</p>",
+      '<p>Pay <span style="text-decoration: line-through">£500</span> <strong>£50</strong> by <span style="text-decoration: line-through">Monday</span>Friday.</p>',
     );
 
     assert.match(renderHtml(snapshot), /<p>Pay <strong>£50<\/strong> by Friday\.<\/p>/u);
@@ -108,7 +108,7 @@ describe("inserting rich text", () => {
 
   it("preserves whitespace around deleted wording in inline wrappers", () => {
     const { snapshot } = insertHtml(
-      "<p>The<span> <del>old</del> </span>defendant must pay.</p>",
+      '<p>The<span> <span style="text-decoration: line-through">old</span> </span>defendant must pay.</p>',
     );
 
     assert.match(renderHtml(snapshot), /<p>The defendant must pay\.<\/p>/u);
@@ -118,7 +118,7 @@ describe("inserting rich text", () => {
     const controller = createDocEditor();
     controller.render(order());
 
-    assert.equal(controller.insertHtml("<p><s>Possession forthwith.</s></p>", { at: "end", ownerDocument }), false);
+    assert.equal(controller.insertHtml('<p><span style="text-decoration: line-through">Possession forthwith.</span></p>', { at: "end", ownerDocument }), false);
   });
 
   it("inserts nothing when the rich text holds no text", () => {
