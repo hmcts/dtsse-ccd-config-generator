@@ -16,6 +16,7 @@ Root `docs/testing-strategy.md` emphasises behaviour over mocks for the CCD SDK.
 |------|--------------------|--------|
 | ui-component-lib lint | `npm run lint` (Oxlint; also via `npm test`) | JS/TS correctness rules for package sources |
 | ui-component-lib unit/contract | `./gradlew :ui-component-lib:check` → `npm test` → `test/contract.test.mjs` | Model policy + Nunjucks HTML contracts |
+| ui-component-lib GOV.UK fixture parity | same `npm test` → `test/govuk-parity.test.mjs` | **100%** byte-for-byte HTML match for every non-hidden `govuk-frontend` fixture |
 | PCS consumer render | same Gradle check (`pcsConsumerCheck`) | Real host template still renders header/footer |
 | Docweave lint + tests | `./gradlew :docweave:check` → `npm run test:built` (Oxlint + typecheck + tests) | Editor behaviour, a11y unit coverage, package smoke |
 | CI | `ui-component-consumer-check.yml`, `docweave-check.yml` | Path-filtered PR protection |
@@ -35,6 +36,7 @@ Prefer extending existing contract/a11y tests over new mock-heavy suites.
 
 - Use [GOV.UK Frontend HTML fixtures](https://frontend.design-system.service.gov.uk/testing-your-html/) when claiming parity with official components.
 - For composed chrome, assert byte-identical HTML for each official macro’s params (header homepage, phase banner), not the full shell.
+- When **upgrading** `govuk-frontend`, follow [govuk-frontend-upgrade/SKILL.md](../govuk-frontend-upgrade/SKILL.md): every visible fixture must stay byte-identical via `govuk-parity.test.mjs` — do not fuzzy-match or invent lookalike HTML to clear failures.
 
 ### Docweave editor
 

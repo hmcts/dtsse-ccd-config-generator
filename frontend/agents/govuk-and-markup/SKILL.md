@@ -75,6 +75,8 @@ When wrapping or replacing GOV.UK components, use official fixtures:
 
 Fixtures live under `node_modules/govuk-frontend/dist/govuk/components/<name>/fixtures.json`.
 
+For a full upgrade checklist (bump both packages, keep peer/dev pins aligned, and require **100% byte-for-byte** fixture parity via `test/govuk-parity.test.mjs`), follow [govuk-frontend-upgrade/SKILL.md](../govuk-frontend-upgrade/SKILL.md).
+
 ## Content design
 
 - User-facing strings in shared packages (footer links, skip link, open-in-new-window text) are product content — change only with content design review.
