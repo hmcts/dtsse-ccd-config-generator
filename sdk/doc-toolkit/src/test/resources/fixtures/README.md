@@ -9,6 +9,7 @@ Edge-case inputs (multi-frame TIFFs, alpha PNGs, transparency, full-bleed and ro
 oversized photos, encrypted PDFs) are generated deterministically by
 `testsupport/Fixtures.java` rather than committed, so each one says in code what it exercises.
 
-`restricted-no-password.pdf` is committed so it can be opened in a viewer. It is made-up text, saved
-by PDFBox with an owner password and an empty user password: it opens without a password and may be
-printed, but not edited or copied from.
+`restricted-no-password.pdf` and `restricted-no-printing.pdf` are committed so they can be opened in a
+viewer. They are made-up text, saved by PDFBox with an owner password and an empty user password, so
+they open without a password but may not be edited or copied from. The first may be printed; the
+second may not.
