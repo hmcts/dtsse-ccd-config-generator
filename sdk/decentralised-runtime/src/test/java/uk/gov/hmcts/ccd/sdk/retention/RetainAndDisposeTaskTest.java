@@ -115,4 +115,46 @@ class RetainAndDisposeTaskTest {
     when(advisoryLock.runIfAcquired(anyString(), anyString(), any(Runnable.class))).thenReturn(false);
     task.run();
   }
+
+  @Test
+  void swallowsConfirmAndDeleteFailuresPerCase() {
+    when(properties.getMode()).thenReturn(Mode.LIVE);
+    RetainAndDisposeCase brokenConfirm = new RetainAndDisposeCase(4L, "JUR", "CASE", "PendingDisposal");
+    RetainAndDisposeCase okConfirm = new RetainAndDisposeCase(5L, "JUR", "CASE", "PendingDisposal");
+    RetainAndDisposeCase brokenDelete = new RetainAndDisposeCase(6L, "JUR", "CASE", "PendingDisposal");
+    RetainAndDisposeCase okDelete = new RetainAndDisposeCase(7L, "JUR", "CASE", "PendingDisposal");
+    when(repository.resolveCandidates(any(), anySet())).thenReturn(List.of());
+    when(repository.findCandidatePopulations(anyList())).thenReturn(List.of());
+    when(repository.findUnconfirmedPendingDisposalCases(anySet()))
+        .thenReturn(List.of(brokenConfirm, okConfirm));
+    when(ccdClient.isReadable(brokenConfirm)).thenReturn(true);
+    when(ccdClient.isReadable(okConfirm)).thenReturn(true);
+    doThrow(new RuntimeException("confirm failed")).when(ccdClient).confirmDisposal(brokenConfirm);
+    when(repository.findExpiredPendingDisposalCases(anySet()))
+        .thenReturn(List.of(brokenDelete, okDelete));
+    when(ccdClient.isReadable(brokenDelete)).thenReturn(false);
+    when(ccdClient.isReadable(okDelete)).thenReturn(false);
+    doThrow(new RuntimeException("dispose failed")).when(policy).dispose(6L);
+
+    task.run();
+
+    verify(ccdClient).confirmDisposal(okConfirm);
+    verify(policy).dispose(eq(7L));
+  }
+
+  @Test
+  void dryRunLogsLocalDeletionWhenCcdNoLongerHasCase() {
+    when(properties.getMode()).thenReturn(Mode.DRY_RUN);
+    RetainAndDisposeCase missing = new RetainAndDisposeCase(8L, "JUR", "CASE", "PendingDisposal");
+    when(repository.resolveCandidates(any(), anySet())).thenReturn(List.of());
+    when(repository.findCandidatePopulations(anyList())).thenReturn(List.of());
+    when(repository.findUnconfirmedPendingDisposalCases(anySet())).thenReturn(List.of());
+    when(repository.findExpiredPendingDisposalCases(anySet())).thenReturn(List.of(missing));
+    when(ccdClient.isReadable(missing)).thenReturn(false);
+
+    task.run();
+
+    verify(policy, never()).dispose(anyLong());
+    verify(repository, never()).deletePendingDisposalCase(any());
+  }
 }

@@ -236,6 +236,24 @@ class CaseDocumentHashScannerTest {
   }
 
   @Test
+  void walksArrayRootsWhenCollectingDocumentNodes() throws Exception {
+    JsonNode submittedData = read("""
+        [
+          {
+            "uploaded": {
+              "document_url": "http://dm-store/documents/22222222-2222-2222-2222-222222222222",
+              "document_hash": "hash-token"
+            }
+          }
+        ]
+        """);
+
+    assertThat(scanner.findNewDocumentHashTokens(null, submittedData))
+        .containsExactly(new DocumentHashToken("22222222-2222-2222-2222-222222222222", "hash-token"));
+    assertThat(scanner.stripDocumentHashes(submittedData).at("/0/uploaded").has("document_hash")).isFalse();
+  }
+
+  @Test
   void failsWhenNewDocumentUrlDoesNotContainValidDocumentId() throws Exception {
     JsonNode submittedData = read("""
         {
@@ -249,6 +267,27 @@ class CaseDocumentHashScannerTest {
     assertThatThrownBy(() -> scanner.findNewDocumentHashTokens(null, submittedData))
         .isInstanceOf(CdamAttachException.class)
         .hasMessageContaining("valid document id");
+  }
+
+  @Test
+  void extractsDocumentIdFromBinaryUrlSuffix() throws Exception {
+    JsonNode submittedData = read("""
+        {
+          "document": {
+            "document_url": "http://dm-store/documents/22222222-2222-2222-2222-222222222222/binary",
+            "document_hash": "hash-token"
+          }
+        }
+        """);
+
+    assertThat(scanner.findNewDocumentHashTokens(null, submittedData))
+        .containsExactly(new DocumentHashToken("22222222-2222-2222-2222-222222222222", "hash-token"));
+  }
+
+  @Test
+  void stripDocumentHashesReturnsNullAndMissingNodesUnchanged() {
+    assertThat(scanner.stripDocumentHashes(null)).isNull();
+    assertThat(scanner.stripDocumentHashes(MAPPER.missingNode()).isMissingNode()).isTrue();
   }
 
   private JsonNode read(String json) throws Exception {

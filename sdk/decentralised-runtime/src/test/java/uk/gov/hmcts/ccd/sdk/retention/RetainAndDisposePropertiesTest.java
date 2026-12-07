@@ -66,6 +66,59 @@ class RetainAndDisposePropertiesTest {
         .hasMessageContaining("maximum-candidate-percentage-by-state must not contain a blank state");
   }
 
+  @Test
+  void rejectsMissingSystemUserCredentials() {
+    RetainAndDisposeProperties properties = validProperties();
+    properties.getSystemUser().setUsername(" ");
+
+    assertThatThrownBy(properties::validate)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("system-user.username");
+
+    properties.getSystemUser().setUsername("system-user@example.com");
+    properties.getSystemUser().setPassword(null);
+
+    assertThatThrownBy(properties::validate)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("system-user.password");
+  }
+
+  @Test
+  void rejectsMaximumCandidatePercentageOutsideValidRange() {
+    RetainAndDisposeProperties properties = validProperties();
+    properties.setMaximumCandidatePercentage(101);
+
+    assertThatThrownBy(properties::validate)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("maximum-candidate-percentage must be between 0 and 100");
+
+    properties.setMaximumCandidatePercentage(-1);
+
+    assertThatThrownBy(properties::validate)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("maximum-candidate-percentage must be between 0 and 100");
+  }
+
+  @Test
+  void rejectsNullStateOverridePercentage() {
+    RetainAndDisposeProperties properties = validProperties();
+    properties.getMaximumCandidatePercentageByState().put("Delete", null);
+
+    assertThatThrownBy(properties::validate)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("maximum-candidate-percentage-by-state[Delete] must be between 0 and 100");
+  }
+
+  @Test
+  void rejectsMinimumCandidateCountBelowOne() {
+    RetainAndDisposeProperties properties = validProperties();
+    properties.setMinimumCandidateCount(0);
+
+    assertThatThrownBy(properties::validate)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("minimum-candidate-count must be at least 1");
+  }
+
   private static RetainAndDisposeProperties validProperties() {
     RetainAndDisposeProperties properties = new RetainAndDisposeProperties();
     properties.getSystemUser().setUsername("system-user@example.com");

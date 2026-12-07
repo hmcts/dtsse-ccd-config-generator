@@ -2,17 +2,17 @@ package uk.gov.hmcts.ccd.sdk;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 import uk.gov.hmcts.ccd.sdk.PropertyUtils;
 import uk.gov.hmcts.ccd.sdk.api.ChallengeQuestion;
 import uk.gov.hmcts.ccd.sdk.api.ChallengeQuestionField;
 import uk.gov.hmcts.reform.fpl.enums.UserRole;
 import uk.gov.hmcts.reform.fpl.model.CaseData;
 
-class ChallengeQuestionFieldTest {
+public class ChallengeQuestionFieldTest {
 
   @Test
-  void questionBuilderSetsDisplayOrderAnswerFieldTypeAndAnswers() {
+  public void questionBuilderSetsDisplayOrderAnswerFieldTypeAndAnswers() {
     ChallengeQuestion<CaseData, UserRole> challenge = new ChallengeQuestion<>("noc");
     ChallengeQuestion.ChallengeBuilder<CaseData, UserRole> parent =
         new ChallengeQuestion.ChallengeBuilder<>(challenge, CaseData.class, new PropertyUtils());
