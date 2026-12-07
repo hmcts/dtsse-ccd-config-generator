@@ -44,20 +44,14 @@ class ImageFramesTest {
 
   @Test
   void singlePageTiffDecodeFailureFallsThroughAsZeroPages() throws Exception {
-    // An IFD that ImageIO recognises as TIFF but cannot decode: leave it to PDFBox / ImageToPdf.
-    Path broken = Fixtures.tiffWithUndecodableSecondPage(temp);
-    // Force a single-image TIFF by writing a tiny corrupt TIFF header ImageIO still sniffs.
-    Path single = Files.write(temp.resolve("broken-single.tif"), Files.readAllBytes(broken));
-    // multi-page undecodable second page throws from tiffPages; a non-multi failure returns 0.
-    Path flagged = Fixtures.tiffFlaggedReducedOnly(temp);
-    // Corrupt the strip after ImageIO can still see one image.
-    byte[] bytes = Files.readAllBytes(flagged);
-    for (int i = Math.max(0, bytes.length - 8); i < bytes.length; i++) {
-      bytes[i] = 0;
-    }
-    Path corruptSingle = Files.write(temp.resolve("corrupt-single.tif"), bytes);
-    assertThat(ImageFrames.tiffPages(corruptSingle, page -> {
-    })).isBetween(0, 1);
+    // Minimal TIFF header/IFD that ImageIO still sniffs as TIFF but cannot read. The single-page
+    // failure path must return 0 so callers fall through to PDFBox rather than treating it as a
+    // decoded multi-page scan.
+    Path undecodable = Files.write(temp.resolve("undecodable-single.tif"),
+        new byte[] {'I', 'I', 42, 0, 8, 0, 0, 0, 0, 0});
+    assertThat(ImageFrames.tiffPages(undecodable, page -> {
+      throw new AssertionError("undecodable single-page TIFF must not deliver pages");
+    })).isZero();
   }
 
   @Test

@@ -2,6 +2,8 @@ package uk.gov.hmcts.ccd.sdk.doctoolkit.convert;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -10,6 +12,7 @@ import java.nio.file.Path;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedStatic;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.ConversionException.Reason;
 
 class PdfChecksTest {
@@ -61,14 +64,12 @@ class PdfChecksTest {
   void rejectsUnreadableSource() throws Exception {
     Path locked = temp.resolve("locked.pdf");
     Files.writeString(locked, "%PDF-1.4");
-    assertThat(locked.toFile().setReadable(false)).isTrue();
-    try {
+    try (MockedStatic<Files> files = mockStatic(Files.class, CALLS_REAL_METHODS)) {
+      files.when(() -> Files.newInputStream(locked)).thenThrow(new IOException("locked"));
       assertThatThrownBy(() -> PdfChecks.openUsablePdf(locked, temp))
           .isInstanceOf(ConversionException.class)
           .extracting(ex -> ((ConversionException) ex).reason())
           .isEqualTo(Reason.IO_FAILURE);
-    } finally {
-      locked.toFile().setReadable(true);
     }
   }
 

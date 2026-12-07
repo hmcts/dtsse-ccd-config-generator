@@ -4,6 +4,8 @@ import uk.gov.hmcts.ccd.sdk.doctoolkit.PrintColour;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PrintOptions;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -22,6 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.MockedStatic;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.ConversionException.Reason;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.ConversionWarning.Code;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.docmosis.DocmosisRenderException;
@@ -696,14 +699,12 @@ class DocumentConverterTest {
   @Test
   void unreadableSourceIsAnIoFailure() throws Exception {
     Path locked = Files.write(inputs.resolve("locked.pdf"), Fixtures.pdfSaying("x"));
-    assertThat(locked.toFile().setReadable(false)).isTrue();
-    try {
+    try (MockedStatic<Files> files = mockStatic(Files.class, CALLS_REAL_METHODS)) {
+      files.when(() -> Files.newInputStream(locked)).thenThrow(new IOException("locked"));
       ConversionException failure = catchThrowableOfType(ConversionException.class,
           () -> converter.toPdf(ConversionSource.of(locked, "locked.pdf", "application/pdf")));
       assertThat(failure.reason()).isEqualTo(Reason.IO_FAILURE);
       assertThat(failure.isTransientFailure()).isTrue();
-    } finally {
-      assertThat(locked.toFile().setReadable(true)).isTrue();
     }
     assertThat(workDirectories()).isEmpty();
   }

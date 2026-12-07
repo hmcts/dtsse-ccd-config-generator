@@ -2,11 +2,16 @@ package uk.gov.hmcts.ccd.sdk.doctoolkit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedStatic;
 
 class WatermarkTest {
 
@@ -34,12 +39,12 @@ class WatermarkTest {
         .isInstanceOf(IllegalArgumentException.class);
 
     Path unreadable = Files.write(temp.resolve("locked.png"), image);
-    assertThat(unreadable.toFile().setReadable(false)).isTrue();
-    try {
+    try (MockedStatic<Files> files = mockStatic(Files.class, CALLS_REAL_METHODS)) {
+      files.when(() -> Files.isRegularFile(unreadable)).thenReturn(true);
+      files.when(() -> Files.readAllBytes(unreadable)).thenThrow(new IOException("locked"));
       assertThatThrownBy(() -> Watermark.image(unreadable))
-          .isInstanceOf(java.io.UncheckedIOException.class);
-    } finally {
-      assertThat(unreadable.toFile().setReadable(true)).isTrue();
+          .isInstanceOf(UncheckedIOException.class)
+          .hasMessageContaining("could not be read");
     }
 
     assertThat(watermark).isNotEqualTo(Watermark.image(image));

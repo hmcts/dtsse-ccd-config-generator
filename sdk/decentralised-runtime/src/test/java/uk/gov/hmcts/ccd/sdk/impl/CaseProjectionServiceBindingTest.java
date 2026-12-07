@@ -90,6 +90,8 @@ class CaseProjectionServiceBindingTest {
 
   @Test
   void rejectsRawCaseViewThatCannotMatchCaseTypes() {
+    // Raw CaseView still resolves StateType to Enum via its bound, so binding fails at case-type
+    // matching rather than the earlier "must declare an enum state type" guard.
     assertThatThrownBy(() -> service(List.of(new RawView()), Map.of()).load(1L))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("Unable to match CaseView");

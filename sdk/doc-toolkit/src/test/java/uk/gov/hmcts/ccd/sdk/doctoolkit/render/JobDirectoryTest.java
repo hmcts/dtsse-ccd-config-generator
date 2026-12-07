@@ -1,11 +1,19 @@
 package uk.gov.hmcts.ccd.sdk.doctoolkit.render;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
 
+import java.io.IOException;
+import java.nio.file.FileVisitor;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedStatic;
 
 class JobDirectoryTest {
 
@@ -41,16 +49,13 @@ class JobDirectoryTest {
   @Test
   void deleteRecursivelySwallowsIoFailures() throws Exception {
     Path dir = JobDirectory.create(temp);
-    Path nested = Files.createDirectory(dir.resolve("nested"));
-    Files.writeString(nested.resolve("a.txt"), "x");
-    assertThat(nested.toFile().setReadable(false)).isTrue();
-    try {
-      JobDirectory.deleteRecursively(dir);
-    } finally {
-      nested.toFile().setReadable(true);
-      dir.toFile().setWritable(true);
-      nested.toFile().setWritable(true);
-      JobDirectory.deleteRecursively(dir);
+    Files.writeString(dir.resolve("a.txt"), "x");
+    try (MockedStatic<Files> files = mockStatic(Files.class, CALLS_REAL_METHODS)) {
+      files.when(() -> Files.walkFileTree(eq(dir), any(FileVisitor.class)))
+          .thenThrow(new IOException("walk failed"));
+      assertThatCode(() -> JobDirectory.deleteRecursively(dir)).doesNotThrowAnyException();
     }
+    assertThat(dir).exists();
+    JobDirectory.deleteRecursively(dir);
   }
 }
