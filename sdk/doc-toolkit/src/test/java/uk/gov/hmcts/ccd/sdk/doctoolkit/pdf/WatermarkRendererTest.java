@@ -38,6 +38,13 @@ class WatermarkRendererTest {
   }
 
   @Test
+  void watermarkRequiresAnImagePath() {
+    assertThatThrownBy(() -> new Watermark(null, false, false))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("Watermark.image");
+  }
+
+  @Test
   void allPagesOverlaysEveryPageWithoutTouchingTheSourceOrItsText() throws IOException {
     byte[] sourceBefore = Files.readAllBytes(threePageDoc);
 

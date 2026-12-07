@@ -4,6 +4,11 @@ import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.Map;
 
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
@@ -13,6 +18,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -21,6 +27,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -283,6 +290,167 @@ class HttpDocmosisRenderServiceTest {
     assertThat(failure.isTransientFailure()).isFalse();
     assertThat(failure.getMessage()).contains("Could not create an output file");
     assertThat(requests).isEmpty();
+  }
+
+  @Test
+  void missingReadableSourceFailsWhenAddingTheFilePart() throws Exception {
+    HttpDocmosisRenderService service = service(Duration.ofSeconds(5), DocmosisConnection.DEFAULT_MAX_SOURCE_BYTES);
+    var addSourcePart = HttpDocmosisRenderService.class.getDeclaredMethod(
+        "addSourcePart",
+        Class.forName("uk.gov.hmcts.ccd.sdk.doctoolkit.docmosis.HttpDocmosisRenderService$MultipartBody"),
+        Path.class, String.class, String.class);
+    addSourcePart.setAccessible(true);
+    var bodyCtor = Class.forName(
+        "uk.gov.hmcts.ccd.sdk.doctoolkit.docmosis.HttpDocmosisRenderService$MultipartBody")
+        .getDeclaredConstructor();
+    bodyCtor.setAccessible(true);
+    Object body = bodyCtor.newInstance();
+    try {
+      addSourcePart.invoke(service, body, sourceDir.resolve("missing.docx"), "missing.docx", DOC);
+      throw new AssertionError("expected FileNotFoundException mapping");
+    } catch (java.lang.reflect.InvocationTargetException e) {
+      assertThat(e.getCause()).isInstanceOf(DocmosisRenderException.class);
+      DocmosisRenderException failure = (DocmosisRenderException) e.getCause();
+      assertThat(failure.isTransientFailure()).isFalse();
+      assertThat(failure.getMessage()).contains("does not exist");
+    }
+  }
+
+  @Test
+  void boundedFileSubscriberCoversErrorAndDoneBranches() throws Exception {
+    Class<?> subscriberType = Class.forName(
+        "uk.gov.hmcts.ccd.sdk.doctoolkit.docmosis.HttpDocmosisRenderService$BoundedFileSubscriber");
+    Path target = outputDir.resolve("bounded.pdf");
+    Files.write(target, new byte[0]);
+    var ctor = subscriberType.getDeclaredConstructor(Path.class, long.class);
+    ctor.setAccessible(true);
+    Object subscriber = ctor.newInstance(target, 32L);
+
+    Flow.Subscription subscription = mock(Flow.Subscription.class);
+    @SuppressWarnings("unchecked")
+    var onSubscribe = subscriberType.getMethod("onSubscribe", Flow.Subscription.class);
+    onSubscribe.invoke(subscriber, subscription);
+
+    @SuppressWarnings("unchecked")
+    var onNext = subscriberType.getMethod("onNext", List.class);
+    onNext.invoke(subscriber, List.of(ByteBuffer.wrap("abcdefghijklmnop".getBytes(UTF_8))));
+    // Second chunk after the ceiling trip keeps the done short-circuit warm.
+    onNext.invoke(subscriber, List.of(ByteBuffer.wrap("more".getBytes(UTF_8))));
+
+    var onError = subscriberType.getMethod("onError", Throwable.class);
+    onError.invoke(subscriber, new IOException("already done"));
+
+    Object again = ctor.newInstance(Files.write(outputDir.resolve("bounded2.pdf"), new byte[0]), 1_000L);
+    onSubscribe.invoke(again, subscription);
+    onNext.invoke(again, List.of(ByteBuffer.wrap("%PDF-ok".getBytes(UTF_8))));
+    var onComplete = subscriberType.getMethod("onComplete");
+    onComplete.invoke(again);
+    onComplete.invoke(again); // done short-circuit
+    onError.invoke(again, new IOException("late"));
+
+    // onSubscribe cannot open a directory as a file.
+    Path asDir = Files.createDirectory(outputDir.resolve("not-a-file"));
+    Object badTarget = ctor.newInstance(asDir, 100L);
+    onSubscribe.invoke(badTarget, subscription);
+    verify(subscription, org.mockito.Mockito.atLeastOnce()).cancel();
+
+    // closeQuietly with a null stream (subscribe never opened) and close failures.
+    Object neverOpened = ctor.newInstance(outputDir.resolve("never.pdf"), 10L);
+    onError.invoke(neverOpened, new IOException("before subscribe"));
+
+    Object closeFails = ctor.newInstance(Files.write(outputDir.resolve("close-fail.pdf"), new byte[0]), 1_000L);
+    onSubscribe.invoke(closeFails, subscription);
+    var outField = subscriberType.getDeclaredField("out");
+    outField.setAccessible(true);
+    outField.set(closeFails, new OutputStream() {
+      @Override
+      public void write(int b) {
+      }
+
+      @Override
+      public void close() throws IOException {
+        throw new IOException("close failed");
+      }
+    });
+    onComplete.invoke(closeFails);
+
+    Object closeQuietlyFails = ctor.newInstance(
+        Files.write(outputDir.resolve("close-quietly.pdf"), new byte[0]), 1_000L);
+    onSubscribe.invoke(closeQuietlyFails, subscription);
+    outField.set(closeQuietlyFails, new OutputStream() {
+      @Override
+      public void write(int b) {
+      }
+
+      @Override
+      public void close() throws IOException {
+        throw new IOException("close quietly failed");
+      }
+    });
+    onError.invoke(closeQuietlyFails, new IOException("upstream"));
+  }
+
+  @Test
+  void httpTimeoutCauseIsMappedAndDebugSuccessIsLogged() throws Exception {
+    Class<?> serviceType = HttpDocmosisRenderService.class;
+    var mapFailure = serviceType.getDeclaredMethod("mapExecutionFailure", String.class, String.class,
+        Throwable.class);
+    mapFailure.setAccessible(true);
+    HttpDocmosisRenderService service = service(Duration.ofSeconds(5), DocmosisConnection.DEFAULT_MAX_SOURCE_BYTES);
+    DocmosisRenderException timeout = (DocmosisRenderException) mapFailure.invoke(service,
+        "convert", "letter.docx", new java.net.http.HttpTimeoutException("slow"));
+    assertThat(timeout.isTransientFailure()).isTrue();
+    assertThat(timeout.getMessage()).contains("timed out");
+
+    var deleteQuietly = serviceType.getDeclaredMethod("deleteQuietly", Path.class);
+    deleteQuietly.setAccessible(true);
+    Path missing = outputDir.resolve("already-gone.pdf");
+    deleteQuietly.invoke(null, missing);
+
+    // Successful convert with debug logging enabled exercises the elapsed-time branch.
+    ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger)
+        org.slf4j.LoggerFactory.getLogger(HttpDocmosisRenderService.class);
+    var previous = logger.getLevel();
+    logger.setLevel(ch.qos.logback.classic.Level.DEBUG);
+    try {
+      Path result = service.convertToPdf(source, "letter.docx", DOC);
+      assertThat(Files.readAllBytes(result)).isEqualTo(servedPdf);
+    } finally {
+      logger.setLevel(previous);
+    }
+  }
+
+  @Test
+  void requirePdfIoFailureAndNonPosixTempFilesAreHandled() throws Exception {
+    HttpDocmosisRenderService service = service(Duration.ofSeconds(5), DocmosisConnection.DEFAULT_MAX_SOURCE_BYTES);
+    var requirePdf = HttpDocmosisRenderService.class.getDeclaredMethod(
+        "requirePdf", String.class, String.class, java.net.http.HttpResponse.class, Path.class);
+    requirePdf.setAccessible(true);
+    Path directory = Files.createDirectory(outputDir.resolve("not-pdf-file"));
+    @SuppressWarnings("unchecked")
+    java.net.http.HttpResponse<Path> response = mock(java.net.http.HttpResponse.class);
+    when(response.statusCode()).thenReturn(200);
+    when(response.headers()).thenReturn(java.net.http.HttpHeaders.of(Map.of(), (a, b) -> true));
+    try {
+      requirePdf.invoke(service, "convert", "letter.docx", response, directory);
+      throw new AssertionError("expected invocation failure");
+    } catch (java.lang.reflect.InvocationTargetException e) {
+      assertThat(e.getCause()).isInstanceOf(DocmosisRenderException.class);
+      assertThat(e.getCause().getMessage()).contains("could not be verified as a PDF");
+    }
+
+    var createOutputFile = HttpDocmosisRenderService.class.getDeclaredMethod("createOutputFile");
+    createOutputFile.setAccessible(true);
+    try (org.mockito.MockedStatic<Files> files = org.mockito.Mockito.mockStatic(Files.class,
+        org.mockito.Mockito.CALLS_REAL_METHODS)) {
+      files.when(() -> Files.createTempFile(org.mockito.ArgumentMatchers.eq(outputDir),
+              org.mockito.ArgumentMatchers.eq("docmosis-"),
+              org.mockito.ArgumentMatchers.eq(".pdf"),
+              org.mockito.ArgumentMatchers.any(java.nio.file.attribute.FileAttribute.class)))
+          .thenThrow(new UnsupportedOperationException("not posix"));
+      Path created = (Path) createOutputFile.invoke(service);
+      assertThat(created.getFileName().toString()).startsWith("docmosis-");
+    }
   }
 
   private HttpDocmosisRenderService service(Duration readTimeout, long maxSourceBytes) {

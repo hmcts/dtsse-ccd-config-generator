@@ -3,17 +3,17 @@ package uk.gov.hmcts.ccd.sdk;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import lombok.Getter;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 import uk.gov.hmcts.ccd.sdk.api.HasRole;
 import uk.gov.hmcts.ccd.sdk.api.SearchCases;
 import uk.gov.hmcts.ccd.sdk.api.SearchCasesResultField;
 
-class SearchCasesBuilderTest {
+public class SearchCasesBuilderTest {
 
   private final PropertyUtils propertyUtils = new PropertyUtils();
 
   @Test
-  void buildsStringAndGetterFieldsPlusSystemColumns() {
+  public void buildsStringAndGetterFieldsPlusSystemColumns() {
     SearchCases.SearchCasesBuilder<Sample> builder =
         SearchCases.SearchCasesBuilder.builder(Sample.class, propertyUtils);
 
@@ -43,6 +43,18 @@ class SearchCasesBuilderTest {
     assertThat(built.getFields().stream()
         .filter(f -> "scoped".equals(f.getId()))
         .findFirst().orElseThrow().getUseCase()).isEqualTo("WORKBASKET");
+  }
+
+  @Test
+  public void resultFieldBuilderCoversListElementAndOrderingAlone() {
+    SearchCases.SearchCasesBuilder<Sample> builder =
+        SearchCases.SearchCasesBuilder.builder(Sample.class, propertyUtils);
+    SearchCases built = builder
+        .field("plain", "Only list", f -> f.listElementCode("leaf").resultsOrdering("2"))
+        .build();
+    assertThat(built.getFields()).hasSize(1);
+    assertThat(built.getFields().getFirst().getListElementCode()).isEqualTo("leaf");
+    assertThat(built.getFields().getFirst().getResultsOrdering()).isEqualTo("2");
   }
 
   @Getter

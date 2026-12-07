@@ -157,7 +157,56 @@ public class PropertyUtilsTest {
         .hasMessageContaining("Unable to determine ListValue element type");
   }
 
+  @Test
+  public void throwsWhenSetterIsNotAReadableProperty() throws Exception {
+    TypedPropertyGetter<Sample, String> setterGetter = methodGetter(
+        Sample.class.getName().replace('.', '/'),
+        "setWriteOnly",
+        "(Ljava/lang/String;)V",
+        "(Luk/gov/hmcts/ccd/sdk/PropertyUtilsTest$Sample;)Ljava/lang/String;");
+    assertThatThrownBy(() -> propertyUtils.getPropertyType(Sample.class, setterGetter))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("Unable to resolve getter method");
+  }
+
+  @Test
+  public void findFieldAndDerivePropertyNameNullEdgesViaReflection() throws Exception {
+    var findField = PropertyUtils.class.getDeclaredMethod("findField", Class.class, String.class);
+    findField.setAccessible(true);
+    assertThat(findField.invoke(propertyUtils, Sample.class, null)).isNull();
+    assertThat(findField.invoke(propertyUtils, Sample.class, "")).isNull();
+
+    var derive = PropertyUtils.class.getDeclaredMethod("derivePropertyName", java.lang.reflect.Method.class);
+    derive.setAccessible(true);
+    assertThat(derive.invoke(propertyUtils, new Object[]{null})).isNull();
+
+    var decapitalize = PropertyUtils.class.getDeclaredMethod("decapitalize", String.class);
+    decapitalize.setAccessible(true);
+    assertThat(decapitalize.invoke(propertyUtils, new Object[]{null})).isNull();
+  }
+
+  @Test
+  public void resolvePropertyDescriptorFallsBackToReadMethodScan() {
+    assertThat(propertyUtils.getPropertyName(UrlBean.class, UrlBean::getURL)).isEqualTo("URL");
+    assertThat(propertyUtils.getPropertyType(UrlBean.class, UrlBean::getURL)).isEqualTo(String.class);
+
+    assertThat(propertyUtils.getPropertyName(OddBean.class, OddBean::weirdRead)).isEqualTo("weirdRead");
+    assertThatThrownBy(() -> propertyUtils.getPropertyType(OddBean.class, OddBean::weirdRead))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("Unable to resolve property descriptor");
+  }
+
   private static TypedPropertyGetter<Sample, String> missingClassGetter() throws Exception {
+    return methodGetter(
+        "does/not/Exist",
+        "getPlain",
+        "()Ljava/lang/String;",
+        "(Luk/gov/hmcts/ccd/sdk/PropertyUtilsTest$Sample;)Ljava/lang/String;");
+  }
+
+  private static TypedPropertyGetter<Sample, String> methodGetter(
+      String implClass, String methodName, String implMethodSignature, String instantiatedMethodType)
+      throws Exception {
     Constructor<SerializedLambda> constructor = SerializedLambda.class.getDeclaredConstructor(
         Class.class, String.class, String.class, String.class, int.class, String.class, String.class,
         String.class, String.class, Object[].class);
@@ -168,10 +217,10 @@ public class PropertyUtilsTest {
         "apply",
         "(Ljava/lang/Object;)Ljava/lang/Object;",
         MethodHandleInfo.REF_invokeVirtual,
-        "does/not/Exist",
-        "getPlain",
-        "()Ljava/lang/String;",
-        "(Luk/gov/hmcts/ccd/sdk/PropertyUtilsTest$Sample;)Ljava/lang/String;",
+        implClass,
+        methodName,
+        implMethodSignature,
+        instantiatedMethodType,
         new Object[0]);
     return new SerializedLambdaGetter(lambda);
   }
@@ -235,6 +284,8 @@ public class PropertyUtilsTest {
 
     private boolean flag;
 
+    private String writeOnly;
+
     @JsonGetter("alias")
     public String getAliased() {
       return aliased;
@@ -246,6 +297,32 @@ public class PropertyUtilsTest {
 
     public String plainValue() {
       return plain;
+    }
+
+    public void setWriteOnly(String writeOnly) {
+      this.writeOnly = writeOnly;
+    }
+  }
+
+  /** Read method whose bean name does not match BeanUtils' primary lookup. */
+  public static class OddBean {
+    private String value;
+
+    public String weirdRead() {
+      return value;
+    }
+  }
+
+  /** getURL decapitalizes to URL, while the bean property is often exposed as url. */
+  public static class UrlBean {
+    private String url;
+
+    public String getURL() {
+      return url;
+    }
+
+    public void setURL(String url) {
+      this.url = url;
     }
   }
 }

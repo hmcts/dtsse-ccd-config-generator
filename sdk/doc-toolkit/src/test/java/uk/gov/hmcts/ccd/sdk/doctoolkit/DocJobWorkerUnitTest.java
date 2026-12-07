@@ -212,6 +212,71 @@ class DocJobWorkerUnitTest {
     assertThat(defaults.withMaxConcurrentRenders(4).maxConcurrentRenders()).isEqualTo(4);
   }
 
+  @Test
+  void startPollsSuccessfully() {
+    when(repository.crashed(anyInt())).thenReturn(List.of());
+    when(repository.claim(anyInt(), any(), anyInt())).thenReturn(List.of());
+    worker.start();
+    await().atMost(Duration.ofSeconds(2)).untilAsserted(() ->
+        verify(repository, atLeastOnce()).claim(anyInt(), any(), anyInt()));
+  }
+
+  @Test
+  void unreadableRequestGivesTheJobUp() {
+    DocJobRepository.Claimed unreadable = claimed(1, "{not-json");
+    when(repository.claim(anyInt(), any(), anyInt())).thenReturn(List.of(unreadable));
+    when(transactions.execute(any())).thenAnswer(inv -> {
+      TransactionCallback<?> callback = inv.getArgument(0);
+      when(repository.dequeue(unreadable)).thenReturn(true);
+      return callback.doInTransaction(mock(TransactionStatus.class));
+    });
+
+    worker.poll();
+    await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
+        verify(handler).failed(eq(JOB), any()));
+  }
+
+  @Test
+  void unexpectedRuntimeFromRetryIsSwallowedByTheRenderThread() throws Exception {
+    DocJobRepository.Claimed claimed = claimed(1, validRequestJson());
+    when(repository.claim(anyInt(), any(), anyInt())).thenReturn(List.of(claimed));
+    when(toolkit.renderAndStore(any(), anyLong()))
+        .thenThrow(new DocToolkitException(DocToolkitException.Reason.IO_FAILURE, "tmp", true, null));
+    when(repository.retryAt(any(), any())).thenThrow(new IllegalStateException("retry table down"));
+
+    worker.poll();
+    await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
+        verify(repository).retryAt(eq(claimed), any()));
+    // A follow-up poll must still be able to claim: inFlight was decremented after the swallow.
+    when(repository.claim(anyInt(), any(), anyInt())).thenReturn(List.of());
+    worker.poll();
+    verify(repository, atLeastOnce()).claim(anyInt(), any(), anyInt());
+  }
+
+  @Test
+  void finalAttemptGivesUpWhenAttachFails() throws Exception {
+    DocJobRepository.Claimed claimed = claimed(2, validRequestJson());
+    when(repository.claim(anyInt(), any(), anyInt())).thenReturn(List.of(claimed));
+    when(toolkit.renderAndStore(any(), anyLong())).thenReturn(stored());
+    doAnswer(inv -> {
+      Consumer<TransactionStatus> action = inv.getArgument(0);
+      when(repository.dequeue(claimed)).thenReturn(true);
+      doThrow(new DocToolkitException(DocToolkitException.Reason.IO_FAILURE, "attach failed", true, null))
+          .when(toolkit).attach(any(), anyLong());
+      action.accept(mock(TransactionStatus.class));
+      return null;
+    }).when(transactions).executeWithoutResult(any());
+    when(transactions.execute(any())).thenAnswer(inv -> {
+      TransactionCallback<?> callback = inv.getArgument(0);
+      when(repository.dequeue(claimed)).thenReturn(true);
+      return callback.doInTransaction(mock(TransactionStatus.class));
+    });
+
+    worker.poll();
+    await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
+        verify(handler).failed(eq(JOB), any()));
+  }
+
   private void stubSuccessfulComplete() {
     doAnswer(inv -> {
       Consumer<TransactionStatus> action = inv.getArgument(0);

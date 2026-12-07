@@ -141,6 +141,46 @@ public class PluginTest {
   }
 
   @Test
+  public void generateCcdConfigDoFirstCopiesExtensionIntoArgs() {
+    Project project = ProjectBuilder.builder().build();
+    project.getPlugins().apply("java");
+    project.getPlugins().apply("hmcts.ccd.sdk");
+
+    CCDConfig config = project.getExtensions().getByType(CCDConfig.class);
+    config.setRootPackage("uk.gov.hmcts.example");
+    config.setCaseType("EXAMPLE");
+    config.getConfigDir().set(project.getLayout().getBuildDirectory().dir("ccd-config"));
+
+    org.gradle.api.tasks.JavaExec generate =
+        (org.gradle.api.tasks.JavaExec) project.getTasks().getByName("generateCCDConfig");
+    // Only run doFirst (sets args); skip the JavaExec action which resolves runtimeClasspath.
+    generate.getActions().get(0).execute(generate);
+    assertEquals(3, generate.getArgs().size());
+    assertTrue(generate.getArgs().get(0).endsWith("ccd-config"));
+    assertEquals("uk.gov.hmcts.example", generate.getArgs().get(1));
+    assertEquals("EXAMPLE", generate.getArgs().get(2));
+  }
+
+  @Test
+  public void afterEvaluateKeepsDefaultsWithoutOptionalFlags() {
+    Project project = ProjectBuilder.builder().build();
+    project.getPlugins().apply("java");
+    project.getPlugins().apply("hmcts.ccd.sdk");
+
+    CCDConfig config = project.getExtensions().getByType(CCDConfig.class);
+    ((ProjectInternal) project).evaluate();
+
+    assertEquals("uk.gov.hmcts", config.getRootPackage());
+    assertEquals("", config.getCaseType());
+    assertFalse(config.isDecentralised());
+    assertFalse(config.isRuntimeIndexing());
+    assertFalse(config.isCaseEventServiceBus());
+    assertFalse(project.getConfigurations().getByName("implementation").getDependencies().stream()
+        .anyMatch(dep -> "decentralised-runtime".equals(dep.getName())
+            || "ccd-servicebus-support".equals(dep.getName())));
+  }
+
+  @Test
   public void jacksonGuardProvidersCanBeResolvedWithoutRuntimeClasspath() {
     Project project = ProjectBuilder.builder().build();
     project.getPlugins().apply("java");

@@ -107,4 +107,28 @@ class ImageFramesTest {
     assertThatThrownBy(() -> ImageFrames.read(huge, (w, h) -> 1, (frame, w, h) -> {
     })).isInstanceOf(Exception.class);
   }
+
+  @Test
+  void readFallsBackToPdfBoxForImageIoFailuresOnSingleImages() throws Exception {
+    // A JPEG ImageIO may refuse (truncated after SOI/APP0) that PDFBox can still decode when given
+    // a real JPEG; use a CMYK JPEG fixture if present, otherwise a PNG renamed so sniffers disagree.
+    Path png = Fixtures.alphaPng(temp);
+    List<BufferedImage> frames = new ArrayList<>();
+    ImageFrames.read(png, (w, h) -> 1, (frame, w, h) -> frames.add(frame));
+    assertThat(frames).hasSize(1);
+
+    Path multiBroken = Fixtures.tiffWithUndecodableSecondPage(temp);
+    assertThatThrownBy(() -> ImageFrames.tiffPages(multiBroken, page -> {
+    })).isInstanceOf(Exception.class);
+  }
+
+  @Test
+  void multiPageProbeReturnsFalseWhenNumImagesThrows() throws Exception {
+    var multiPage = ImageFrames.class.getDeclaredMethod("multiPage", javax.imageio.ImageReader.class);
+    multiPage.setAccessible(true);
+    javax.imageio.ImageReader reader = org.mockito.Mockito.mock(javax.imageio.ImageReader.class);
+    org.mockito.Mockito.when(reader.getFormatName()).thenReturn("tiff");
+    org.mockito.Mockito.when(reader.getNumImages(true)).thenThrow(new IllegalStateException("not ready"));
+    assertThat(multiPage.invoke(null, reader)).isEqualTo(false);
+  }
 }

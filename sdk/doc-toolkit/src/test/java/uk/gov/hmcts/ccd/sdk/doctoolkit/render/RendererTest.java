@@ -36,6 +36,8 @@ import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.DocumentConverter;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.HtmlToPdf;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.testsupport.Fixtures;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.testsupport.StubDocmosis;
+import uk.gov.hmcts.ccd.sdk.doctoolkit.pdf.AssemblyRequest;
+import uk.gov.hmcts.ccd.sdk.doctoolkit.pdf.PdfBundleAssembler;
 
 /** Branches Renderer only hits when conversion or I/O fails in specific ways. */
 class RendererTest {
@@ -290,6 +292,61 @@ class RendererTest {
         .build()))
         .isInstanceOfSatisfying(DocToolkitException.class, e ->
             assertThat(e.reason()).isEqualTo(Reason.NOT_CONFIGURED));
+  }
+
+  @Test
+  void assemblyFailuresAreMappedAndReasonDefaultsAreCovered() throws Exception {
+    PdfBundleAssembler failing = mock(PdfBundleAssembler.class);
+    when(failing.assemble(any(), any())).thenThrow(new IOException("merge failed"));
+    Renderer renderer = new Renderer(realConverter, null, work);
+    var field = Renderer.class.getDeclaredField("assembler");
+    field.setAccessible(true);
+    field.set(renderer, failing);
+
+    assertThatThrownBy(() -> renderer.render(PdfRequest.builder("Bundle")
+        .document(DocSource.bytes(Fixtures.pdfSaying("ok"), "ok.pdf"))
+        .titlePage()
+        .build()))
+        .isInstanceOfSatisfying(DocToolkitException.class, e -> {
+          assertThat(e.reason()).isEqualTo(Reason.ASSEMBLY_FAILED);
+          assertThat(e.getMessage()).contains("could not be assembled");
+        });
+
+    var reason = Renderer.class.getDeclaredMethod("reason", ConversionException.class);
+    reason.setAccessible(true);
+    assertThat(reason.invoke(null,
+        new ConversionException(ConversionException.Reason.IO_FAILURE, "disk", true, null)))
+        .isEqualTo(DocFailure.Reason.CONVERSION_FAILED);
+    assertThat(reason.invoke(null,
+        new ConversionException(ConversionException.Reason.CONVERTER_NOT_CONFIGURED, "no")))
+        .isEqualTo(DocFailure.Reason.CONVERSION_FAILED);
+  }
+
+  @Test
+  void emptyMappedItemsFailAsInvalidRequest() throws Exception {
+    PdfRequest request = PdfRequest.builder("Empty")
+        .section(uk.gov.hmcts.ccd.sdk.doctoolkit.PdfSection.builder("Claim")
+            .placeholderWhenEmpty()
+            .build())
+        .build();
+    AssemblyRequest empty = new AssemblyRequest(request.title(), "output.pdf",
+        java.util.Optional.empty(),
+        new uk.gov.hmcts.ccd.sdk.doctoolkit.pdf.BundlePresentation(
+            false, false, false, uk.gov.hmcts.ccd.sdk.doctoolkit.PageNumbers.NONE, false),
+        false, java.util.Optional.empty(), java.util.Optional.empty(), List.of());
+
+    try (MockedStatic<AssemblyMapping> mapping = mockStatic(AssemblyMapping.class)) {
+      mapping.when(() -> AssemblyMapping.map(any(), any(), any(), any(), anyString()))
+          .thenReturn(new AssemblyMapping.Mapped(empty, List.of()));
+      mapping.when(() -> AssemblyMapping.watermark(any(), any()))
+          .thenReturn(java.util.Optional.empty());
+
+      assertThatThrownBy(() -> new Renderer(realConverter, null, work).render(request))
+          .isInstanceOfSatisfying(DocToolkitException.class, e -> {
+            assertThat(e.reason()).isEqualTo(Reason.INVALID_REQUEST);
+            assertThat(e.getMessage()).contains("no documents");
+          });
+    }
   }
 
   private static ConvertedPdf converted(Path pdf) throws Exception {

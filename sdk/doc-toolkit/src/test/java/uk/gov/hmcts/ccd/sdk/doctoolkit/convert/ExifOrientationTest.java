@@ -116,4 +116,60 @@ class ExifOrientationTest {
     assertThat(turned.getWidth()).isEqualTo(2);
     assertThat(turned.getHeight()).isEqualTo(4);
   }
+
+  @Test
+  void ofReturnsUprightForTruncatedIfdEntriesAndMissingOrientationTag() throws Exception {
+    // IFD offset points past the segment.
+    byte[] badIfd = {
+        (byte) 0xFF, (byte) 0xD8,
+        (byte) 0xFF, (byte) 0xE1, 0, 16,
+        'E', 'x', 'i', 'f', 0, 0,
+        'I', 'I', 42, 0, 100, 0, 0, 0,
+        (byte) 0xFF, (byte) 0xDA, 0, 2
+    };
+    assertThat(ExifOrientation.of(Files.write(temp.resolve("bad-ifd.jpg"), badIfd)))
+        .isEqualTo(ExifOrientation.UPRIGHT);
+
+    // Entry count says there is a tag, but the segment ends mid-entry.
+    byte[] truncatedEntry = {
+        (byte) 0xFF, (byte) 0xD8,
+        (byte) 0xFF, (byte) 0xE1, 0, 20,
+        'E', 'x', 'i', 'f', 0, 0,
+        'I', 'I', 42, 0, 8, 0, 0, 0,
+        2, 0,
+        0x00, 0x01,
+        (byte) 0xFF, (byte) 0xDA, 0, 2
+    };
+    assertThat(ExifOrientation.of(Files.write(temp.resolve("trunc-entry.jpg"), truncatedEntry)))
+        .isEqualTo(ExifOrientation.UPRIGHT);
+
+    // Valid IFD with an unrelated tag and no orientation.
+    byte[] noOrientation = {
+        (byte) 0xFF, (byte) 0xD8,
+        (byte) 0xFF, (byte) 0xE1, 0, 34,
+        'E', 'x', 'i', 'f', 0, 0,
+        'I', 'I', 42, 0, 8, 0, 0, 0,
+        1, 0,
+        // ImageWidth 0x0100 instead of orientation 0x0112
+        0x00, 0x01, 3, 0, 1, 0, 0, 0, 4, 0, 0, 0,
+        0, 0, 0, 0,
+        (byte) 0xFF, (byte) 0xDA, 0, 2
+    };
+    assertThat(ExifOrientation.of(Files.write(temp.resolve("no-orient.jpg"), noOrientation)))
+        .isEqualTo(ExifOrientation.UPRIGHT);
+
+    // LONG-typed orientation value still accepted.
+    byte[] longOrientation = {
+        (byte) 0xFF, (byte) 0xD8,
+        (byte) 0xFF, (byte) 0xE1, 0, 34,
+        'E', 'x', 'i', 'f', 0, 0,
+        'M', 'M', 0, 42, 0, 0, 0, 8,
+        0, 1,
+        0x01, 0x12, 0, 4, 0, 0, 0, 1, 0, 0, 0, 6,
+        0, 0, 0, 0,
+        (byte) 0xFF, (byte) 0xDA, 0, 2
+    };
+    assertThat(ExifOrientation.of(Files.write(temp.resolve("long-orient.jpg"), longOrientation)))
+        .isEqualTo(6);
+  }
 }

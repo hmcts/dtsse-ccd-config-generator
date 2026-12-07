@@ -69,16 +69,54 @@ public class FieldCollectionCoverageTest {
         .done()
         .complex(EventComplexMemberCaseData::getContact, "show=\"y\"")
         .optional(EventComplexMemberContact::getName)
+        .done()
+        .complex(EventComplexMemberCaseData::getContact, "show=\"y\"", "label", "hint")
+        .done()
+        .complex(EventComplexMemberCaseData::getContact, false)
+        .done()
+        .complex(EventComplexMemberCaseData::getContact, "show=\"y\"", "label", "hint", true)
         .done();
 
     Event.EventBuilder<EventComplexCollectionCaseData, UserRole, State> listEvent = Event.EventBuilder.builder(
         "list", EventComplexCollectionCaseData.class, new PropertyUtils(), Set.of(State.Open), Set.of(State.Open));
     listEvent.fields()
+        .list(EventComplexCollectionCaseData::getParties)
+        .optional(EventComplexCollectionParty::getPartyName)
+        .done()
         .list(EventComplexCollectionCaseData::getParties, "show=\"y\"")
         .optional(EventComplexCollectionParty::getPartyName)
         .done();
 
     assertThat(complexEvent.doBuild().getFields()).isNotNull();
     assertThat(listEvent.doBuild().getFields()).isNotNull();
+  }
+
+  @Test
+  public void coversRemainingOptionalMandatoryReadonlyAndLabelVariants() {
+    Event.EventBuilder<CaseData, UserRole, State> event = Event.EventBuilder.builder(
+        "more-fields", CaseData.class, new PropertyUtils(), Set.of(State.Open), Set.of(State.Open));
+    var fields = event.fields();
+
+    fields.optional(CaseData::getCaseName, "show=\"y\"", false);
+    fields.optionalWithLabel(CaseData::getCaseName, "opt-label");
+    fields.optionalWithoutDefaultValue(CaseData::getCaseName, "show=\"y\"", "label", true);
+    fields.optionalNoSummary(CaseData::getCaseName, "show=\"y\"", "label");
+
+    fields.mandatory(CaseData::getCaseName);
+    fields.mandatory(CaseData::getCaseName, "show=\"y\"", false);
+    fields.mandatory(CaseData::getCaseName, "show=\"y\"", "default", "label", "hint", "DATE");
+    fields.mandatoryWithDisplayContextParameter(CaseData::getCaseName, "show=\"y\"", "DATE");
+    fields.mandatoryWithLabel(CaseData::getCaseName, "man-label");
+    fields.mandatoryWithoutDefaultValue(CaseData::getCaseName, "show=\"y\"", "label", true);
+    fields.mandatoryNoSummary(CaseData::getCaseName);
+    fields.mandatoryNoSummary(CaseData::getCaseName, "show=\"y\"", "label");
+
+    fields.readonly(CaseData::getCaseName);
+    fields.readonlyNoSummary(CaseData::getCaseName);
+    fields.label("lbl2", "text");
+    fields.label("lbl3", "text", "show=\"y\"", true);
+    fields.page("p1").pageLabel("Page one").showCondition("show=\"page\"");
+
+    assertThat(event.doBuild().getFields().getFields()).isNotEmpty();
   }
 }

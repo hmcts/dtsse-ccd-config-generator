@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
@@ -63,5 +64,26 @@ class TaskOutboxServiceTest {
     assertThatThrownBy(() -> service.enqueueTaskCancelRequest(
         new TerminateTaskOutboxPayload("1", "CASE", List.of())))
         .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void wrapsSerializationFailures() throws Exception {
+    ObjectMapper failing = mock(ObjectMapper.class);
+    when(failing.writeValueAsString(any())).thenThrow(new com.fasterxml.jackson.core.JsonProcessingException("boom") {});
+    TaskOutboxService broken = new TaskOutboxService(repository, failing);
+    TaskPayload task = TaskPayload.builder().externalTaskId("ext").caseId("1").caseTypeId("C").build();
+
+    assertThatThrownBy(() -> broken.enqueueTaskCreateRequest(new TaskCreateRequest(task)))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("Failed to enqueue");
+    assertThatThrownBy(() -> broken.enqueueTaskCompleteRequest(
+        new TerminateTaskOutboxPayload("1", "CASE", List.of("t"))))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> broken.enqueueTaskCancelRequest(
+        new TerminateTaskOutboxPayload("1", "CASE", List.of("t"))))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> broken.enqueueTaskReconfigureRequest(
+        new ReconfigureTaskOutboxPayload("1", "CASE", List.of(task))))
+        .isInstanceOf(IllegalStateException.class);
   }
 }

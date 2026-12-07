@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static uk.gov.hmcts.ccd.sdk.migration.CcdDataMigrationMode.CUTOVER;
 import static uk.gov.hmcts.ccd.sdk.migration.CcdDataMigrationMode.PRELOAD_EVENTS;
+import static uk.gov.hmcts.ccd.sdk.migration.CcdDataMigrationMode.VALIDATE_ONLY;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -1183,6 +1184,222 @@ class CcdDataMigrationTaskIntegrationTest {
   }
 
   @Test
+  void runDelegatesToRunMigration() {
+    insertSourceCase(10, 1000000000000010L, 1, "Submitted", "{\"field\":\"one\"}");
+    insertSourceCaseEvent(101, 10, "create", "Submitted", "{\"field\":\"one\"}", minutesAgo(60));
+
+    task(PRELOAD_EVENTS, 1000, 10).run();
+
+    assertThat(countRows("ccd.case_event")).isEqualTo(1);
+    assertThat(progressStatus()).isEqualTo("PRELOAD");
+  }
+
+  @Test
+  void validateOnlySucceedsWhenElasticsearchQueueIsEmpty() {
+    insertSourceCase(10, 1000000000000010L, 1, "Submitted", "{\"field\":\"one\"}");
+    insertSourceCaseEvent(101, 10, "create", "Submitted", "{\"field\":\"one\"}", minutesAgo(60));
+    task(PRELOAD_EVENTS, 1000, 10).runMigration();
+    jdbc.getJdbcTemplate().execute("delete from ccd.es_queue");
+
+    CcdDataMigrationRunResult result = task(VALIDATE_ONLY, 1000, 10).runMigration();
+
+    assertThat(result.lockAcquired()).isTrue();
+    assertThat(result.caughtUp()).isTrue();
+    assertThat(result.eventsProcessed()).isZero();
+    assertThat(progressStatus()).isEqualTo("PRELOAD");
+  }
+
+  @Test
+  void validateOnlyFailsWhenElasticsearchQueueStillHasRows() {
+    insertSourceCase(10, 1000000000000010L, 1, "Submitted", "{\"field\":\"one\"}");
+    insertTargetCase(10, 1000000000000010L, 1, "Submitted", "{\"field\":\"one\"}", 1);
+    // insertTargetCase fires the enqueue trigger; keep that row for validation.
+    assertThat(countElasticsearchQueueRows("TestCase")).isEqualTo(1);
+    createProgress();
+
+    assertThatThrownBy(() -> task(VALIDATE_ONLY, 1000, 10).runMigration())
+        .isInstanceOf(CcdDataMigrationException.class)
+        .hasMessageContaining("left Elasticsearch queue rows");
+  }
+
+  @Test
+  void failsWhenProgressConfigHashDiffers() {
+    createProgress();
+    jdbc.update(
+        "update ccd_data_migration.ccd_data_migration_progress set config_hash = 'stale-hash'",
+        Map.of()
+    );
+
+    assertThatThrownBy(() -> task(PRELOAD_EVENTS, 1000, 10).runMigration())
+        .isInstanceOf(CcdDataMigrationException.class)
+        .hasMessageContaining("different migration configuration")
+        .hasMessageContaining("stale-hash");
+  }
+
+  @Test
+  void failsWhenPgcryptoExtensionIsMissing() {
+    jdbc.getJdbcTemplate().execute("drop extension if exists pgcrypto cascade");
+
+    assertThatThrownBy(() -> task(PRELOAD_EVENTS, 1000, 10).runMigration())
+        .isInstanceOf(CcdDataMigrationException.class)
+        .hasMessageContaining("pgcrypto extension is missing");
+  }
+
+  @Test
+  void preloadRejectsUnexpectedProgressStatus() {
+    createProgress();
+    jdbc.getJdbcTemplate().execute(
+        "alter table ccd_data_migration.ccd_data_migration_progress "
+            + "drop constraint ccd_data_migration_progress_status_chk"
+    );
+    jdbc.update(
+        "update ccd_data_migration.ccd_data_migration_progress set status = 'UNEXPECTED'",
+        Map.of()
+    );
+    insertSourceCase(10, 1000000000000010L, 1, "Submitted", "{\"field\":\"one\"}");
+    insertSourceCaseEvent(101, 10, "create", "Submitted", "{\"field\":\"one\"}", minutesAgo(60));
+
+    assertThatThrownBy(() -> task(PRELOAD_EVENTS, 1000, 10).runMigration())
+        .isInstanceOf(CcdDataMigrationException.class)
+        .hasMessageContaining("PRELOAD_EVENTS cannot run when migration status is UNEXPECTED");
+  }
+
+  @Test
+  void cutoverFailsWhenCompletedProgressLacksCutoverEventHwm() {
+    createProgress();
+    jdbc.update(
+        """
+        update ccd_data_migration.ccd_data_migration_progress
+        set status = 'COMPLETE', cutover_event_hwm = null
+        """,
+        Map.of()
+    );
+
+    assertThatThrownBy(() -> task(CUTOVER, 1000, 10).runMigration())
+        .isInstanceOf(CcdDataMigrationException.class)
+        .hasMessageContaining("cutover_event_hwm is not set");
+  }
+
+  @Test
+  void eventCopyStopsWhenTimeLimitIsReached() {
+    insertSourceCase(10, 1000000000000010L, 1, "Submitted", "{\"field\":\"one\"}");
+    insertSourceCaseEvent(101, 10, "create", "Submitted", "{\"field\":\"one\"}", minutesAgo(60));
+    insertSourceCaseEvent(1001, 10, "update", "Updated", "{\"field\":\"two\"}", minutesAgo(60));
+
+    CcdDataMigrationRunResult result = new CcdDataMigrationTask(
+        jdbc,
+        new TransactionTemplate(transactionManager),
+        optionsBuilder(List.of("TestCase"))
+            .mode(PRELOAD_EVENTS)
+            .eventIdWindowSize(1000)
+            .maxBatchesPerRun(10)
+            .maxRunTime(Duration.ofMinutes(1))
+            .preloadCaseDataSync(false)
+            .build(),
+        new DeadlineClock(1),
+        () -> false
+    ).runMigration();
+
+    assertThat(result.stoppedByTimeLimit()).isTrue();
+    assertThat(result.caughtUp()).isFalse();
+    assertThat(result.eventsProcessed()).isEqualTo(1);
+    assertThat(sourceEventHwm()).isEqualTo(1000);
+  }
+
+  @Test
+  void significantItemCopyStopsBeforeFirstBatchWhenTimeLimitAlreadyReached() {
+    insertSourceCase(10, 1000000000000010L, 1, "Submitted", "{\"field\":\"one\"}");
+    insertSourceCaseEvent(101, 10, "create", "Submitted", "{\"field\":\"one\"}", minutesAgo(60));
+    insertSourceCaseEvent(102, 10, "update", "Updated", "{\"field\":\"two\"}", minutesAgo(30));
+    insertSourceSignificantItem(5001, 101, "First document", "http://dm-store/documents/first");
+    insertSourceSignificantItem(10002, 102, "Second document", "http://dm-store/documents/second");
+    task(CUTOVER, 1000, 1, 5001).runMigration();
+    assertThat(significantItemsHwm()).isEqualTo(5001);
+
+    CcdDataMigrationRunResult result = new CcdDataMigrationTask(
+        jdbc,
+        new TransactionTemplate(transactionManager),
+        optionsBuilder(List.of("TestCase"))
+            .mode(CUTOVER)
+            .eventIdWindowSize(1000)
+            .significantItemIdWindowSize(5001)
+            .maxBatchesPerRun(10)
+            .maxRunTime(Duration.ofMinutes(1))
+            .build(),
+        new DeadlineClock(1),
+        () -> false
+    ).runMigration();
+
+    assertThat(result.stoppedByTimeLimit()).isTrue();
+    assertThat(result.caughtUp()).isFalse();
+    assertThat(significantItemsHwm()).isEqualTo(5001);
+    assertThat(countRows("ccd.case_event_significant_items")).isEqualTo(1);
+  }
+
+  @Test
+  void significantItemCopyStopsAfterBatchWhenTimeLimitIsReached() {
+    insertSourceCase(10, 1000000000000010L, 1, "Submitted", "{\"field\":\"one\"}");
+    insertSourceCaseEvent(101, 10, "create", "Submitted", "{\"field\":\"one\"}", minutesAgo(60));
+    insertSourceCaseEvent(102, 10, "update", "Updated", "{\"field\":\"two\"}", minutesAgo(30));
+    insertSourceSignificantItem(5001, 101, "First document", "http://dm-store/documents/first");
+    insertSourceSignificantItem(10002, 102, "Second document", "http://dm-store/documents/second");
+    task(CUTOVER, 1000, 1, 5001).runMigration();
+
+    CcdDataMigrationRunResult result = new CcdDataMigrationTask(
+        jdbc,
+        new TransactionTemplate(transactionManager),
+        optionsBuilder(List.of("TestCase"))
+            .mode(CUTOVER)
+            .eventIdWindowSize(1000)
+            .significantItemIdWindowSize(5001)
+            .maxBatchesPerRun(10)
+            .maxRunTime(Duration.ofMinutes(1))
+            .build(),
+        new DeadlineClock(2),
+        () -> false
+    ).runMigration();
+
+    assertThat(result.stoppedByTimeLimit()).isTrue();
+    assertThat(significantItemsHwm()).isEqualTo(10002);
+    assertThat(countRows("ccd.case_event_significant_items")).isEqualTo(2);
+    assertThat(progressStatus()).isEqualTo("CUTOVER");
+  }
+
+  @Test
+  void fixedWindowsClampAtLongMaxValue() {
+    insertSourceCase(10, 1000000000000010L, 1, "Submitted", "{\"field\":\"one\"}");
+    insertSourceCaseEvent(Long.MAX_VALUE - 5, 10, "create", "Submitted", "{\"field\":\"one\"}", minutesAgo(60));
+    createProgress();
+    jdbc.update(
+        """
+        update ccd_data_migration.ccd_data_migration_progress
+        set source_event_hwm = :hwm, significant_items_hwm = :hwm
+        """,
+        Map.of("hwm", Long.MAX_VALUE - 10)
+    );
+    insertTargetCase(10, 1000000000000010L, 1, "Submitted", "{\"field\":\"one\"}", 0);
+
+    CcdDataMigrationRunResult result = task(PRELOAD_EVENTS, Integer.MAX_VALUE, 1).runMigration();
+
+    assertThat(result.eventsProcessed()).isEqualTo(1);
+    assertThat(sourceEventHwm()).isEqualTo(Long.MAX_VALUE - 5);
+  }
+
+  @Test
+  void statementTimeoutNullSkipsSetConfig() {
+    insertSourceCase(10, 1000000000000010L, 1, "Submitted", "{\"field\":\"one\"}");
+    insertSourceCaseEvent(101, 10, "create", "Submitted", "{\"field\":\"one\"}", minutesAgo(60));
+
+    CcdDataMigrationRunResult result = task(optionsBuilder(List.of("TestCase"))
+        .mode(PRELOAD_EVENTS)
+        .statementTimeout(null)
+        .build()).runMigration();
+
+    assertThat(result.caughtUp()).isTrue();
+    assertThat(countRows("ccd.case_event")).isEqualTo(1);
+  }
+
+  @Test
   void migratesSeededDatasetWithinPerfHarnessLimit() {
     int caseCount = Integer.getInteger("ccd.data-migration.perf.cases", 10_000);
     int eventsPerCase = Integer.getInteger("ccd.data-migration.perf.events-per-case", 10);
@@ -1412,6 +1629,15 @@ class CcdDataMigrationTaskIntegrationTest {
   }
 
   private void restoreTargetSchemaState() {
+    jdbc.getJdbcTemplate().execute("""
+        alter table ccd_data_migration.ccd_data_migration_progress
+        drop constraint if exists ccd_data_migration_progress_status_chk
+        """);
+    jdbc.getJdbcTemplate().execute("""
+        alter table ccd_data_migration.ccd_data_migration_progress
+        add constraint ccd_data_migration_progress_status_chk
+        check (status in ('PRELOAD', 'CUTOVER', 'COMPLETE'))
+        """);
     jdbc.getJdbcTemplate().execute("""
         create unique index if not exists idx_case_event_case_data_revision_unique
         on ccd.case_event (case_data_id, case_revision)

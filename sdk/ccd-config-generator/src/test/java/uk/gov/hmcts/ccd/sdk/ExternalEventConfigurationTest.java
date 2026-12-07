@@ -41,6 +41,11 @@ public class ExternalEventConfigurationTest {
             .nonConcurrent();
         assertThat(forState).isNotNull();
 
+        var forStates = newBuilder().externalEvent(NOTE, submit -> accepted())
+            .forStates(State.Open, State.Submitted)
+            .description("Multi-state note");
+        assertThat(forStates).isNotNull();
+
         var allStates = newBuilder().externalEvent(NOTE, submit -> accepted()).forAllStates();
         assertThat(allStates).isNotNull();
 

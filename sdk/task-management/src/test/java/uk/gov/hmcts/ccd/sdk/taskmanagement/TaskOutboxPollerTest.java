@@ -2,6 +2,8 @@ package uk.gov.hmcts.ccd.sdk.taskmanagement;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -242,6 +244,84 @@ class TaskOutboxPollerTest {
 
     poller.poll();
     verify(repository).markFailed(eq(4L), org.mockito.ArgumentMatchers.isNull(), any(), any());
+  }
+
+  @Test
+  void handlesFeignFailuresAndExhaustedRetriesAndNullReconfigureTasks() {
+    TaskOutboxRecord feignFail = new TaskOutboxRecord(
+        7L,
+        """
+            {
+              "task": {
+                "external_task_id": "task-7",
+                "case_id": "1234567890123456"
+              }
+            }
+            """,
+        TaskAction.INITIATE.getId(),
+        0
+    );
+    when(repository.findPending(5, 0)).thenReturn(List.of(feignFail));
+    when(repository.markProcessing(7L)).thenReturn(true);
+    doThrow(feignException(502, "bad gateway")).when(taskManagementApiClient).createTask(any());
+
+    poller.poll();
+    verify(repository).markFailed(eq(7L), eq(502), any(), any());
+
+    TaskManagementProperties props = new TaskManagementProperties();
+    props.getOutbox().getRetry().setMaxAttempts(1);
+    TaskOutboxPoller exhausting = new TaskOutboxPoller(
+        repository, taskManagementApiClient, new TaskOutboxRetryPolicy(props), 5, new ObjectMapper());
+    TaskOutboxRecord exhausted = new TaskOutboxRecord(
+        8L,
+        """
+            {
+              "task": {
+                "external_task_id": "task-8",
+                "case_id": "1234567890123456"
+              }
+            }
+            """,
+        TaskAction.INITIATE.getId(),
+        0
+    );
+    when(repository.findPending(5, 1)).thenReturn(List.of(exhausted));
+    when(repository.markProcessing(8L)).thenReturn(true);
+    doReturn(ResponseEntity.status(500).build()).when(taskManagementApiClient).createTask(any());
+    exhausting.poll();
+    verify(repository).markFailed(eq(8L), eq(500), any(), org.mockito.ArgumentMatchers.isNull());
+
+    TaskOutboxRecord nullTasks = new TaskOutboxRecord(
+        9L,
+        """
+            {
+              "case_id": "1234567890123456",
+              "case_type": "E2E",
+              "tasks": null
+            }
+            """,
+        TaskAction.RECONFIGURE.getId(),
+        0
+    );
+    when(repository.findPending(5, 0)).thenReturn(List.of(nullTasks));
+    when(repository.markProcessing(9L)).thenReturn(true);
+    doReturn(ResponseEntity.ok().build()).when(taskManagementApiClient).reconfigureTask(any());
+    poller.poll();
+    verify(repository).markProcessed(9L, 200);
+  }
+
+  private static feign.FeignException feignException(int status, String body) {
+    return feign.FeignException.errorStatus(
+        "createTask",
+        feign.Response.builder()
+            .status(status)
+            .reason(body)
+            .request(feign.Request.create(
+                feign.Request.HttpMethod.POST, "/tasks", java.util.Map.of(), null, feign.Util.UTF_8, null))
+            .headers(java.util.Map.of())
+            .body(body, feign.Util.UTF_8)
+            .build()
+    );
   }
 
   @Test

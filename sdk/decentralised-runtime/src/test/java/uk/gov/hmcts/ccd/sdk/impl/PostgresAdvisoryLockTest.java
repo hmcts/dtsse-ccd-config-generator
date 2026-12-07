@@ -75,4 +75,37 @@ class PostgresAdvisoryLockTest {
     assertThat(lock.runIfAcquired("ns", "name", () -> "ok")).contains("ok");
     verify(connection).abort(org.mockito.ArgumentMatchers.any());
   }
+
+  @Test
+  void rejectsNullOperationResult() throws Exception {
+    when(resultSet.next()).thenReturn(true);
+    when(resultSet.getBoolean(1)).thenReturn(true);
+
+    assertThatThrownBy(() -> lock.runIfAcquired("ns", "name", () -> null))
+        .isInstanceOf(NullPointerException.class)
+        .hasMessageContaining("returned null");
+  }
+
+  @Test
+  void closesConnectionWhenAcquireQueryFails() throws Exception {
+    when(statement.executeQuery()).thenThrow(new SQLException("query failed"));
+    assertThatThrownBy(() -> lock.runIfAcquired("ns", "name", () -> "x"))
+        .isInstanceOf(IllegalStateException.class)
+        .hasCauseInstanceOf(SQLException.class);
+    verify(connection).close();
+  }
+
+  @Test
+  void abortsWhenUnlockThrowsAndCloseAlsoFails() throws Exception {
+    when(resultSet.next()).thenReturn(true);
+    when(resultSet.getBoolean(1)).thenReturn(true);
+    PreparedStatement unlockStatement = mock(PreparedStatement.class);
+    when(connection.prepareStatement(anyString())).thenReturn(statement, unlockStatement);
+    when(unlockStatement.executeQuery()).thenThrow(new SQLException("unlock failed"));
+    org.mockito.Mockito.doThrow(new SQLException("abort failed"))
+        .when(connection).abort(org.mockito.ArgumentMatchers.any());
+    org.mockito.Mockito.doThrow(new SQLException("close failed")).when(connection).close();
+
+    assertThat(lock.runIfAcquired("ns", "name", () -> "ok")).contains("ok");
+  }
 }

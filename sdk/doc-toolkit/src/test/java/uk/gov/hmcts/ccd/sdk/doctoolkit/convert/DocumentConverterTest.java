@@ -744,6 +744,56 @@ class DocumentConverterTest {
     }
   }
 
+  @Test
+  void runtimeAndIoFailuresDuringPlainConvertAreTyped() throws Exception {
+    DocumentConverter exploding = DocumentConverter.builder()
+        .docmosis((source, fileName, mediaType) -> {
+          throw new IllegalStateException("plain convert exploded");
+        })
+        .tempDirectory(work).build();
+    Path docx = Fixtures.text(inputs, "plain.docx", "stand-in");
+    ConversionException runtime = catchThrowableOfType(ConversionException.class,
+        () -> exploding.toPdf(ConversionSource.of(docx, "plain.docx", DOCX)));
+    assertThat(runtime.reason()).isEqualTo(Reason.INVALID_CONTENT);
+    assertThat(runtime.getMessage()).contains("IllegalStateException");
+
+    Path docmosisOut = Files.createDirectories(inputs.resolve("docmosis-io-out"));
+    Path gone = Files.createTempFile(docmosisOut, "gone-", ".pdf");
+    Files.write(gone, Fixtures.pdfSaying("x"));
+    Files.delete(gone);
+    DocumentConverter ioFailing = DocumentConverter.builder()
+        .docmosis((source, fileName, mediaType) -> gone)
+        .tempDirectory(work).build();
+    ConversionException io = catchThrowableOfType(ConversionException.class,
+        () -> ioFailing.toPdf(ConversionSource.of(docx, "plain.docx", DOCX)));
+    assertThat(io.reason()).isEqualTo(Reason.IO_FAILURE);
+    assertThat(io.isTransientFailure()).isTrue();
+  }
+
+  @Test
+  void printReadyIoFailureIsTransient() throws Exception {
+    Path notADirectory = Files.writeString(inputs.resolve("print-work-not-dir"), "x");
+    DocumentConverter broken = DocumentConverter.builder().docmosis(docmosis)
+        .tempDirectory(notADirectory).build();
+    ConversionException failure = catchThrowableOfType(ConversionException.class,
+        () -> broken.toPrintReadyPdf(
+            ConversionSource.of(Fixtures.bmp(inputs), "photo.bmp", "image/bmp"),
+            PrintOptions.bulkPrint()));
+    assertThat(failure.reason()).isEqualTo(Reason.IO_FAILURE);
+    assertThat(failure.isTransientFailure()).isTrue();
+  }
+
+  @Test
+  void restrictedPdfIsRewrittenWithoutEncryptionOnPlainConvert() throws Exception {
+    Path restricted = Fixtures.real(inputs, "restricted-no-password.pdf");
+    try (ConvertedPdf pdf = converter.toPdf(
+        ConversionSource.of(restricted, "restricted.pdf", "application/pdf"));
+        PDDocument document = Loader.loadPDF(pdf.file().toFile())) {
+      assertThat(document.isEncrypted()).isFalse();
+      assertThat(pdf.pageCount()).isPositive();
+    }
+  }
+
   private ConversionException conversionFailure(ConversionSource source) {
     return catchThrowableOfType(ConversionException.class,
         () -> converter.toPrintReadyPdf(source, PrintOptions.bulkPrint()));

@@ -103,6 +103,85 @@ class NocControllerTest {
     verify(authTokenValidator).getServiceName(SERVICE_AUTHORISATION);
   }
 
+  @Test
+  void shouldRejectMissingAndInvalidServiceTokens() {
+    assertThatThrownBy(() -> controller.verifyAnswers(" ", AUTHORISATION, request("Sam")))
+        .isInstanceOf(ResponseStatusException.class)
+        .extracting("statusCode")
+        .isEqualTo(HttpStatus.UNAUTHORIZED);
+
+    when(authTokenValidator.getServiceName(SERVICE_AUTHORISATION))
+        .thenThrow(new uk.gov.hmcts.reform.authorisation.exceptions.InvalidTokenException("bad"));
+    assertThatThrownBy(() -> controller.verifyAnswers(SERVICE_AUTHORISATION, AUTHORISATION, request("Sam")))
+        .isInstanceOf(ResponseStatusException.class)
+        .extracting("statusCode")
+        .isEqualTo(HttpStatus.UNAUTHORIZED);
+  }
+
+  @Test
+  void shouldRejectMissingEndpointAndMultipleEndpoints() {
+    ResolvedCCDConfig empty = mock(ResolvedCCDConfig.class);
+    when(empty.getCaseType()).thenReturn("NONE");
+    when(empty.getNoticeOfChange()).thenReturn(null);
+    NocController none = new NocController(
+        new ResolvedConfigRegistry(List.of(empty)),
+        authTokenValidator,
+        new IdamService(new StubIdamClient(), 10, 60));
+    assertThatThrownBy(() -> none.verifyAnswers(SERVICE_AUTHORISATION, AUTHORISATION, request("Sam")))
+        .isInstanceOf(ResponseStatusException.class)
+        .extracting("statusCode")
+        .isEqualTo(HttpStatus.NOT_FOUND);
+
+    ResolvedCCDConfig first = mock(ResolvedCCDConfig.class);
+    ResolvedCCDConfig second = mock(ResolvedCCDConfig.class);
+    when(first.getCaseType()).thenReturn("PCS1");
+    when(second.getCaseType()).thenReturn("PCS2");
+    NoticeOfChange noc = new NoticeOfChange();
+    noc.setEndpoint(NocEndpoint.builder().caseTypeId("PCS")
+        .validate((c, r) -> NocAnswersResponse.verified(new NocOrganisation("O", "N")))
+        .submit((c, r) -> NocSubmissionResponse.approved(CASE_ROLE))
+        .build());
+    when(first.getNoticeOfChange()).thenReturn(noc);
+    when(second.getNoticeOfChange()).thenReturn(noc);
+    NocController many = new NocController(
+        new ResolvedConfigRegistry(List.of(first, second)), authTokenValidator,
+        new IdamService(new StubIdamClient(), 10, 60));
+    when(authTokenValidator.getServiceName(SERVICE_AUTHORISATION)).thenReturn("xui_webapp");
+    assertThatThrownBy(() -> many.verifyAnswers(SERVICE_AUTHORISATION, AUTHORISATION, request("Sam")))
+        .isInstanceOf(ResponseStatusException.class)
+        .extracting("statusCode")
+        .isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  @Test
+  void shouldReturnBadRequestWhenSubmitRejectedAndRejectBadUserToken() {
+    when(authTokenValidator.getServiceName(SERVICE_AUTHORISATION)).thenReturn("xui_webapp");
+    NocEndpoint endpoint = NocEndpoint.builder()
+        .caseTypeId("PCS")
+        .validate((c, r) -> NocAnswersResponse.verified(new NocOrganisation("ORG1", "Org 1")))
+        .submit((c, r) -> NocSubmissionResponse.invalid("rejected", "not accepted"))
+        .build();
+    NoticeOfChange noticeOfChange = new NoticeOfChange();
+    noticeOfChange.setEndpoint(endpoint);
+    ResolvedCCDConfig config = mock(ResolvedCCDConfig.class);
+    when(config.getCaseType()).thenReturn("PCS");
+    when(config.getNoticeOfChange()).thenReturn(noticeOfChange);
+    NocController rejecting = new NocController(
+        new ResolvedConfigRegistry(List.of(config)), authTokenValidator,
+        new IdamService(new StubIdamClient(), 10, 60));
+
+    var response = rejecting.submit(SERVICE_AUTHORISATION, AUTHORISATION, request("Sam"));
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
+    IdamService failingIdam = mock(IdamService.class);
+    when(failingIdam.retrieveUser(AUTHORISATION)).thenThrow(new RuntimeException("nope"));
+    NocController badUser = new NocController(registry(), authTokenValidator, failingIdam);
+    assertThatThrownBy(() -> badUser.submit(SERVICE_AUTHORISATION, AUTHORISATION, request("Sam")))
+        .isInstanceOf(ResponseStatusException.class)
+        .extracting("statusCode")
+        .isEqualTo(HttpStatus.UNAUTHORIZED);
+  }
+
   private static NocAnswersRequest request(String firstName) {
     return new NocAnswersRequest(1234567890123456L, List.of(new NocAnswer("first-name", firstName)));
   }
