@@ -8,3 +8,8 @@ Real-world inputs, copied verbatim from `em-stitching/` alongside
 Edge-case inputs (multi-frame TIFFs, alpha PNGs, transparency, full-bleed and rotated pages,
 oversized photos, encrypted PDFs) are generated deterministically by
 `testsupport/Fixtures.java` rather than committed, so each one says in code what it exercises.
+
+`restricted-no-password.pdf` and `restricted-no-printing.pdf` are committed so they can be opened in a
+viewer. They are made-up text, saved by PDFBox with an owner password and an empty user password, so
+they open without a password but may not be edited or copied from. The first may be printed; the
+second may not.

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -304,12 +305,25 @@ public final class DocumentConverter {
     converter.convert(source, output);
   }
 
-  /** Checks a converter's output is a usable PDF, returning its page count. */
+  /**
+   * Checks a converter's output is a usable PDF, returning its page count. A restricted PDF is
+   * saved again without its encryption, as PDFBox will not re-save it later with it.
+   */
   private static int requireUsableOutput(PdfConverter converter, ConversionSource source,
       Path pdf, Path work) throws ConversionException, IOException {
+    Path unrestricted;
+    int pages;
     try (PDDocument document = openUsableOutput(converter, source, pdf, work)) {
-      return document.getNumberOfPages();
+      pages = document.getNumberOfPages();
+      if (!document.isEncrypted()) {
+        return pages;
+      }
+      unrestricted = WorkDirectory.createFile(work, ".pdf");
+      document.setAllSecurityToBeRemoved(true);
+      document.save(unrestricted.toFile());
     }
+    Files.move(unrestricted, pdf, StandardCopyOption.REPLACE_EXISTING);
+    return pages;
   }
 
   private static PDDocument openUsableOutput(PdfConverter converter, ConversionSource source,
