@@ -53,17 +53,6 @@ function normalizeWordLists(container: HTMLElement): void {
       continue;
     }
 
-    // Wording beside the list in its wrapper reads between its items and
-    // those of the wrappers around it, so the list is not joined across it.
-    const wording = (side: "previousSibling" | "nextSibling"): boolean => {
-      if (wrapper === list) return false;
-      for (let node = list[side]; node; node = node[side]) {
-        if (node.nodeType !== 8 && node.textContent?.trim()) return true;
-      }
-      return false;
-    };
-    if (wording("previousSibling")) reset();
-
     for (const item of items) {
       const itemListId = item.dataset.listid;
       const level = Number(item.dataset.ariaLevel);
@@ -106,7 +95,6 @@ function normalizeWordLists(container: HTMLElement): void {
       parentByLevel.set(level, item);
     }
 
-    if (wording("nextSibling")) reset();
     if (!list.querySelector(":scope > li")) {
       if (wrapper === list || !wrapper.textContent?.trim()) wrapper.remove();
       else list.remove();
@@ -143,10 +131,8 @@ function rehomeSubclauses(item: Element): void {
  * struck-through text. An order has no struck-through wording, so keeping it
  * would make superseded wording read as part of the order. A paragraph or
  * list item left with no wording goes too, rather than stay as a blank clause.
- * Returns whether anything was left out.
  */
-function removeDeletedText(container: HTMLElement): boolean {
-  let removed = false;
+function removeDeletedText(container: HTMLElement): void {
   for (const element of container.querySelectorAll<HTMLElement>(
     "del, s, strike, .msoDel, [style*='line-through' i]",
   )) {
@@ -169,14 +155,9 @@ function removeDeletedText(container: HTMLElement): boolean {
     }
     const parent = emptied.parentElement;
     element.remove();
-    // Keep whitespace outside the deletion when dropping its empty wrappers,
-    // but not a whole block's: Word ends each paragraph with a space.
     if (emptied.matches(BLOCKS) || emptied.querySelector(BLOCKS)) emptied.remove();
-    else if (emptied !== element) emptied.replaceWith(emptied.textContent!);
-    removed = true;
     if (parent?.nodeName === "LI") rehomeSubclauses(parent);
   }
-  return removed;
 }
 
 /**
@@ -193,11 +174,7 @@ function nestSubclauses(container: HTMLElement): void {
 /** Cleans rich text from a clipboard or stored wording before it is parsed. */
 export function normalizeRichText(container: HTMLElement): void {
   nestSubclauses(container);
-  // Blank paragraphs around wording that was all deleted are not a paste of
-  // blank paragraphs.
-  if (removeDeletedText(container) && !container.textContent?.trim()) {
-    container.replaceChildren();
-  }
+  removeDeletedText(container);
   if (container.querySelector("li[data-listid][data-aria-level]")) {
     // Word wraps each run of paragraphs in a long document in a div of its own.
     for (const run of container.querySelectorAll(":scope > div:has(> .ListContainerWrapper)")) {
@@ -217,9 +194,6 @@ export function createClipboardPlugin(): Plugin {
         normalizeRichText(container);
         return container.innerHTML;
       },
-      // A paste holding nothing, as when all its wording was deleted, would
-      // otherwise replace the selection with nothing.
-      handlePaste: (_view, _event, slice) => slice.size === 0,
     },
   });
 }
