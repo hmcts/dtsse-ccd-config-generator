@@ -27,9 +27,9 @@ frontend/
       policy/               ← theme + navigation rules from roles
       footer/               ← footer model + defaults
       nunjucks/
-        xui-header/         ← declarative shadow DOM header
-        footer/             ← footer macro/template
-      styles/               ← packaged CSS (header shadow + footer)
+        xui-header/         ← GOV.UK Frontend header composer
+        footer/             ← govukFooter wrapper
+      styles/               ← fonts + govuk-overrides.css
     test/contract.test.mjs  ← Nunjucks contract tests
   docweave/                 ← @hmcts-cft/docweave
     src/                    ← editor, reconciliation, renderHtml
@@ -89,7 +89,7 @@ These packages are libraries, not full casework apps:
 
 - **Policy centralisation** — header theme and XUI links are computed in `ui-component-lib/src/policy/`, not in each host.
 - **Fixed host contracts** — asset mount `/assets/ui-component-lib` and logout `/logout` are fixed for the header package.
-- **Shadow DOM header** — style isolation for XUI/HMCTS chrome embedded in diverse hosts.
+- **GOV.UK header composer** — light-DOM macros shared across XUI-style hosts; overrides in `govuk-overrides.css`.
 - **ProseMirror for Docweave** — complex document editing without adopting React/Vue/Angular.
 - **PCS as consumer fixture** — `test-projects/pcs-frontend` submodule validates real template integration; do not edit the submodule checkout in CI (disposable copy under `build/pcs-consumer`).
 

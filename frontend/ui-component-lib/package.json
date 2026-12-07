@@ -44,6 +44,7 @@
     "./nunjucks/xui-header/macro.njk": "./src/nunjucks/xui-header/macro.njk",
     "./nunjucks/footer/macro.njk": "./src/nunjucks/footer/macro.njk",
     "./styles/ui-component-lib.css": "./src/styles/ui-component-lib.css",
+    "./styles/govuk-overrides.css": "./src/styles/govuk-overrides.css",
     "./styles/xui-header.css": "./src/styles/xui-header-shadow.css"
   },
   "publishConfig": {

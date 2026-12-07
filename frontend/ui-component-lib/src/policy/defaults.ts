@@ -10,12 +10,30 @@ export const DEFAULT_SKIP_LINK = {
 
 export const DEFAULT_ACCOUNT_NAV_LABEL = 'Account navigation';
 export const DEFAULT_ASSETS_PATH = '/assets/ui-component-lib';
+export const DEFAULT_FEEDBACK_URL = '/feedback';
+export const DEFAULT_CASE_REFERENCE_SEARCH_PATH = '/cases/case-search';
+export const DEFAULT_PHASE_BANNER_TAG = 'Beta';
 export const DEFAULT_ACCOUNT_ITEMS = [
   {
     text: 'Sign out',
     href: '/logout'
   }
 ] as const;
+
+export const DEFAULT_CASE_REFERENCE_SEARCH = {
+  method: 'get' as const,
+  input: {
+    id: 'case-reference',
+    name: 'caseReference',
+    label: {
+      text: '16-digit case reference:'
+    }
+  },
+  button: {
+    text: 'Find',
+    classes: 'govuk-button--secondary'
+  }
+};
 
 export const DEFAULT_THEME_CONFIGS: HeaderThemeConfig[] = [
   {

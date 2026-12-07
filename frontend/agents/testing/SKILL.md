@@ -27,12 +27,14 @@ Prefer extending existing contract/a11y tests over new mock-heavy suites.
 ### Nunjucks / models (ui-component-lib)
 
 - Theme selection and nav filtering by role (`contract.test.mjs`).
-- Rendered markers: `shadowrootmode="open"`, footer class, logout href, stylesheet hooks (mirrored in Gradle consumer script).
-- Open-in-new-window affordances for footer links.
+- Rendered markers: `govuk-header`, `govuk-service-navigation`, `govuk-phase-banner`, case-ref search (`govuk-input` / `govuk-button`), logout href, stylesheet hooks (mirrored in Gradle consumer script).
+- No declarative Shadow DOM on the production header (`shadowrootmode` must stay absent).
+- Open-in-new-tab affordances for footer links.
 
 ### GOV.UK wrappers
 
 - Use [GOV.UK Frontend HTML fixtures](https://frontend.design-system.service.gov.uk/testing-your-html/) when claiming parity with official components.
+- For composed chrome, assert byte-identical HTML for each official macro’s params (header homepage, phase banner), not the full shell.
 
 ### Docweave editor
 
@@ -65,7 +67,6 @@ Package-specific expectations by audience:
 | ui-component-lib | Internal court staff and external solicitors / legal professionals | Evergreen browsers used by XUI/MyHMCTS-style hosts; MyHMCTS guidance emphasises current Chrome/Edge for professionals |
 | Docweave editor | Internal court staff (judicial) | **Desktop** only per `frontend/docweave/AGENTS.md`; mobile not in scope |
 | Citizen hosts (consumers) | External citizens | Do not push internal desktop-only shared CSS into citizen journeys; responsive + slow-network testing required in those services |
-| Declarative Shadow DOM header | Professional hosts | **Browser requirement** — supported in current Chrome, Edge, Firefox, and Safari (HMCTS support list). Unsupported browsers leave `<template shadowrootmode="open">` inert — navigation, logout, and skip link are hidden, not merely unstyled. Do **not** build a fallback |
 
 Do not add polyfill stacks casually — weigh weight vs audience.
 
