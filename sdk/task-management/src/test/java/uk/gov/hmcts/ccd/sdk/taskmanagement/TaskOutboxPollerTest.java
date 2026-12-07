@@ -201,6 +201,106 @@ class TaskOutboxPollerTest {
     verify(repository).markFailed(eq(2L), eq(500), any(), any());
   }
 
+  @Test
+  void treatsNullTerminateLookupAndNullCreateResponseAsFailures() {
+    TaskOutboxRecord terminate = new TaskOutboxRecord(
+        3L,
+        """
+            {
+              "case_id": "1234567890123456",
+              "case_type": "E2E",
+              "task_types": ["registerNewCase"]
+            }
+            """,
+        TaskAction.COMPLETE.getId(),
+        0
+    );
+    when(repository.findPending(5, 0)).thenReturn(List.of(terminate));
+    when(repository.markProcessing(3L)).thenReturn(true);
+    when(taskManagementApiClient.getTasks(eq("1234567890123456"), eq(List.of("registerNewCase"))))
+        .thenReturn(null);
+
+    poller.poll();
+    verify(repository).markFailed(eq(3L), org.mockito.ArgumentMatchers.isNull(), any(), any());
+
+    TaskOutboxRecord create = new TaskOutboxRecord(
+        4L,
+        """
+            {
+              "task": {
+                "external_task_id": "task-4",
+                "case_id": "1234567890123456"
+              }
+            }
+            """,
+        TaskAction.INITIATE.getId(),
+        0
+    );
+    when(repository.findPending(5, 0)).thenReturn(List.of(create));
+    when(repository.markProcessing(4L)).thenReturn(true);
+    when(taskManagementApiClient.createTask(any())).thenReturn(null);
+
+    poller.poll();
+    verify(repository).markFailed(eq(4L), org.mockito.ArgumentMatchers.isNull(), any(), any());
+  }
+
+  @Test
+  void reconfigureMapsTaskFieldsAndHandlesRuntimeFailures() {
+    TaskOutboxRecord reconfigure = new TaskOutboxRecord(
+        5L,
+        """
+            {
+              "case_id": "1234567890123456",
+              "case_type": "E2E",
+              "tasks": [
+                {
+                  "id": "task-5",
+                  "task_title": "Title",
+                  "case_category": "cat",
+                  "case_name": "name",
+                  "region": "1",
+                  "location": "loc",
+                  "work_type_id": "wt",
+                  "role_category": "LEGAL",
+                  "description": "desc",
+                  "major_priority": 1,
+                  "minor_priority": 2,
+                  "location_name": "Court"
+                }
+              ]
+            }
+            """,
+        TaskAction.RECONFIGURE.getId(),
+        0
+    );
+    when(repository.findPending(5, 0)).thenReturn(List.of(reconfigure));
+    when(repository.markProcessing(5L)).thenReturn(true);
+    when(taskManagementApiClient.reconfigureTask(any())).thenReturn(ResponseEntity.ok().build());
+
+    poller.poll();
+    verify(repository).markProcessed(5L, 200);
+
+    TaskOutboxRecord boom = new TaskOutboxRecord(
+        6L,
+        """
+            {
+              "task": {
+                "external_task_id": "task-6",
+                "case_id": "1234567890123456"
+              }
+            }
+            """,
+        TaskAction.INITIATE.getId(),
+        0
+    );
+    when(repository.findPending(5, 0)).thenReturn(List.of(boom));
+    when(repository.markProcessing(6L)).thenReturn(true);
+    when(taskManagementApiClient.createTask(any())).thenThrow(new IllegalStateException("down"));
+
+    poller.poll();
+    verify(repository).markFailed(eq(6L), org.mockito.ArgumentMatchers.isNull(), any(), any());
+  }
+
   private void verifyNoMoreInteractionsAfterProcessing() {
     verify(repository).findPending(5, 0);
     verify(repository).markProcessing(1L);
