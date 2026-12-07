@@ -111,7 +111,9 @@ public final class DocumentConverter {
           work.resolve("attempt-1")));
       List<ConversionWarning> warnings = new ArrayList<>(letter.warnings());
       long threshold = options.greyscaleThresholdBytes();
-      if (options.colour() == PrintColour.CMYK && threshold > 0 && letter.size() > threshold) {
+      boolean hasConvertedParts = parts.stream().anyMatch(PrintPart.Convert.class::isInstance);
+      if (hasConvertedParts && options.colour() == PrintColour.CMYK && threshold > 0
+          && letter.size() > threshold) {
         final long cmykSize = letter.size();
         warnings = new ArrayList<>();
         PrintOptions grey = options.toBuilder().colour(PrintColour.GRAYSCALE).build();
@@ -129,10 +131,11 @@ public final class DocumentConverter {
         Files.deleteIfExists(intermediate);
       }
       if (options.maxOutputBytes() > 0 && letter.size() > options.maxOutputBytes()) {
+        String colour = letter.options().colour() == PrintColour.GRAYSCALE ? "greyscale" : "CMYK";
+        String limit = options.maxOutputBytes() + " byte limit";
         throw new ConversionException(Reason.OUTPUT_TOO_LARGE,
             title + " is " + letter.size() + " bytes as a print-ready PDF, above the "
-                + options.maxOutputBytes() + " byte limit even in " + (letter.options().colour()
-                == PrintColour.GRAYSCALE ? "greyscale" : "CMYK") + ".");
+                + limit + (hasConvertedParts ? " even in " + colour : "") + ".");
       }
       ConvertedPdf result =
           new ConvertedPdf(letter.file(), work, letter.pages(), letter.mediaType(), warnings);
@@ -168,6 +171,7 @@ public final class DocumentConverter {
     List<Path> pieces = new ArrayList<>();
     String mediaType = SupportedMediaTypes.PDF;
     int pages = 0;
+    boolean anyVectors = false;
     for (PrintPart part : parts) {
       switch (part) {
         case PrintPart.Convert convert -> {
@@ -178,6 +182,7 @@ public final class DocumentConverter {
               warnings, intermediates, convert);
           pieces.add(piece);
           pages = converted.pages();
+          anyVectors |= converted.vectors();
           mediaType = parts.size() == 1 ? converted.mediaType() : SupportedMediaTypes.PDF;
         }
         case PrintPart.AsIs asIs -> {
@@ -195,7 +200,8 @@ public final class DocumentConverter {
     Path output = pieces.get(0);
     if (!alreadyFinal) {
       output = WorkDirectory.createFile(dir, ".pdf");
-      boolean allPrintReady = parts.stream().allMatch(PrintPart.Convert.class::isInstance);
+      boolean allPrintReady = !anyVectors
+          && parts.stream().allMatch(PrintPart.Convert.class::isInstance);
       pages = PrintAssembler.join(pieces, title, options, allPrintReady, dir, output);
       if (!allPrintReady && options.standard() == PdfStandard.PDF_X_1A_2001) {
         warnings.add(new ConversionWarning(Code.STANDARD_NOT_CLAIMED, title + " includes pages"
@@ -237,7 +243,16 @@ public final class DocumentConverter {
         "Local I/O failed while converting " + name, true, e);
   }
 
-  private record Converted(int pages, String mediaType) {
+  /**
+   * What converting one source produced.
+   *
+   * @param vectors whether the pages kept the source's vectors, so they do not meet the print
+   *     standard's colour and font rules
+   */
+  private record Converted(int pages, String mediaType, boolean vectors) {
+    Converted(int pages, String mediaType) {
+      this(pages, mediaType, false);
+    }
   }
 
   /**
@@ -275,6 +290,9 @@ public final class DocumentConverter {
       }
     }
     try (PDDocument document = openUsableOutput(converter, routed, pdf, work)) {
+      if (print.officeAsVectors() && converter instanceof BuiltInConverters.DocmosisOffice) {
+        return new Converted(renderer.placePdf(document, title, output), type, true);
+      }
       return new Converted(renderer.renderPdf(document, title, output), type);
     } finally {
       if (!keep) {

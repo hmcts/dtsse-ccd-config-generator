@@ -49,27 +49,38 @@ class GhostscriptCrossCheckTest {
         ConversionSource.of(Fixtures.mixedLayoutPdf(dir), "mixed-layout.pdf", "application/pdf"),
         ConversionSource.of(Fixtures.transparencyPdf(dir), "transparency.pdf",
             "application/pdf"),
-        ConversionSource.of(Fixtures.largePhoto(dir), "large-photo.jpg", "image/jpeg"));
-    for (ConversionSource source : sources) {
-      try (ConvertedPdf pdf = converter.toPrintReadyPdf(source, PrintOptions.bulkPrint())) {
-        Path out = Files.createDirectories(dir.resolve("gs-" + source.fileName()));
-        Process gs = new ProcessBuilder("gs", "-q", "-dNOPAUSE", "-dBATCH", "-dSAFER",
-            "-dPDFSTOPONERROR", "-sDEVICE=pnggray", "-r" + (int) PrintRequirements.RENDER_DPI,
-            "-sOutputFile=" + out.resolve("page-%d.png"), pdf.file().toString())
-            .redirectErrorStream(true).start();
-        String log = new String(gs.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        assertThat(gs.waitFor()).as("gs exit for %s: %s", source.fileName(), log).isZero();
-        assertThat(log).as("gs complaints for %s", source.fileName()).isBlank();
+        ConversionSource.of(Fixtures.largePhoto(dir), "large-photo.jpg", "image/jpeg"),
+        ConversionSource.of(Fixtures.alphaPngSized(dir, 2400, 1800), "photo.png", "image/png"));
+    // The compact options too: JPEG-encoded separations must read back in an interpreter close to
+    // a print RIP, not only in PDFBox.
+    PrintOptions compact = PrintOptions.builder().compactImages(true).officeAsVectors(true).build();
+    for (PrintOptions options : List.of(PrintOptions.bulkPrint(), compact)) {
+      for (ConversionSource source : sources) {
+        render(converter, source, options);
+      }
+    }
+  }
 
-        List<File> pages;
-        try (Stream<Path> files = Files.list(out)) {
-          pages = files.sorted().map(Path::toFile).toList();
-        }
-        assertThat(pages).hasSize(pdf.pageCount());
-        for (File page : pages) {
-          BufferedImage image = ImageIO.read(page);
-          PrintRequirements.assertMarginBlank(image, 20, source.fileName() + " " + page.getName());
-        }
+  private void render(DocumentConverter converter, ConversionSource source, PrintOptions options)
+      throws Exception {
+    try (ConvertedPdf pdf = converter.toPrintReadyPdf(source, options)) {
+      Path out = Files.createTempDirectory(dir, "gs-" + source.fileName());
+      Process gs = new ProcessBuilder("gs", "-q", "-dNOPAUSE", "-dBATCH", "-dSAFER",
+          "-dPDFSTOPONERROR", "-sDEVICE=pnggray", "-r" + (int) PrintRequirements.RENDER_DPI,
+          "-sOutputFile=" + out.resolve("page-%d.png"), pdf.file().toString())
+          .redirectErrorStream(true).start();
+      String log = new String(gs.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+      assertThat(gs.waitFor()).as("gs exit for %s: %s", source.fileName(), log).isZero();
+      assertThat(log).as("gs complaints for %s", source.fileName()).isBlank();
+
+      List<File> pages;
+      try (Stream<Path> files = Files.list(out)) {
+        pages = files.sorted().map(Path::toFile).toList();
+      }
+      assertThat(pages).hasSize(pdf.pageCount());
+      for (File page : pages) {
+        BufferedImage image = ImageIO.read(page);
+        PrintRequirements.assertMarginBlank(image, 20, source.fileName() + " " + page.getName());
       }
     }
   }
