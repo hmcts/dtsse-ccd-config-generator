@@ -150,12 +150,14 @@ npm start         # compiles demo SCSS, then http://localhost:3001/cases
 PORT=3010 npm start   # if 3001 is already in use
 ```
 
-`npm test` builds the package, then runs `node --test` under **c8** with
-`--check-coverage` thresholds of **100%** for statements, lines, branches, and
-functions on published library TypeScript (`src/**/*.ts` via `dist/` source
-maps). Demo code, scripts, and CSS/Nunjucks are outside that metric gate;
-templates stay covered by contract and parity assertions. A failing test or
-coverage shortfall fails the build (including `./gradlew :ui-component-lib:check`).
+`npm test` builds the package, then runs `node --test` under **c8** (`--all`)
+with `--check-coverage` thresholds of **100%** for statements, lines, branches,
+and functions on published library TypeScript (`src/**/*.ts` via `dist/` source
+maps). `--all` includes compiled modules that no test imported, so an untested
+file fails the gate instead of being omitted. Type-only `types.ts` emits,
+demo code, scripts, and CSS/Nunjucks are outside that metric gate; templates
+stay covered by contract and parity assertions. A failing test or coverage
+shortfall fails the build (including `./gradlew :ui-component-lib:check`).
 
 `npm start` compiles GOV.UK Frontend (and demo gallery styles) from
 `demo/application.scss` into `demo/public/application.css` via

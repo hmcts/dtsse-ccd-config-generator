@@ -20,7 +20,7 @@
     "build:demo-styles": "sass --load-path=node_modules demo/application.scss demo/public/application.css --no-source-map",
     "start": "npm run build && npm run build:demo-styles && node demo/server.mjs",
     "test": "npm run build && npm run build:demo-styles && npm run test:coverage",
-    "test:coverage": "c8 --check-coverage --statements 100 --lines 100 --branches 100 --functions 100 --include 'dist/**/*.js' --exclude 'dist/cjs/**' --exclude 'dist/**/*.d.ts' node --test test/*.test.mjs",
+    "test:coverage": "c8 --all --check-coverage --statements 100 --lines 100 --branches 100 --functions 100 --include 'dist/**/*.js' --exclude 'dist/cjs/**' --exclude 'dist/**/*.d.ts' --exclude 'dist/**/types.js' node --test test/*.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "exports": {
