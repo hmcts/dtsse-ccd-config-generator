@@ -1,0 +1,232 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { buildFooterModel } from '../dist/footer/model.js';
+import {
+  linkTextForNewTab,
+  resolveFooterMetaItems
+} from '../dist/footer/model.js';
+import { FOOTER_OPENS_IN_NEW_TAB_SUFFIX } from '../dist/footer/defaults.js';
+import {
+  mergeMenuConfigs,
+  resolveMenuConfig,
+  selectMenuItems
+} from '../dist/policy/menu-config.js';
+import {
+  filterNavItems,
+  resolveNavItems,
+  splitNavItems
+} from '../dist/policy/navigation.js';
+import { resolveTheme } from '../dist/policy/theme.js';
+import {
+  normaliseRequiredBaseUrl,
+  resolveUrl
+} from '../dist/urls.js';
+import { buildHeaderModel } from '../dist/policy/model.js';
+
+test('normaliseRequiredBaseUrl rejects empty and whitespace values', () => {
+  assert.throws(
+    () => normaliseRequiredBaseUrl('', 'HeaderContext.xuiBaseUrl'),
+    /is required/
+  );
+  assert.throws(
+    () => normaliseRequiredBaseUrl('   ', 'FooterContext.xuiBaseUrl'),
+    /is required/
+  );
+});
+
+test('normaliseRequiredBaseUrl appends a trailing slash when missing', () => {
+  assert.equal(
+    normaliseRequiredBaseUrl('https://manage-case.example/xui', 'HeaderContext.xuiBaseUrl'),
+    'https://manage-case.example/xui/'
+  );
+});
+
+test('resolveUrl preserves absolute and hash hrefs', () => {
+  assert.equal(
+    resolveUrl('https://manage-case.example/xui/', 'https://example.com/path'),
+    'https://example.com/path'
+  );
+  assert.equal(
+    resolveUrl('https://manage-case.example/xui/', '#content'),
+    '#content'
+  );
+});
+
+test('filterNavItems applies roles and notRoles', () => {
+  const items = [
+    { text: 'Open', href: '/open' },
+    { text: 'Restricted', href: '/restricted', roles: ['alpha'] },
+    { text: 'Empty roles', href: '/empty-roles', roles: [] },
+    { text: 'Hidden', href: '/hidden', notRoles: ['beta'] },
+    { text: 'Empty notRoles', href: '/empty-not', notRoles: [] }
+  ];
+
+  assert.deepEqual(
+    filterNavItems(items, ['alpha']).map((item) => item.text),
+    ['Open', 'Restricted', 'Empty roles', 'Hidden', 'Empty notRoles']
+  );
+  assert.deepEqual(
+    filterNavItems(items, ['beta']).map((item) => item.text),
+    ['Open', 'Empty roles', 'Empty notRoles']
+  );
+});
+
+test('splitNavItems separates right-aligned items', () => {
+  assert.deepEqual(
+    splitNavItems([
+      { text: 'Left', href: '/left' },
+      { text: 'Right', href: '/right', align: 'right' }
+    ]),
+    {
+      leftItems: [{ text: 'Left', href: '/left' }],
+      rightItems: [{ text: 'Right', href: '/right', align: 'right' }]
+    }
+  );
+});
+
+test('resolveNavItems resolves hrefs and rejects missing ones', () => {
+  assert.deepEqual(
+    resolveNavItems(
+      [{ text: 'Case list', href: '/cases' }],
+      'https://manage-case.example/xui/'
+    ),
+    [
+      {
+        text: 'Case list',
+        href: 'https://manage-case.example/xui/cases'
+      }
+    ]
+  );
+
+  assert.throws(
+    () => resolveNavItems([{ text: 'Broken' }], 'https://manage-case.example/xui/'),
+    /must have an href/
+  );
+});
+
+test('mergeMenuConfigs covers new patterns, new items, role merges and notRoles clones', () => {
+  const merged = mergeMenuConfigs(
+    {
+      '.+': [
+        {
+          text: 'Case list',
+          href: '/cases',
+          roles: ['caseworker'],
+          notRoles: ['judge']
+        },
+        {
+          text: 'Search',
+          href: '/search',
+          roles: ['caseworker']
+        }
+      ]
+    },
+    {
+      'special-role': [
+        { text: 'Special', href: '/special' }
+      ],
+      '.+': [
+        {
+          text: 'Case list',
+          roles: ['solicitor']
+        },
+        {
+          text: 'Search'
+        },
+        {
+          text: 'Brand new',
+          href: '/brand-new'
+        }
+      ]
+    }
+  );
+
+  assert.deepEqual(merged['special-role'], [
+    { text: 'Special', href: '/special' }
+  ]);
+  assert.deepEqual(
+    merged['.+'].find((item) => item.text === 'Case list')?.roles?.sort(),
+    ['caseworker', 'solicitor']
+  );
+  assert.deepEqual(
+    merged['.+'].find((item) => item.text === 'Case list')?.notRoles,
+    ['judge']
+  );
+  assert.deepEqual(
+    merged['.+'].find((item) => item.text === 'Search')?.roles,
+    ['caseworker']
+  );
+  assert.equal(
+    merged['.+'].some((item) => item.text === 'Brand new'),
+    true
+  );
+});
+
+test('selectMenuItems falls back to an empty list when the pattern is missing', () => {
+  assert.deepEqual(selectMenuItems(['unknown-role'], {}), []);
+});
+
+test('resolveTheme falls back when no roles match a theme pattern', () => {
+  assert.equal(resolveTheme({ user: { roles: [] } }).key, 'default');
+});
+
+test('linkTextForNewTab covers non-blank, already-suffixed, and append paths', () => {
+  assert.equal(linkTextForNewTab('Cookies'), 'Cookies');
+  assert.equal(
+    linkTextForNewTab('Cookies', { target: '_self' }),
+    'Cookies'
+  );
+  assert.equal(
+    linkTextForNewTab(`Cookies${FOOTER_OPENS_IN_NEW_TAB_SUFFIX}`, {
+      target: '_blank'
+    }),
+    `Cookies${FOOTER_OPENS_IN_NEW_TAB_SUFFIX}`
+  );
+  assert.equal(
+    linkTextForNewTab('Cookies', { target: '_blank' }),
+    `Cookies${FOOTER_OPENS_IN_NEW_TAB_SUFFIX}`
+  );
+});
+
+test('resolveFooterMetaItems keeps items without attributes', () => {
+  assert.deepEqual(
+    resolveFooterMetaItems([
+      { text: 'Plain', href: '/plain' },
+      {
+        text: 'Blank',
+        href: 'https://example.com/blank',
+        attributes: { target: '_blank', rel: 'noreferrer noopener' }
+      }
+    ], 'https://manage-case.example/xui/'),
+    [
+      { text: 'Plain', href: 'https://manage-case.example/xui/plain' },
+      {
+        text: `Blank${FOOTER_OPENS_IN_NEW_TAB_SUFFIX}`,
+        href: 'https://example.com/blank',
+        attributes: { target: '_blank', rel: 'noreferrer noopener' }
+      }
+    ]
+  );
+});
+
+test('buildFooterModel rejects blank xuiBaseUrl values', () => {
+  assert.throws(
+    () => buildFooterModel({ xuiBaseUrl: '' }),
+    /is required/
+  );
+});
+
+test('buildHeaderModel still builds when production menu config is selected', () => {
+  const model = buildHeaderModel({
+    xuiBaseUrl: 'https://manage-case.example/xui/',
+    environment: 'prod',
+    user: { roles: ['pui-case-manager'] }
+  });
+
+  assert.equal(model.theme.key, 'myhmcts');
+  assert.equal(
+    model.primaryNav.rightItems.some((item) => item.text === 'Find case'),
+    true
+  );
+  assert.equal(resolveMenuConfig('prod')['.+']?.[0]?.text, 'My work');
+});

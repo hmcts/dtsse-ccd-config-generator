@@ -6,20 +6,13 @@ import {
 } from './defaults.js';
 import {
   filterNavItems,
+  resolveNavItems,
   splitNavItems
 } from './navigation.js';
 import { resolveMenuConfig, selectMenuItems } from './menu-config.js';
 import { resolveTheme } from './theme.js';
-import {
-  normaliseRequiredBaseUrl,
-  resolveUrl
-} from '../urls.js';
-import type {
-  HeaderContext,
-  HeaderMenuItem,
-  HeaderModel,
-  HeaderNavItem
-} from './types.js';
+import { normaliseRequiredBaseUrl, resolveUrl } from '../urls.js';
+import type { HeaderContext, HeaderModel } from './types.js';
 
 export function buildHeaderModel(context: HeaderContext): HeaderModel {
   const xuiBaseUrl = normaliseRequiredBaseUrl(
@@ -67,23 +60,6 @@ function buildAccountItems(roles: string[]): HeaderModel['accountNav']['items'] 
 function resolveTitle(title: HeaderModel['title'], xuiBaseUrl: string): HeaderModel['title'] {
   return {
     ...title,
-    href: resolveXuiUrl(xuiBaseUrl, title.href)
+    href: resolveUrl(xuiBaseUrl, title.href)
   };
-}
-
-function resolveNavItems(items: HeaderMenuItem[], xuiBaseUrl: string): HeaderNavItem[] {
-  return items.map((item) => {
-    if (!item.href) {
-      throw new Error(`Header menu item "${item.text}" must have an href.`);
-    }
-
-    return {
-      text: item.text,
-      href: resolveXuiUrl(xuiBaseUrl, item.href)
-    };
-  });
-}
-
-function resolveXuiUrl(xuiBaseUrl: string, href: string): string {
-  return resolveUrl(xuiBaseUrl, href);
 }

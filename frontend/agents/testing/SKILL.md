@@ -14,9 +14,11 @@ Root `docs/testing-strategy.md` emphasises behaviour over mocks for the CCD SDK.
 
 | Gate | Command / location | Intent |
 |------|--------------------|--------|
-| ui-component-lib unit/contract | `./gradlew :ui-component-lib:check` → `npm test` → `test/contract.test.mjs` | Model policy + Nunjucks HTML contracts |
+| ui-component-lib unit/contract | `./gradlew :ui-component-lib:check` → `npm test` → `test/*.test.mjs` | Model policy + Nunjucks HTML contracts |
+| ui-component-lib coverage | same `npm test` via **c8** (`--statements/lines/branches/functions 100`) on published `src/**/*.ts` | Fail the build if library TypeScript coverage drops below 100% on any metric |
 | PCS consumer render | same Gradle check (`pcsConsumerCheck`) | Real host template still renders header/footer |
 | Docweave tests | `./gradlew :docweave:check` | Editor behaviour, a11y unit coverage, package smoke |
+| Docweave coverage | follow-up (not gated yet) | Same c8 100% pattern planned for `frontend/docweave/src` |
 | CI | `ui-component-consumer-check.yml`, `docweave-check.yml` | Path-filtered PR protection |
 
 Prefer extending existing contract/a11y tests over new mock-heavy suites.

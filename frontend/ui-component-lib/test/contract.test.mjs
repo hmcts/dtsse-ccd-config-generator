@@ -211,6 +211,56 @@ test('marks the host-selected primary nav item as the current page', () => {
   assert.doesNotMatch(html, /href="\/cases"[^>]*aria-current/);
 });
 
+test('renders judicial crest and title chrome', () => {
+  const html = renderHeader(buildHeader(['caseworker-divorce-judge']));
+
+  assert.match(html, /class="xui-header xui-header--judicial"/);
+  assert.match(html, /judicial-header__logo/);
+  assert.match(html, /govuk-crest-jcm\.png/);
+  assert.match(html, /Judicial Case Manager/);
+  assert.match(html, /govuk-header__logo"><\/div>/);
+});
+
+test('renders MyHMCTS logotype chrome', () => {
+  const html = renderHeader(buildHeader(['pui-case-manager']));
+
+  assert.match(html, /class="xui-header xui-header--myhmcts"/);
+  assert.match(html, /govuk-header__logotype-text">MyHMCTS</);
+  assert.match(html, /Manage Cases/);
+});
+
+test('renders default logo chrome without crest or MyHMCTS mark', () => {
+  const html = renderHeader(buildHeader(['caseworker-civil']));
+
+  assert.match(html, /class="xui-header xui-header--default"/);
+  assert.match(html, /hmcts-header__logo/);
+  assert.doesNotMatch(html, /judicial-header__logo|MyHMCTS/);
+  assert.doesNotMatch(html, /hmcts-primary-navigation__container">\s*<div class="govuk-header__logo"/);
+});
+
+test('renders right-aligned primary navigation with current markers', () => {
+  const model = buildHeader(['pui-case-manager']);
+  model.primaryNav.rightItems = [
+    { text: 'Find case', href: '/cases/case-search', current: true }
+  ];
+
+  const html = renderHeader(model);
+
+  assert.match(html, /hmcts-primary-navigation__list--right/);
+  assert.match(
+    html,
+    /href="\/cases\/case-search" aria-current="page"/
+  );
+});
+
+test('omits account navigation and primary navigation when unsigned', () => {
+  const html = renderHeader(buildHeader([]));
+
+  assert.doesNotMatch(html, /hmcts-header__navigation/);
+  assert.doesNotMatch(html, /hmcts-primary-navigation/);
+  assert.match(html, /govuk-skip-link/);
+});
+
 test('footer HTML is byte-identical to official govukFooter output', () => {
   const model = buildFooterModel({
     xuiBaseUrl: 'https://manage-case.example'
