@@ -17,9 +17,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -164,6 +166,40 @@ class HttpDocmosisRenderServiceTest {
   }
 
   @Test
+  void missingSourceFailsWhenReadingSize() {
+    HttpDocmosisRenderService service = service(Duration.ofSeconds(5), DocmosisConnection.DEFAULT_MAX_SOURCE_BYTES);
+    DocmosisRenderException absent = catchThrowableOfType(DocmosisRenderException.class,
+        () -> service.convertToPdf(sourceDir.resolve("gone.docx"), "gone.docx", DOC));
+    assertThat(absent.isTransientFailure()).isFalse();
+    assertThat(absent.getMessage()).contains("Could not read the size");
+  }
+
+  @Test
+  void invalidMediaTypeFallsBackToOctetStreamAndQuotesAreSanitised() throws Exception {
+    Path quoted = Files.write(sourceDir.resolve("quote\".docx"), SOURCE_BYTES);
+    Path result = service(Duration.ofSeconds(10), DocmosisConnection.DEFAULT_MAX_SOURCE_BYTES)
+        .convertToPdf(quoted, "quote\".docx", "not a media type");
+    assertThat(Files.readAllBytes(result)).isEqualTo(servedPdf);
+    assertThat(requests.get(0).body())
+        .contains("Content-Type: application/octet-stream")
+        .contains("filename=\"quote%22.docx\"");
+  }
+
+  @Test
+  void nonPdfSuccessIncludesSanitisedContentType() {
+    responder.set(exchange -> {
+      exchange.getResponseHeaders().set("Content-Type",
+          "text/html; charset=utf-8 " + "A".repeat(80) + "\u0001");
+      respond(exchange, 200, "<html>nope</html>".getBytes(UTF_8));
+    });
+    DocmosisRenderException failure = catchThrowableOfType(DocmosisRenderException.class,
+        () -> service(Duration.ofSeconds(10), DocmosisConnection.DEFAULT_MAX_SOURCE_BYTES)
+            .convertToPdf(source, "letter.docx", DOC));
+    assertThat(failure.getMessage()).contains("not a PDF").contains("content-type:");
+    assertThat(failure.getMessage()).doesNotContain("\u0001");
+  }
+
+  @Test
   void stallMidBodyIsBoundedByTheReadTimeoutAndConnectionFailureIsTransient() throws Exception {
     responder.set(exchange -> {
       exchange.sendResponseHeaders(200, servedPdf.length);
@@ -187,6 +223,66 @@ class HttpDocmosisRenderServiceTest {
     assertThat(refused.isTransientFailure()).isTrue();
     assertThat(refused.getMessage()).contains("I/O error").doesNotContain(ACCESS_KEY);
     assertThat(outputDir).isEmptyDirectory();
+  }
+
+  @Test
+  void aResponsePastTheOutputCeilingIsAbandoned() throws Exception {
+    // Ceiling is max(maxSourceBytes * 4, 16MiB). Keep maxSourceBytes tiny so 16MiB is the floor.
+    long ceilingFloor = 16L * 1024 * 1024;
+    responder.set(exchange -> {
+      exchange.sendResponseHeaders(200, ceilingFloor + 1024);
+      byte[] chunk = new byte[64 * 1024];
+      Arrays.fill(chunk, (byte) 'x');
+      OutputStream out = exchange.getResponseBody();
+      long left = ceilingFloor + 1024;
+      while (left > 0) {
+        int n = (int) Math.min(chunk.length, left);
+        out.write(chunk, 0, n);
+        left -= n;
+      }
+    });
+    HttpDocmosisRenderService service = service(Duration.ofSeconds(30), 100);
+    DocmosisRenderException failure = catchThrowableOfType(DocmosisRenderException.class,
+        () -> service.convertToPdf(source, "letter.docx", DOC));
+    assertThat(failure.isTransientFailure()).isFalse();
+    assertThat(failure.getMessage()).contains("output ceiling");
+    assertThat(outputDir).isEmptyDirectory();
+  }
+
+  @Test
+  void interruptionDuringConvertIsTransient() throws Exception {
+    CountDownLatch started = new CountDownLatch(1);
+    responder.set(exchange -> {
+      started.countDown();
+      Thread.sleep(5_000);
+      respond(exchange, 200, servedPdf);
+    });
+    HttpDocmosisRenderService service = service(Duration.ofSeconds(10), DocmosisConnection.DEFAULT_MAX_SOURCE_BYTES);
+    Thread worker = new Thread(() -> {
+      DocmosisRenderException failure = catchThrowableOfType(DocmosisRenderException.class,
+          () -> service.convertToPdf(source, "letter.docx", DOC));
+      assertThat(failure.isTransientFailure()).isTrue();
+      assertThat(failure.getMessage()).contains("interrupted");
+    }, "docmosis-interrupt");
+    worker.start();
+    assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+    worker.interrupt();
+    worker.join(5_000);
+    assertThat(worker.isAlive()).isFalse();
+    assertThat(outputDir).isEmptyDirectory();
+  }
+
+  @Test
+  void unwritableOutputDirectoryFailsBeforeCallingDocmosis() throws Exception {
+    Path fileAsDir = Files.write(sourceDir.resolve("not-a-dir"), new byte[] {1});
+    HttpDocmosisRenderService service = new HttpDocmosisRenderService(
+        new DocmosisConnection(endpoint, ACCESS_KEY, Duration.ofSeconds(2), Duration.ofSeconds(5),
+            DocmosisConnection.DEFAULT_MAX_SOURCE_BYTES), fileAsDir);
+    DocmosisRenderException failure = catchThrowableOfType(DocmosisRenderException.class,
+        () -> service.convertToPdf(source, "letter.docx", DOC));
+    assertThat(failure.isTransientFailure()).isFalse();
+    assertThat(failure.getMessage()).contains("Could not create an output file");
+    assertThat(requests).isEmpty();
   }
 
   private HttpDocmosisRenderService service(Duration readTimeout, long maxSourceBytes) {

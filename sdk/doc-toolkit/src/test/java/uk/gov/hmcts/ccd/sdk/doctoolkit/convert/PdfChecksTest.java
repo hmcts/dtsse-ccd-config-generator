@@ -72,6 +72,15 @@ class PdfChecksTest {
     }
   }
 
+  @Test
+  void rejectsPasswordProtectedPdf() throws Exception {
+    Path encrypted = uk.gov.hmcts.ccd.sdk.doctoolkit.convert.testsupport.Fixtures.encryptedPdf(temp);
+    assertThatThrownBy(() -> PdfChecks.openUsablePdf(encrypted, temp))
+        .isInstanceOf(ConversionException.class)
+        .extracting(ex -> ((ConversionException) ex).reason())
+        .isEqualTo(Reason.ENCRYPTED);
+  }
+
   private Path copyFixture(String name) throws IOException {
     Path target = temp.resolve(name);
     try (InputStream in = getClass().getClassLoader().getResourceAsStream("fixtures/" + name)) {

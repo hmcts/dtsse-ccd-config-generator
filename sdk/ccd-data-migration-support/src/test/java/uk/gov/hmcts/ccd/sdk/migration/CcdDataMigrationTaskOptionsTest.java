@@ -149,6 +149,32 @@ class CcdDataMigrationTaskOptionsTest {
         .hasMessageContaining("sourceJurisdiction");
   }
 
+  @Test
+  void rejectsNegativeOffsetsAndBlankTaskName() {
+    assertThatThrownBy(() -> builder(List.of("TestCase")).caseRevisionOffset(-1).build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("caseRevisionOffset");
+    assertThatThrownBy(() -> builder(List.of("TestCase")).maxBatchesPerRun(0).build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("maxBatchesPerRun");
+    assertThatThrownBy(() -> builder(List.of("TestCase")).taskName(" ").build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("taskName");
+  }
+
+  @Test
+  void summarisesMigrationConfigAndTogglesPreload() {
+    var options = builder(List.of("Z", "A"))
+        .preloadCaseDataSync(false)
+        .caseDataSyncBatchSize(50)
+        .build();
+    assertThat(options.migrationConfigSummary())
+        .contains("sourceJurisdiction=TEST")
+        .contains("caseTypeIds=A,Z");
+    assertThat(options.preloadCaseDataSync()).isFalse();
+    assertThat(options.caseDataSyncBatchSize()).isEqualTo(50);
+  }
+
   private CcdDataMigrationTaskOptions.Builder builder(List<String> caseTypeIds) {
     return CcdDataMigrationTaskOptions.builder(caseTypeIds)
         .sourceJurisdiction("TEST");

@@ -669,6 +669,81 @@ class DocumentConverterTest {
         .hasMessageContaining("resolutionDpi");
   }
 
+  @Test
+  void printReadyLetterRejectsBlankTitleAndEmptyParts() {
+    assertThat(catchThrowableOfType(IllegalArgumentException.class,
+        () -> converter.toPrintReadyLetter(" ", List.of(PrintPart.convert(ConversionSource.of(
+            Fixtures.bmp(inputs), "photo.bmp", "image/bmp"))), PrintOptions.bulkPrint())))
+        .hasMessageContaining("title");
+    assertThat(catchThrowableOfType(IllegalArgumentException.class,
+        () -> converter.toPrintReadyLetter("Pack", List.of(), PrintOptions.bulkPrint())))
+        .hasMessageContaining("parts");
+  }
+
+  @Test
+  void anUnusableAsIsPartFailsTheLetter() throws Exception {
+    Path bad = Files.write(inputs.resolve("coversheet.pdf"), "not-a-pdf".getBytes());
+    ConversionException failure = catchThrowableOfType(ConversionException.class,
+        () -> converter.toPrintReadyLetter("Pack", List.of(
+            PrintPart.asIs(bad, "coversheet"),
+            PrintPart.convert(ConversionSource.of(Fixtures.bmp(inputs), "photo.bmp", "image/bmp"))),
+            PrintOptions.bulkPrint()));
+    assertThat(failure.reason()).isEqualTo(Reason.INVALID_CONTENT);
+    assertThat(failure.getMessage()).contains("coversheet");
+    assertThat(workDirectories()).isEmpty();
+  }
+
+  @Test
+  void unreadableSourceIsAnIoFailure() throws Exception {
+    Path locked = Files.write(inputs.resolve("locked.pdf"), Fixtures.pdfSaying("x"));
+    assertThat(locked.toFile().setReadable(false)).isTrue();
+    try {
+      ConversionException failure = catchThrowableOfType(ConversionException.class,
+          () -> converter.toPdf(ConversionSource.of(locked, "locked.pdf", "application/pdf")));
+      assertThat(failure.reason()).isEqualTo(Reason.IO_FAILURE);
+      assertThat(failure.isTransientFailure()).isTrue();
+    } finally {
+      assertThat(locked.toFile().setReadable(true)).isTrue();
+    }
+    assertThat(workDirectories()).isEmpty();
+  }
+
+  @Test
+  void unwritableTempDirectoryFailsBeforeConverting() throws Exception {
+    Path notADirectory = Files.writeString(inputs.resolve("not-a-work-dir"), "x");
+    DocumentConverter broken = DocumentConverter.builder().docmosis(docmosis)
+        .tempDirectory(notADirectory).build();
+    ConversionException failure = catchThrowableOfType(ConversionException.class,
+        () -> broken.toPdf(ConversionSource.of(Fixtures.bmp(inputs), "photo.bmp", "image/bmp")));
+    assertThat(failure.reason()).isEqualTo(Reason.IO_FAILURE);
+    assertThat(failure.getMessage()).contains("working directory");
+  }
+
+  @Test
+  void aRuntimeFailureDuringPrintIsInvalidContent() throws Exception {
+    DocumentConverter exploding = DocumentConverter.builder()
+        .docmosis((source, fileName, mediaType) -> {
+          throw new IllegalStateException("converter exploded");
+        })
+        .tempDirectory(work).build();
+    Path docx = Fixtures.text(inputs, "statement.docx", "stand-in");
+    ConversionException failure = catchThrowableOfType(ConversionException.class,
+        () -> exploding.toPrintReadyPdf(ConversionSource.of(docx, "statement.docx", DOCX),
+            PrintOptions.bulkPrint()));
+    assertThat(failure.reason()).isEqualTo(Reason.INVALID_CONTENT);
+    assertThat(failure.getMessage()).contains("IllegalStateException");
+    assertThat(workDirectories()).isEmpty();
+  }
+
+  @Test
+  void defaultTempDirectoryIsUsedWhenNotConfigured() throws Exception {
+    DocumentConverter defaults = DocumentConverter.builder().docmosis(docmosis).build();
+    try (ConvertedPdf pdf = defaults.toPdf(ConversionSource.of(
+        Fixtures.real(inputs, "one-page.pdf"), "one-page.pdf", "application/pdf"))) {
+      assertThat(pdf.pageCount()).isEqualTo(1);
+    }
+  }
+
   private ConversionException conversionFailure(ConversionSource source) {
     return catchThrowableOfType(ConversionException.class,
         () -> converter.toPrintReadyPdf(source, PrintOptions.bulkPrint()));
