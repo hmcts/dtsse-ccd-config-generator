@@ -49,7 +49,7 @@ Automated CI does **not** replace:
 3. **No-JS** check for footer and non-editor content; for the header, confirm behaviour on browsers **with** declarative Shadow DOM support, and treat lack of support as a known chrome outage unless a fallback exists.
 4. **Consumer visual check** via `./gradlew :ui-component-lib:pcsConsumerRun` when chrome CSS/markup changes (solicitor / legal-representative host path).
 5. **Forced colours / focus** smoke test when custom CSS changes.
-6. Name the **user group** under test (court staff, solicitors, citizens) and match device assumptions — see [users/SKILL.md](../users/SKILL.md).
+6. Name **internal vs external** and the audience under test (court staff, solicitors, citizens); match device assumptions — see [users/SKILL.md](../users/SKILL.md). Do not infer audience from product nicknames such as “expert UI”.
 
 Record in the PR if a manual item was skipped and why.
 
@@ -61,9 +61,9 @@ Package-specific expectations by audience:
 
 | Surface | Audience | Expectation |
 |---------|----------|-------------|
-| ui-component-lib | Court staff and solicitors / legal professionals | Evergreen desktop browsers used by XUI/MyHMCTS-style hosts; MyHMCTS guidance emphasises current Chrome/Edge for professionals |
-| Docweave editor | Court staff (judicial) | **Desktop** only per `frontend/docweave/AGENTS.md`; mobile not in scope |
-| Citizen hosts (consumers) | Citizens | Do not push desktop-only shared CSS into citizen journeys; responsive + slow-network testing required in those services |
+| ui-component-lib | Internal court staff and external solicitors / legal professionals | Evergreen browsers used by XUI/MyHMCTS-style hosts; MyHMCTS guidance emphasises current Chrome/Edge for professionals |
+| Docweave editor | Internal court staff (judicial) | **Desktop** only per `frontend/docweave/AGENTS.md`; mobile not in scope |
+| Citizen hosts (consumers) | External citizens | Do not push internal desktop-only shared CSS into citizen journeys; responsive + slow-network testing required in those services |
 | Declarative Shadow DOM header | Professional hosts | **Required** for header chrome to appear. Unsupported browsers leave `<template shadowrootmode="open">` inert — navigation, logout, and skip link are hidden, not merely unstyled. Document supported browsers; any fallback needs human approval |
 
 Do not add polyfill stacks casually — weigh weight vs audience.
@@ -74,7 +74,8 @@ Do not add polyfill stacks casually — weigh weight vs audience.
 - Updating `test-projects/pcs-frontend` gitlink without intentional consumer upgrade.
 - Assuming axe-clean means WCAG-complete.
 - Assuming `accessibility.test.ts` or the playground is axe-covered — check the actual gate.
-- Testing only court-staff desktops when the change affects solicitor or citizen journeys.
+- Testing only internal desktops when the change affects external solicitor or citizen journeys.
+- Using “expert” or an “expert UI” label instead of internal/external to decide device support.
 
 ## References
 

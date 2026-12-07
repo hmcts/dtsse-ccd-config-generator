@@ -19,15 +19,15 @@ Docweave also has a package-local note at `frontend/docweave/AGENTS.md` (judicia
 
 ## Who the users are (mandatory distinction)
 
-HMCTS frontends serve **different user groups** with different device control and inclusion risk. Always name the audience before changing UI behaviour. Full detail: [agents/users/SKILL.md](agents/users/SKILL.md).
+The primary split is **internal vs external**: can HMCTS **predict and control the hardware**? Do **not** use “expert” as the boundary — solicitors are professional but external, and product names like “expert UI” are surfaces, not audience types (external users may use professional and public-facing UIs). Full detail: [agents/users/SKILL.md](agents/users/SKILL.md).
 
-| Group | Who | Environment | Frontend implication |
-|-------|-----|-------------|----------------------|
-| **Court staff** (internal) | Judges, caseworkers, court and tribunal staff | Prescribed / managed devices and networks in the court system | Desktop-first products are sometimes appropriate (Docweave judicial editing); still meet WCAG 2.2 AA and keyboard/AT needs |
-| **Solicitors and legal professionals** (external) | Solicitors, legal representatives, organisation case managers (for example MyHMCTS) | Their own devices and organisation IT | Expert / power users, not HMCTS-managed estate; design for corporate browsers, firewalls, and varied desktops — not citizen mobiles by default, but not court-locked hardware either |
-| **Citizens** (external public) | Litigants in person and other members of the public | Any device, connection speed, and accessibility need | Strictest progressive enhancement, performance, and responsive bar; never export court-staff desktop constraints into citizen journeys |
+| Audience | Internal / external | Who | Frontend implication |
+|----------|---------------------|-----|----------------------|
+| **Court staff** | Internal | Judges, caseworkers, court and tribunal staff | Managed estate devices; desktop-first products can be deliberate (Docweave); still WCAG 2.2 AA and keyboard/AT |
+| **Solicitors and legal professionals** | External | Solicitors, legal representatives, organisation case managers (for example MyHMCTS) | Own / firm devices and IT — not HMCTS-controlled; design for corporate browsers and firewalls; may use professional **and** public-facing UIs |
+| **Citizens** | External | Litigants in person and other members of the public | Any device, connection, and accessibility need; strictest progressive enhancement and performance bar |
 
-`ui-component-lib` primarily serves court staff and solicitors via professional hosts. Docweave editing is court-staff (judicial) desktop. Shared CSS/JS must not impose those constraints on citizen surfaces in consuming services.
+Never export **internal** desktop constraints into **external** journeys. `ui-component-lib` serves internal court staff and external solicitors via professional hosts; Docweave editing is internal (judicial) desktop.
 
 ## Non-negotiable requirements
 
@@ -100,7 +100,7 @@ Load only the skill that matches the task:
 
 | When working on… | Read |
 |------------------|------|
-| Court staff vs solicitors vs citizens | [agents/users/SKILL.md](agents/users/SKILL.md) |
+| Internal vs external audiences (court staff, solicitors, citizens) | [agents/users/SKILL.md](agents/users/SKILL.md) |
 | Package layout, SSR, Nunjucks, consumers | [agents/architecture/SKILL.md](agents/architecture/SKILL.md) |
 | GOV.UK Frontend, Design System, semantic HTML, CSS | [agents/govuk-and-markup/SKILL.md](agents/govuk-and-markup/SKILL.md) |
 | Progressive enhancement, client JS, forms | [agents/progressive-enhancement/SKILL.md](agents/progressive-enhancement/SKILL.md) |
@@ -125,7 +125,7 @@ Do not treat current code as best practice solely because it ships. Documented g
 
 ## Verification checklist (every frontend change)
 
-- [ ] Named user group(s): court staff, solicitors/legal professionals, and/or citizens
+- [ ] Named audience: internal vs external, then court staff / solicitors / citizens as needed
 - [ ] Still SSR-friendly (Nunjucks or `renderHtml` / static HTML where applicable)
 - [ ] No new frontend application framework or SPA router
 - [ ] GOV.UK component preferred over bespoke control

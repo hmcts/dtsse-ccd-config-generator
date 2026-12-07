@@ -76,7 +76,7 @@ Audience: **court staff** (judicial desktop) per `frontend/docweave/AGENTS.md` a
 ### Known demo gaps
 
 - `examples/court-order/views/index.njk` uses `<form id="order-form" novalidate>` and is a client-driven playground, not a POST journey. **Do not copy `novalidate` or the playground form shape into production hosts.**
-- Prefer the “Preferred production pattern” above for solicitors’ and citizens’ transactional services; Docweave editing remains the scoped JS exception for court-staff authoring.
+- Prefer the “Preferred production pattern” above for **external** transactional services (solicitors and citizens); Docweave editing remains the scoped JS exception for **internal** court-staff authoring.
 
 ## Resilience checks
 

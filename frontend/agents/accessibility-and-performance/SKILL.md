@@ -18,15 +18,15 @@ Using GOV.UK Frontend helps, but custom chrome (XUI header) and Docweave’s edi
 
 ## Audience changes the performance bar (not the WCAG bar)
 
-WCAG 2.2 AA applies to every group. Device and network assumptions do not:
+WCAG 2.2 AA applies to everyone. Device assumptions follow **internal vs external** (hardware HMCTS can control), not whether someone is an “expert”:
 
-| Group | Accessibility | Performance / device |
-|-------|---------------|----------------------|
-| Court staff | Full AT/keyboard support on managed desktops | Desktop-first products may be approved (Docweave) |
-| Solicitors / legal professionals | Same WCAG bar; corporate AT still occurs | Own devices; design for locked-down evergreen browsers and variable corporate networks |
-| Citizens | Same WCAG bar; widest AT diversity | Strictest performance and responsive expectations |
+| Audience | Accessibility | Performance / device |
+|----------|---------------|----------------------|
+| Court staff (internal) | Full AT/keyboard support on managed desktops | Desktop-first products may be approved (Docweave) |
+| Solicitors / legal professionals (external) | Same WCAG bar; corporate AT still occurs | Own / firm devices; locked-down browsers and variable networks |
+| Citizens (external) | Same WCAG bar; widest AT diversity | Strictest performance and responsive expectations |
 
-See [users/SKILL.md](../users/SKILL.md). Never weaken citizen-facing resilience because a related professional tool is desktop-only.
+See [users/SKILL.md](../users/SKILL.md). Never weaken **external** resilience because an **internal** tool is desktop-only.
 
 ## Inclusive design principles for this codebase
 

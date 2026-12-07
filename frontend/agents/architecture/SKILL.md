@@ -13,7 +13,7 @@ description: >-
 
 Apply when changing layout under `frontend/`, package exports, Nunjucks macros, model builders, or how PCS/other hosts consume the libraries.
 
-Audience first: decide whether the change serves **court staff**, **solicitors/legal professionals**, **citizens**, or a mix — see [users/SKILL.md](../users/SKILL.md). Host apps may follow HMCTS citizen-SSR vs professional-SPA conventions; code in `frontend/` stays Nunjucks SSR libraries without application frameworks.
+Audience first: **internal vs external** (can HMCTS control the hardware?), then court staff / solicitors / citizens — see [users/SKILL.md](../users/SKILL.md). Do not treat “expert UI” as a user type. Host apps may follow HMCTS citizen-SSR vs professional-SPA conventions; code in `frontend/` stays Nunjucks SSR libraries without application frameworks.
 
 ## Package map
 
