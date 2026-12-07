@@ -1,10 +1,10 @@
 ---
 name: frontend-architecture
 description: >-
-  SSR-first architecture for HMCTS frontend packages (ui-component-lib and
-  Docweave): Nunjucks layouts, model builders, consumer integration, and
-  what not to rewrite. Use when changing package structure, templates,
-  Express demos, or host integration.
+  Architecture for HMCTS frontend packages (ui-component-lib and Docweave):
+  Nunjucks library contracts, model builders, consumer integration, and what
+  not to rewrite. Use when changing package structure, templates, Express
+  demos, or host integration.
 ---
 
 # Service architecture and application structure
@@ -13,7 +13,7 @@ description: >-
 
 Apply when changing layout under `frontend/`, package exports, Nunjucks macros, model builders, or how PCS/other hosts consume the libraries.
 
-Audience first: **internal vs external** (can HMCTS control the hardware?), then court staff / solicitors / citizens — see [users/SKILL.md](../users/SKILL.md). Do not treat “expert UI” as a user type. Host apps may follow HMCTS citizen-SSR vs professional-SPA conventions; code in `frontend/` stays Nunjucks SSR libraries without application frameworks.
+Audience first: **internal vs external** (can HMCTS control the hardware?), then court staff / solicitors / citizens — see [users/SKILL.md](../users/SKILL.md). Do not treat “expert UI” as a user type. Host apps may follow HMCTS citizen-SSR vs professional-SPA conventions. Code in `frontend/` stays **Nunjucks libraries without application frameworks**; that package contract is separate from whether a staff host page must work without JavaScript.
 
 ## Package map
 
@@ -39,9 +39,14 @@ frontend/
 
 Gradle modules: `:ui-component-lib`, `:docweave` (see root `settings.gradle`).
 
-## SSR model
+## Rendering model
 
-**Mandatory:** pages and shared chrome are rendered on the server with Nunjucks.
+**Package contract (preserve):** `ui-component-lib` and Docweave demos ship **Nunjucks** macros/templates and model builders. Do not rewrite those libraries onto a frontend application framework or replace their published Nunjucks contracts with client-only templating.
+
+**Host pages (audience-scoped):**
+
+- **Citizen-facing / public-facing** hosts: server-render pages, chrome, and form controls with Nunjucks (or equivalent HTML) so core journeys work without client JavaScript.
+- **Staff / judicial** hosts and **solicitor professional UIs** (ExUI / MyHMCTS-style, including Docweave): may rely on JavaScript. Prefer reusing the Nunjucks chrome libraries where they fit; do not invent a no-JS page fallback for those surfaces.
 
 ### ui-component-lib pattern (approved)
 
@@ -67,7 +72,7 @@ Evidence: `frontend/ui-component-lib/README.md`, consumer check in `frontend/ui-
 
 - Demo app: `examples/court-order/server/app.ts` configures Nunjucks with GOV.UK Frontend `dist` on the search path and extends `govuk/template.njk`.
 - Library can serialise review HTML without a DOM via `renderHtml(snapshot)` (`architecture.md`).
-- Editor mount is a progressive layer on a server-rendered page (`views/index.njk`).
+- Demo mounts the editor on a Nunjucks page (`views/index.njk`); production Docweave hosts may rely on JavaScript and need no no-JS path.
 
 ## Routing, controllers, middleware
 
@@ -78,7 +83,7 @@ These packages are libraries, not full casework apps:
 | Demo HTTP routes | `docweave/examples/court-order/server/app.ts` | Keep demos thin; disable `x-powered-by`; static GOV.UK assets from `govuk-frontend` |
 | Template search API | `docweave/src/templates/express.ts` | JSON API for template proxy — not a substitute for HTML forms |
 | Session / auth | Host services (e.g. PCS); demo has `local-auth.ts` | Do not invent auth inside ui-component-lib |
-| Form posts | Host / demo | Prefer standard form POST + SSR error pages over XHR-only submits |
+| Form posts | Host / demo | For **citizen / public-facing** hosts: prefer standard form POST + SSR error pages over XHR-only submits. Docweave, staff-only, and solicitor professional UIs (ExUI) have no no-JS POST requirement |
 
 ## Established decisions (preserve until approved otherwise)
 

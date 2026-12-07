@@ -46,7 +46,7 @@ Automated CI does **not** replace:
 
 1. **Keyboard-only** walkthrough of header, footer, and editor.
 2. **Screen reader** spot check (VoiceOver on macOS is typical for local HMCTS frontend work).
-3. **No-JS** check for footer and non-editor content; for the header, confirm behaviour on browsers **with** declarative Shadow DOM support, and treat lack of support as a known chrome outage unless a fallback exists.
+3. **No-JS** check **only for citizen / public-facing surfaces** (core journey without client JavaScript). Do **not** require a no-JS pass for Docweave, staff chrome, or solicitor **professional UI** (ExUI) — there is no no-JS expectation there.
 4. **Consumer visual check** via `./gradlew :ui-component-lib:pcsConsumerRun` when chrome CSS/markup changes (solicitor / legal-representative host path).
 5. **Forced colours / focus** smoke test when custom CSS changes.
 6. Name **internal vs external** and the audience under test (court staff, solicitors, citizens); match device assumptions — see [users/SKILL.md](../users/SKILL.md). Do not infer audience from product nicknames such as “expert UI”.
@@ -64,7 +64,7 @@ Package-specific expectations by audience:
 | ui-component-lib | Internal court staff and external solicitors / legal professionals | Evergreen browsers used by XUI/MyHMCTS-style hosts; MyHMCTS guidance emphasises current Chrome/Edge for professionals |
 | Docweave editor | Internal court staff (judicial) | **Desktop** only per `frontend/docweave/AGENTS.md`; mobile not in scope |
 | Citizen hosts (consumers) | External citizens | Do not push internal desktop-only shared CSS into citizen journeys; responsive + slow-network testing required in those services |
-| Declarative Shadow DOM header | Professional hosts | **Required** for header chrome to appear. Unsupported browsers leave `<template shadowrootmode="open">` inert — navigation, logout, and skip link are hidden, not merely unstyled. Document supported browsers; any fallback needs human approval |
+| Declarative Shadow DOM header | Professional hosts | **Browser requirement** — supported in current Chrome, Edge, Firefox, and Safari (HMCTS support list). Unsupported browsers leave `<template shadowrootmode="open">` inert — navigation, logout, and skip link are hidden, not merely unstyled. Do **not** build a fallback |
 
 Do not add polyfill stacks casually — weigh weight vs audience.
 

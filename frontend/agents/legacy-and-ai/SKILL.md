@@ -33,7 +33,7 @@ description: >-
 
 - Public macro/model API breaks for hosts.
 - User-facing copy changes (footer, skip link, judicial wording).
-- Changing no-JS expectations for Docweave.
+- Introducing a no-JS path for Docweave (there is none today — JS authoring on court devices is by design).
 - Introducing any frontend application framework or SPA routing.
 - Broad responsive redesign of judicial desktop chrome.
 - Dependency majors for `govuk-frontend` or ProseMirror.
@@ -56,7 +56,7 @@ Follow the [AI Playbook for the UK Government](https://www.gov.uk/government/pub
 ### Agents must not
 
 - Rewrite Docweave onto React/Vue/Angular/Svelte.
-- Replace Nunjucks SSR with client-only rendering.
+- Replace published Nunjucks library contracts (macros, model builders, demo templates) with client-only templating or a frontend framework. Staff/judicial **host pages** may still rely on JavaScript — that is not the same as rewriting these packages.
 - Invent product policy (which roles see which nav).
 - Claim WCAG conformance without stating what was actually tested.
 - Bypass CI or weaken axe/contract assertions to make a change pass.

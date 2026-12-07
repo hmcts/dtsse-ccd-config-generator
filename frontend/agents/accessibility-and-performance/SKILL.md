@@ -23,7 +23,7 @@ WCAG 2.2 AA applies to everyone. Device assumptions follow **internal vs externa
 | Audience | Accessibility | Performance / device |
 |----------|---------------|----------------------|
 | Court staff (internal) | Full AT/keyboard support on managed desktops | Desktop-first products may be approved (Docweave) |
-| Solicitors / legal professionals (external) | Same WCAG bar; corporate AT still occurs | Own / firm devices; locked-down browsers and variable networks |
+| Solicitors / legal professionals (external) | Same WCAG bar; corporate AT still occurs | Own / firm devices; professional UI (ExUI) may require JS; public-facing journeys use the citizen PE bar |
 | Citizens (external) | Same WCAG bar; widest AT diversity | Strictest performance and responsive expectations |
 
 See [users/SKILL.md](../users/SKILL.md). Never weaken **external** resilience because an **internal** tool is desktop-only.
@@ -39,11 +39,10 @@ See [users/SKILL.md](../users/SKILL.md). Never weaken **external** resilience be
 
 ### Docweave-specific context
 
-`frontend/docweave/AGENTS.md` states the editor is for **court staff** (judicial) desktop users; mobile is not required. Still:
+`frontend/docweave/AGENTS.md` states the editor is for **court staff** (judicial) desktop users; **mobile support is not required**. Still:
 
 - Meet WCAG for desktop browsers and AT combinations used by judges and court staff.
-- Do not remove responsive-friendly GOV.UK patterns from demos without cause.
-- Zoom and text resize still apply on desktop.
+- The editor must remain usable at **400% browser zoom on desktop** (WCAG reflow) — that is the requirement, not a mobile layout.
 - Do not treat this product constraint as a template for solicitors’ or citizens’ UIs.
 
 ### ui-component-lib-specific risks
@@ -86,7 +85,7 @@ Manual (human required for release-quality chrome/editor changes):
 - Keyboard-only pass of header, footer, and editor.
 - Screen reader spot-check of facts, announcements, and dialog help.
 - Forced colours / high contrast smoke check where custom CSS is added.
-- Zoom to 200% on desktop for Docweave demos and consumer pages.
+- Zoom to **400%** on desktop for Docweave demos (WCAG reflow); smoke-check consumer chrome at high zoom where practical.
 
 ## Verification (performance)
 
