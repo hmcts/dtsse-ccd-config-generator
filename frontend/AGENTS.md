@@ -79,14 +79,18 @@ Accessibility, web performance, and (for citizen surfaces) SSR / progressive enh
 From the repository root:
 
 ```bash
-# UI component library (unit + PCS consumer template render)
+# UI component library (Oxlint + unit + PCS consumer template render)
 ./gradlew :ui-component-lib:check
 
 # Optional: run disposable PCS with the packed library
 ./gradlew :ui-component-lib:pcsConsumerRun
 
-# Docweave library tests
+# Docweave library tests (includes Oxlint)
 ./gradlew :docweave:check
+
+# Lint only (from each package)
+cd frontend/ui-component-lib && npm run lint
+cd frontend/docweave && npm run lint
 
 # Docweave interactive demo (from package)
 cd frontend/docweave && npm ci && npm run dev
