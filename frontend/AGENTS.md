@@ -37,12 +37,13 @@ These apply to all new frontend work unless a documented exception already exist
 2. **Progressive enhancement** for **citizen-facing** journeys — core citizen journeys must work without client-side JavaScript. See [progressive enhancement](https://www.gov.uk/service-manual/technology/using-progressive-enhancement). **No no-JS expectation** for staff/judicial products or for solicitors in the professional UI (ExUI already requires JavaScript). When solicitors use a **public-facing / citizen** journey, apply the citizen bar. Accessibility regulations still apply to everyone; they do not require professional or internal products to work without JavaScript.
 3. **Accessibility** — meet [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/) and [public sector accessibility requirements](https://www.gov.uk/guidance/accessibility-requirements-for-public-sector-websites-and-apps). This bar applies to **everyone** (internal and external).
 4. **Web performance** as a usability, accessibility, and digital inclusion concern — not an afterthought.
-5. **Correct GOV.UK Frontend / Design System** usage: prefer official components, styles, and patterns over bespoke copies. See [GOV.UK Design System](https://design-system.service.gov.uk/) and [GOV.UK Frontend](https://frontend.design-system.service.gov.uk/).
-6. **Native HTML, CSS, and JavaScript** wherever possible.
-7. **Minimal client-side JavaScript** and no unnecessary dependencies.
-8. **No frontend application frameworks** — do not introduce React, Angular, Vue, Svelte, or similar.
-9. **No `!important` in CSS** — it is a code smell. Resolve clashes with standard CSS specificity (and, where needed, more specific selectors), not by escalating with `!important`.
-10. **GOV.UK / host CSS overrides live in a dedicated `govuk-overrides` CSS or SCSS file** (for example `govuk-overrides.css` / `govuk-overrides.scss`). Do not scatter override rules across component stylesheets. That overrides file must be loaded **last** in the CSS cascade so it wins over GOV.UK Frontend and other package styles when intentional clashes need resolving.
+5. **GOV.UK Frontend Nunjucks macros first** — the vast majority of HTML for Design System components must come from official `govuk-frontend` Nunjucks macros (for example `{% from "govuk/components/button/macro.njk" import govukButton %}`), not hand-written or AI-authored HTML that only looks like GOV.UK. Thin wrappers / composers around those macros are fine (for example `hmctsUiFooter` → `govukFooter`, or `hmctsXuiHeader` composing official macros); forked or reinvented component markup is not, unless a documented exception already exists and human approval is recorded. See [Use Nunjucks](https://frontend.design-system.service.gov.uk/use-nunjucks/), [GOV.UK Design System](https://design-system.service.gov.uk/), and [GOV.UK Frontend](https://frontend.design-system.service.gov.uk/).
+6. **Correct GOV.UK Frontend / Design System** usage: prefer official components, styles, and patterns over bespoke copies. When a Design System component exists, call its macro; do not rebuild it from scratch.
+7. **Native HTML, CSS, and JavaScript** wherever possible — for structure that is *not* a Design System component (landmarks, page scaffolding, semantic prose). Do not use this as a licence to reinvent GOV.UK components.
+8. **Minimal client-side JavaScript** and no unnecessary dependencies.
+9. **No frontend application frameworks** — do not introduce React, Angular, Vue, Svelte, or similar.
+10. **No `!important` in CSS** — it is a code smell. Resolve clashes with standard CSS specificity (and, where needed, more specific selectors), not by escalating with `!important`.
+11. **GOV.UK / host CSS overrides live in a dedicated `govuk-overrides` CSS or SCSS file** (for example `govuk-overrides.css` / `govuk-overrides.scss`). Do not scatter override rules across component stylesheets. That overrides file must be loaded **last** in the CSS cascade so it wins over GOV.UK Frontend and other package styles when intentional clashes need resolving.
 
 Accessibility, web performance, and (for citizen surfaces) SSR / progressive enhancement take priority over visual polish or developer convenience.
 
@@ -68,11 +69,12 @@ Accessibility, web performance, and (for citizen surfaces) SSR / progressive enh
 
 1. Read existing architecture and neighbouring code before changing behaviour.
 2. Preserve user journeys and public package APIs unless the change is intentional and tested.
-3. Prefer GOV.UK components over bespoke markup/CSS/JS.
-4. Improve related legacy code incrementally while touching it; do not drive-by rewrite.
-5. Remove unnecessary JavaScript, CSS, and dependencies when safe.
-6. Do not introduce SPA routing, CSS-in-JS, or frontend application frameworks. Keep published Nunjucks chrome/library contracts. Do not replace **citizen** forms with client-only rendering; staff/judicial hosts and solicitor professional UIs may rely on JavaScript.
-7. Flag improvements that need product, accessibility, or architectural approval — do not silently change shared chrome used by multiple services.
+3. Generate Design System UI from official GOV.UK Frontend Nunjucks macros. Do not invent parallel HTML/CSS/JS for buttons, inputs, error summaries, footers, and other Design System components — that drifts from upstream, complicates `govuk-frontend` upgrades, and risks accessibility regressions.
+4. Prefer GOV.UK styles and patterns over bespoke copies; wrap macros when hosts need thin product-specific defaults (as with `hmctsUiFooter` → `govukFooter`).
+5. Improve related legacy code incrementally while touching it; do not drive-by rewrite.
+6. Remove unnecessary JavaScript, CSS, and dependencies when safe.
+7. Do not introduce SPA routing, CSS-in-JS, or frontend application frameworks. Keep published Nunjucks chrome/library contracts. Do not replace **citizen** forms with client-only rendering; staff/judicial hosts and solicitor professional UIs may rely on JavaScript.
+8. Flag improvements that need product, accessibility, or architectural approval — do not silently change shared chrome used by multiple services.
 
 ## Commands
 
@@ -133,7 +135,8 @@ Do not treat current code as best practice solely because it ships. Documented g
 - [ ] Named audience: internal vs external, then court staff / solicitors / citizens as needed; for solicitors, named **surface** (professional UI vs public-facing)
 - [ ] Citizen / public-facing surfaces: SSR-friendly and no-JS core journey preserved where applicable; staff/judicial and solicitor professional UIs: WCAG 2.2 AA without inventing a no-JS path
 - [ ] No new frontend application framework or SPA router
-- [ ] GOV.UK component preferred over bespoke control
+- [ ] Design System components rendered via official GOV.UK Frontend Nunjucks macros (not AI/hand-written lookalike HTML), unless a documented exception applies
+- [ ] No new bespoke CSS/JS that duplicates what the macro + `govuk-frontend` already provide
 - [ ] Keyboard and screen-reader paths considered; colour is not the only cue
 - [ ] No unnecessary JS/CSS/dependency added
 - [ ] No `!important` in CSS; specificity used instead

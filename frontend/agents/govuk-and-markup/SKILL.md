@@ -11,8 +11,19 @@ description: >-
 ## Requirements
 
 - **Mandatory:** meet public sector accessibility duties; prefer Design System components that already target WCAG 2.2 AA.
-- **Recommended:** use official Nunjucks macros from `govuk-frontend` rather than hand-copied HTML/CSS.
+- **Mandatory:** render Design System components with official Nunjucks macros from `govuk-frontend`. Do **not** hand-write or AI-author lookalike HTML/CSS for buttons, inputs, error summaries, footers, headers, service navigation, phase banners, and other Design System components. Thin wrappers / composers that call those macros are allowed (for example `hmctsUiFooter` → `govukFooter`, or `hmctsXuiHeader` composing official macros); reinvented component markup is not.
+- **Recommended:** keep host Sass/`govuk-frontend` peer wiring current so macro output stays styled by the package version you depend on.
 - **Experimental:** Design System discussions and roadmap items — do not ship speculative markup without human approval.
+
+### Why macros, not custom HTML
+
+Custom or AI-generated “GOV.UK-looking” HTML:
+
+- drifts from upstream and makes future `govuk-frontend` upgrades harder and riskier
+- can miss accessibility behaviours the macros already encode (labels, error linking, ARIA, focus order)
+- encourages duplicate CSS and inconsistent class names across packages
+- breaks or weakens fixture parity checks against official component HTML
+- increases review burden: every invented fragment must be re-validated instead of trusting maintained macros
 
 ## Approved patterns in this repository
 
@@ -83,7 +94,9 @@ Fixtures live under `node_modules/govuk-frontend/dist/govuk/components/<name>/fi
 
 ## Common pitfalls
 
-- Copy-pasting outdated GOV.UK HTML from blogs instead of current macros.
+- Asking an AI (or a human) to invent GOV.UK-looking HTML instead of importing the current macro.
+- Copy-pasting outdated GOV.UK HTML from blogs, ChatGPT snippets, or old PRs instead of current macros.
+- Shipping a partial recreation of a component (missing hint/error markup, wrong `id`/`for` wiring, or incomplete ARIA).
 - Styling focus outlines away on interactive chrome.
 - Adding `target="_blank"` without warning text and `rel="noopener noreferrer"`.
 - Reintroducing bespoke header markup instead of the official GOV.UK macros.
