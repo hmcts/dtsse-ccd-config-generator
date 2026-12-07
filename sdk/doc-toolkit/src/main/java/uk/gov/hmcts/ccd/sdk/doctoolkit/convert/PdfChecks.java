@@ -23,8 +23,9 @@ final class PdfChecks {
   }
 
   /**
-   * Requires a {@code %PDF-} signature in the first kilobyte, a parseable unencrypted document,
-   * and at least one page.
+   * Requires a {@code %PDF-} signature in the first kilobyte, a parseable document that opens
+   * without a password, and at least one page. A document its author only restricted, such as
+   * against editing or copying, is encrypted but opens without one, so it is usable.
    *
    * @param scratchDirectory where PDFBox may spill parsed content
    * @return the page count
@@ -60,9 +61,6 @@ final class PdfChecks {
           "The PDF is corrupt or unreadable: it could not be parsed", e);
     }
     try {
-      if (document.isEncrypted()) {
-        throw new ConversionException(Reason.ENCRYPTED, "The PDF is encrypted");
-      }
       if (document.getNumberOfPages() == 0) {
         throw new ConversionException(Reason.INVALID_CONTENT, "The PDF has no pages");
       }
