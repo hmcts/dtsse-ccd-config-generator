@@ -24,21 +24,24 @@ Government services must follow [progressive enhancement](https://www.gov.uk/ser
 
 ### ui-component-lib — HTML-first (compliant target)
 
-- Header and footer are complete in the HTML response.
-- No package JavaScript is required for basic navigation links to work.
-- Declarative Shadow DOM (`shadowrootmode="open"`) is markup, not a client framework. Browsers that lack declarative Shadow DOM degrade encapsulation; do not “fix” that with a SPA.
+- Footer markup is complete in the HTML response and needs no package JavaScript for links to work.
+- Header markup is also server-rendered, but it uses **declarative Shadow DOM** (`shadowrootmode="open"`). That is markup, not a client framework — do not “fix” it with a SPA.
+- **Browser-support gap:** in browsers without declarative Shadow DOM, the header’s `<template>` stays inert. Navigation, logout, and the skip link are **not shown** — this is failure of the chrome, not a mild loss of style encapsulation. Treat declarative Shadow DOM support as required for header hosts, or land an approved fallback (human decision). See also [testing/SKILL.md](../testing/SKILL.md).
 
 ### Docweave — scoped JavaScript exception
 
 | Layer | Without JS | With JS |
 |-------|------------|---------|
-| Host page / GOV.UK form controls | Visible and submittable as ordinary HTML (demo uses Nunjucks macros) | Editor enhances the page |
+| Production host pages / form controls | Should remain visible and submittable as ordinary HTML (POST + server validation) | Editor enhances the page |
+| Court-order **playground** demo | Controls render as HTML, but the demo is **not** a working no-JS submission path | Order generation and reconciliation run in `examples/court-order/main.ts` |
 | Document editing surface | Not editable interactively | ProseMirror editor |
 | Review / persistence | `renderHtml` / `renderText` / snapshot APIs on server | Live reconciliation in the browser |
 
-Treat the editor as an **island of enhancement**, not a reason to make the whole service client-rendered. Keep generating and reviewing documents possible through server-side APIs.
+Treat the editor as an **island of enhancement**, not a reason to make the whole service client-rendered. Keep generating and reviewing documents possible through server-side APIs in production hosts.
 
-Judicial desktop context: `frontend/docweave/AGENTS.md`. Still design keyboard and AT support; do not equate “desktop only” with “mouse only”.
+**Playground caveat:** `examples/court-order/views/index.njk` has no submit button, no form `method`/`action`, and `server/app.ts` has no order POST handler. Do **not** copy the playground as a functional HTML fallback example.
+
+Audience: **court staff** (judicial desktop) per `frontend/docweave/AGENTS.md` and [users/SKILL.md](../users/SKILL.md). Still design keyboard and AT support; do not equate “desktop only” with “mouse only”.
 
 ## Client-side JavaScript rules
 
@@ -70,15 +73,16 @@ Judicial desktop context: `frontend/docweave/AGENTS.md`. Still design keyboard a
 2. Re-render with [error summary](https://design-system.service.gov.uk/components/error-summary/) and per-field errors.
 3. Associate errors with inputs (`aria-describedby`); move focus to the summary on error.
 
-### Known demo gap
+### Known demo gaps
 
-`examples/court-order/views/index.njk` uses `<form id="order-form" novalidate>`. That disables browser validation for the playground. **Do not copy `novalidate` into production hosts** unless you replace it with equivalent accessible validation.
+- `examples/court-order/views/index.njk` uses `<form id="order-form" novalidate>` and is a client-driven playground, not a POST journey. **Do not copy `novalidate` or the playground form shape into production hosts.**
+- Prefer the “Preferred production pattern” above for solicitors’ and citizens’ transactional services; Docweave editing remains the scoped JS exception for court-staff authoring.
 
 ## Resilience checks
 
 Before merging JS that users depend on:
 
-- Disable JavaScript and confirm chrome links and non-editor tasks still work.
+- Disable JavaScript and confirm chrome links and non-editor tasks still work (footer always; header only in browsers that support declarative Shadow DOM).
 - Confirm a thrown error in one module cannot blank the entire page.
 - Confirm Tab order escapes the Docweave surface (see architecture: refused indents must not trap focus).
 

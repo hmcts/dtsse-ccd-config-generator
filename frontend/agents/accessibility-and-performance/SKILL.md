@@ -16,6 +16,18 @@ description: >-
 
 Using GOV.UK Frontend helps, but custom chrome (XUI header) and Docweave’s editor are **service-owned** accessibility surfaces.
 
+## Audience changes the performance bar (not the WCAG bar)
+
+WCAG 2.2 AA applies to every group. Device and network assumptions do not:
+
+| Group | Accessibility | Performance / device |
+|-------|---------------|----------------------|
+| Court staff | Full AT/keyboard support on managed desktops | Desktop-first products may be approved (Docweave) |
+| Solicitors / legal professionals | Same WCAG bar; corporate AT still occurs | Own devices; design for locked-down evergreen browsers and variable corporate networks |
+| Citizens | Same WCAG bar; widest AT diversity | Strictest performance and responsive expectations |
+
+See [users/SKILL.md](../users/SKILL.md). Never weaken citizen-facing resilience because a related professional tool is desktop-only.
+
 ## Inclusive design principles for this codebase
 
 1. **Do not convey meaning by colour alone** — Docweave marks inserted/modified clauses with visually hidden text as well as styling (`architecture.md`).
@@ -27,11 +39,12 @@ Using GOV.UK Frontend helps, but custom chrome (XUI header) and Docweave’s edi
 
 ### Docweave-specific context
 
-`frontend/docweave/AGENTS.md` states the editor is for judicial desktop users; mobile is not required. Still:
+`frontend/docweave/AGENTS.md` states the editor is for **court staff** (judicial) desktop users; mobile is not required. Still:
 
-- Meet WCAG for desktop browsers and AT combinations used by judges.
+- Meet WCAG for desktop browsers and AT combinations used by judges and court staff.
 - Do not remove responsive-friendly GOV.UK patterns from demos without cause.
 - Zoom and text resize still apply on desktop.
+- Do not treat this product constraint as a template for solicitors’ or citizens’ UIs.
 
 ### ui-component-lib-specific risks
 
@@ -63,8 +76,10 @@ Docweave’s ProseMirror stack is inherently heavier than chrome components. Con
 
 Automated (already in tree):
 
-- Docweave docs/demo paths run axe-core (`test/accessibility.test.ts` and interactive docs guidance in `architecture.md`).
-- Prefer extending those tests when changing editor ARIA or toolbar markup.
+- `test/accessibility.test.ts` — **DOM / behaviour assertions** for editor accessibility (roles, keyboard, announcements). It does **not** run axe-core.
+- axe-core gates today: `test/demo/docs.test.ts` (interactive documentation sections with editors mounted, plus shortcut help) and `test/template-dialog.test.ts` (template date dialog states).
+- The **court-order playground** is **not** covered by those axe scans. Playground markup/ARIA changes need new axe coverage or explicit manual testing — do not assume they are already protected.
+- Prefer extending the matching gate when changing editor ARIA, toolbar markup, docs, or dialogs.
 
 Manual (human required for release-quality chrome/editor changes):
 

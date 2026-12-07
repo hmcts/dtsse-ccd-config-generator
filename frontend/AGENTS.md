@@ -17,6 +17,18 @@ Root `AGENTS.md` covers the CCD SDK and Java tooling. Prefer this file and `fron
 
 Docweave also has a package-local note at `frontend/docweave/AGENTS.md` (judicial desktop context). Do not contradict it.
 
+## Who the users are (mandatory distinction)
+
+HMCTS frontends serve **different user groups** with different device control and inclusion risk. Always name the audience before changing UI behaviour. Full detail: [agents/users/SKILL.md](agents/users/SKILL.md).
+
+| Group | Who | Environment | Frontend implication |
+|-------|-----|-------------|----------------------|
+| **Court staff** (internal) | Judges, caseworkers, court and tribunal staff | Prescribed / managed devices and networks in the court system | Desktop-first products are sometimes appropriate (Docweave judicial editing); still meet WCAG 2.2 AA and keyboard/AT needs |
+| **Solicitors and legal professionals** (external) | Solicitors, legal representatives, organisation case managers (for example MyHMCTS) | Their own devices and organisation IT | Expert / power users, not HMCTS-managed estate; design for corporate browsers, firewalls, and varied desktops — not citizen mobiles by default, but not court-locked hardware either |
+| **Citizens** (external public) | Litigants in person and other members of the public | Any device, connection speed, and accessibility need | Strictest progressive enhancement, performance, and responsive bar; never export court-staff desktop constraints into citizen journeys |
+
+`ui-component-lib` primarily serves court staff and solicitors via professional hosts. Docweave editing is court-staff (judicial) desktop. Shared CSS/JS must not impose those constraints on citizen surfaces in consuming services.
+
 ## Non-negotiable requirements
 
 These apply to all new frontend work unless a documented exception already exists and human approval is recorded:
@@ -38,7 +50,7 @@ SSR, accessibility, web performance, and progressive enhancement take priority o
 
 - Models are built in TypeScript (`buildHeaderModel`, `buildFooterModel`); markup is Nunjucks macros under `src/nunjucks/`.
 - Hosts copy styles and templates at build time; the package does not ship a runtime UI framework.
-- The XUI header uses **declarative Shadow DOM** for style isolation. Treat that as an established encapsulation choice, not a licence to add client frameworks.
+- The XUI header uses **declarative Shadow DOM** for style isolation. Treat that as an established encapsulation choice, not a licence to add client frameworks. Browsers without declarative Shadow DOM leave the header `<template>` inert (navigation, logout, and skip link are not shown) — this is a **browser-support requirement / known gap**, not a soft degradation.
 - Role → theme and role → navigation policy is owned by this package. Hosts must not fork that policy in templates.
 - Prefer evolving the footer toward the official GOV.UK footer component rather than maintaining parallel CSS. See [Known gaps](#known-gaps-and-human-decisions).
 
@@ -47,7 +59,7 @@ SSR, accessibility, web performance, and progressive enhancement take priority o
 - Document **editing** intentionally depends on client-side JavaScript (ProseMirror). That is a scoped exception for complex document authoring, not a precedent for SPA architecture elsewhere.
 - Prefer **server-rendered HTML** for hosting pages, form controls, and static/review outputs (`renderHtml`, Nunjucks demos).
 - Preserve accessibility behaviours documented in `frontend/docweave/architecture.md` (live regions, keyboard model, fact navigation, toolbar pattern).
-- Target audience is judicial users on desktop; mobile support is not required (`frontend/docweave/AGENTS.md`). Still meet WCAG 2.2 AA for that context.
+- Target audience is **court staff** (judicial users) on desktop; mobile support is not required (`frontend/docweave/AGENTS.md`). Still meet WCAG 2.2 AA for that context. Do not generalise that desktop constraint to solicitors’ or citizens’ journeys.
 - Do not rewrite Docweave onto a frontend application framework.
 
 ## How to work (legacy-safe)
@@ -88,6 +100,7 @@ Load only the skill that matches the task:
 
 | When working on… | Read |
 |------------------|------|
+| Court staff vs solicitors vs citizens | [agents/users/SKILL.md](agents/users/SKILL.md) |
 | Package layout, SSR, Nunjucks, consumers | [agents/architecture/SKILL.md](agents/architecture/SKILL.md) |
 | GOV.UK Frontend, Design System, semantic HTML, CSS | [agents/govuk-and-markup/SKILL.md](agents/govuk-and-markup/SKILL.md) |
 | Progressive enhancement, client JS, forms | [agents/progressive-enhancement/SKILL.md](agents/progressive-enhancement/SKILL.md) |
@@ -105,13 +118,14 @@ Do not treat current code as best practice solely because it ships. Documented g
 | Area | Current state | Preferred direction | Needs human approval? |
 |------|---------------|---------------------|------------------------|
 | Footer markup | Custom Nunjucks + duplicated GOV.UK-like CSS (`ui-component-lib.css`), fixed desktop `min-width` | Consume official `govukFooter` / GOV.UK Frontend assets as peer dependency; drop parallel styles | Yes — consumer upgrade & visual regression across services |
-| Header | Declarative Shadow DOM + HMCTS/XUI chrome, not stock GOV.UK header | Keep isolation if hosts require it; do not invent a second header stack; align skip link and focus styles with Design System | Yes for any public markup/API change |
-| Docweave editing | Requires JavaScript | Keep scoped JS editor; ensure hosting pages and review HTML remain usable without the editor where possible | Product/a11y if changing no-JS expectations |
-| Docweave demo form | Uses `novalidate` on `#order-form` | Prefer GOV.UK error summary / field error patterns for production hosts | Host-service decision |
+| Header | Declarative Shadow DOM + HMCTS/XUI chrome, not stock GOV.UK header. Unsupported browsers hide the whole header chrome (not merely styles) | Keep isolation if hosts require it; document supported browsers; consider an approved fallback only with human sign-off; align skip link and focus styles with Design System | Yes for any public markup/API or fallback change |
+| Docweave editing | Requires JavaScript | Keep scoped JS editor for court-staff authoring; ensure hosting pages and review HTML remain usable without the editor where possible | Product/a11y if changing no-JS expectations |
+| Docweave court-order playground | Not a working no-JS form: no submit control, no `method`/`action`, no POST handler; order generation runs in client `main.ts`. Also uses `novalidate` | Do not copy as an HTML fallback. Production hosts need real POST + GOV.UK error summary / field errors | Host-service decision |
 | Content design | Shared footer link labels are fixed in `footer/defaults.ts` | Follow [GOV.UK content style](https://www.gov.uk/guidance/content-design/writing-for-gov-uk); coordinate copy changes with XUI/content designers | Yes for user-facing copy |
 
 ## Verification checklist (every frontend change)
 
+- [ ] Named user group(s): court staff, solicitors/legal professionals, and/or citizens
 - [ ] Still SSR-friendly (Nunjucks or `renderHtml` / static HTML where applicable)
 - [ ] No new frontend application framework or SPA router
 - [ ] GOV.UK component preferred over bespoke control
@@ -124,6 +138,7 @@ Do not treat current code as best practice solely because it ships. Documented g
 
 - [GOV.UK Design System](https://design-system.service.gov.uk/)
 - [GOV.UK Frontend documentation](https://frontend.design-system.service.gov.uk/)
+- [HMCTS frontend applications standard](https://hmcts.github.io/standards/practices/frontend.html)
 - [Service Standard](https://www.gov.uk/service-manual/service-standard)
 - [Service Manual — progressive enhancement](https://www.gov.uk/service-manual/technology/using-progressive-enhancement)
 - [Public sector accessibility requirements](https://www.gov.uk/guidance/accessibility-requirements-for-public-sector-websites-and-apps)

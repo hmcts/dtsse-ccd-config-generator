@@ -35,9 +35,10 @@ Prefer extending existing contract/a11y tests over new mock-heavy suites.
 
 ### Docweave editor
 
-- Accessibility behaviours in `test/accessibility.test.ts`.
+- Accessibility **behaviour** assertions in `test/accessibility.test.ts` (not axe-core).
+- axe-core today: `test/demo/docs.test.ts`, `test/template-dialog.test.ts` — **not** the court-order playground.
 - Reconciliation, clipboard, keyboard, and golden HTML tests already under `frontend/docweave/test/`.
-- Keep axe coverage on documentation sections that mount editors (`architecture.md`).
+- Extend the matching gate when changing docs, dialogs, or playground markup.
 
 ## Manual testing (required for meaningful UI change)
 
@@ -45,23 +46,25 @@ Automated CI does **not** replace:
 
 1. **Keyboard-only** walkthrough of header, footer, and editor.
 2. **Screen reader** spot check (VoiceOver on macOS is typical for local HMCTS frontend work).
-3. **No-JS** check for chrome and non-editor page content.
-4. **Consumer visual check** via `./gradlew :ui-component-lib:pcsConsumerRun` when chrome CSS/markup changes.
+3. **No-JS** check for footer and non-editor content; for the header, confirm behaviour on browsers **with** declarative Shadow DOM support, and treat lack of support as a known chrome outage unless a fallback exists.
+4. **Consumer visual check** via `./gradlew :ui-component-lib:pcsConsumerRun` when chrome CSS/markup changes (solicitor / legal-representative host path).
 5. **Forced colours / focus** smoke test when custom CSS changes.
+6. Name the **user group** under test (court staff, solicitors, citizens) and match device assumptions — see [users/SKILL.md](../users/SKILL.md).
 
 Record in the PR if a manual item was skipped and why.
 
 ## Browser and device compatibility
 
-Follow [GOV.UK Design System browser guidance](https://www.gov.uk/service-manual/technology/designing-for-different-browsers-and-devices) for public services.
+Follow [browsers and devices](https://www.gov.uk/service-manual/technology/designing-for-different-browsers-and-devices) and [HMCTS frontend standards](https://hmcts.github.io/standards/practices/frontend.html) (latest Chrome, Edge, Firefox, Safari; responsive where the audience requires it).
 
-Package-specific expectations:
+Package-specific expectations by audience:
 
-| Surface | Expectation |
-|---------|-------------|
-| ui-component-lib | Desktop caseworker/judicial chrome; still avoid regressions on common evergreen browsers used by hosts |
-| Docweave | Judicial **desktop** only per `frontend/docweave/AGENTS.md`; test current evergreen desktop browsers; mobile not in scope |
-| Declarative Shadow DOM | Verify encapsulation in Chromium, Firefox, Safari versions hosts support; plan progressive enhancement if encapsulation fails |
+| Surface | Audience | Expectation |
+|---------|----------|-------------|
+| ui-component-lib | Court staff and solicitors / legal professionals | Evergreen desktop browsers used by XUI/MyHMCTS-style hosts; MyHMCTS guidance emphasises current Chrome/Edge for professionals |
+| Docweave editor | Court staff (judicial) | **Desktop** only per `frontend/docweave/AGENTS.md`; mobile not in scope |
+| Citizen hosts (consumers) | Citizens | Do not push desktop-only shared CSS into citizen journeys; responsive + slow-network testing required in those services |
+| Declarative Shadow DOM header | Professional hosts | **Required** for header chrome to appear. Unsupported browsers leave `<template shadowrootmode="open">` inert — navigation, logout, and skip link are hidden, not merely unstyled. Document supported browsers; any fallback needs human approval |
 
 Do not add polyfill stacks casually — weigh weight vs audience.
 
@@ -70,6 +73,8 @@ Do not add polyfill stacks casually — weigh weight vs audience.
 - Asserting on implementation class names that GOV.UK may rename — prefer stable contracts and fixtures.
 - Updating `test-projects/pcs-frontend` gitlink without intentional consumer upgrade.
 - Assuming axe-clean means WCAG-complete.
+- Assuming `accessibility.test.ts` or the playground is axe-covered — check the actual gate.
+- Testing only court-staff desktops when the change affects solicitor or citizen journeys.
 
 ## References
 

@@ -33,6 +33,18 @@ Use this register when deciding whether a practice is mandatory, recommended, or
 | [GOV.UK Design System discussions](https://github.com/alphagov/govuk-design-system/discussions) | Emerging patterns; need human review before adopting |
 | Design System cycle / project boards | Planning signals only |
 
+## HMCTS audience and platform guidance
+
+| Source | Use for |
+|--------|---------|
+| [HMCTS frontend applications standard](https://hmcts.github.io/standards/practices/frontend.html) | Citizen SSR vs professional host stacks; browser support; Design System baseline |
+| [HMCTS technology stack](https://hmcts.github.io/standards/technology-stack/) | Platform defaults for citizen vs professional frontends |
+| [MyHMCTS guidance for professionals](https://www.gov.uk/guidance/submit-or-respond-to-an-application-with-myhmcts) | External legal professionals’ browser/IT constraints |
+| [HMCTS Citizens User Experience Research](https://assets.publishing.service.gov.uk/media/5b28b78b40f0b634abe91325/HMCTS_Citizens_User_Experience_Research_June_2018.pdf) | Citizen journey and inclusion evidence |
+| [Evaluation of remote hearings](https://assets.publishing.service.gov.uk/media/61b71ebd8fa8f5037b09c7b1/Evaluation_of_remote_hearings_v23.pdf) | Device/connectivity differences between public and professional users |
+
+Audience model for this repo: [users/SKILL.md](users/SKILL.md).
+
 ## Supporting technical authorities
 
 | Source | Use for |

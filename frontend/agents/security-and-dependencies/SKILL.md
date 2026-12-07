@@ -48,7 +48,10 @@ NCSC developer guidance: [NCSC developer collection](https://www.ncsc.gov.uk/col
 - **Prefer zero new dependencies.** Implement with platform HTML/CSS/JS or existing ProseMirror plugins when possible.
 - **Pin or lock** via package-lock; do not casually widen ranges on security-sensitive parsers.
 - **Peer vs bundle:** UI chrome should peer on `govuk-frontend` when consuming official components (direction of travel for footer modernisation) so hosts dedupe assets.
-- **Publish surface:** only paths listed in each package `"files"` / `"exports"` ship — do not leak demos or fixtures into the tarball.
+- **Publish surface — distinguish two npm fields:**
+  - `"files"` (and npm’s defaults) control **what enters the tarball**. Anything under an allowed directory is published, including private fixtures or demos if they live there.
+  - `"exports"` controls **which entry points are importable**, not what is packed. Omitting an export does **not** keep a file out of the package.
+  - Keep demos/fixtures outside the `"files"` allowlist (or under paths you intentionally publish). Do not rely on `"exports"` as a secrecy or size control.
 - **Azure Artifacts** publish workflows exist for both packages — version bumps are release decisions.
 
 ### Forbidden without approval
