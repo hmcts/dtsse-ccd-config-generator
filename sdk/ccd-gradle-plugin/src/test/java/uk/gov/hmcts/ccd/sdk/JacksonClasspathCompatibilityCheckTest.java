@@ -193,7 +193,13 @@ public class JacksonClasspathCompatibilityCheckTest {
     }
 
     String report = Files.readString(reportFile.toPath(), StandardCharsets.UTF_8);
-    assertTrue(report.contains("lib.jar!") || report.contains("ObjectMapper") || report.contains("ERROR"));
+    // Java 21 selects META-INF/versions/17 (ObjectMapper) over base and rejects versions/99 (JsonNode).
+    assertTrue("expected one first-party class:\n" + report,
+        report.contains("First-party dependency classes scanned: 1"));
+    assertTrue("expected ObjectMapper from the Java 17 multi-release entry:\n" + report,
+        report.contains("ObjectMapper"));
+    assertTrue("Java 99 JsonNode entry must not be selected:\n" + report,
+        !report.contains("JsonNode"));
   }
 
   @Test
@@ -248,8 +254,24 @@ public class JacksonClasspathCompatibilityCheckTest {
     }
 
     String report = Files.readString(reportFile.toPath(), StandardCharsets.UTF_8);
-    assertTrue(report.contains("JACKSON3_DATABIND_ANNOTATION") || report.contains("JsonSerialize"));
-    assertTrue(report.contains("JACKSON3_API_REFERENCE") || report.contains("ObjectMapper"));
+    assertTrue("missing databind annotation findings:\n" + report,
+        report.contains("JACKSON3_DATABIND_ANNOTATION"));
+    assertTrue("missing api reference findings:\n" + report,
+        report.contains("JACKSON3_API_REFERENCE"));
+    assertTrue("missing class annotation context:\n" + report,
+        report.contains("runtime-visible class annotation"));
+    assertTrue("missing field annotation context:\n" + report,
+        report.contains("runtime-invisible field annotation")
+            || report.contains("runtime-visible field annotation"));
+    assertTrue("missing record component context:\n" + report,
+        report.contains("record component"));
+    assertTrue("missing bytecode type context:\n" + report, report.contains("bytecode type"));
+    assertTrue("missing invokedynamic/bootstrap context:\n" + report,
+        report.contains("invokedynamic descriptor") || report.contains("bootstrap method"));
+    assertTrue("missing catch type context:\n" + report, report.contains("catch type"));
+    assertTrue("missing method annotation context:\n" + report,
+        report.contains("runtime-visible method annotation")
+            || report.contains("runtime-visible parameter annotation"));
   }
 
   @Test
@@ -270,7 +292,7 @@ public class JacksonClasspathCompatibilityCheckTest {
     task.verify();
 
     String report = Files.readString(reportFile.toPath(), StandardCharsets.UTF_8);
-    assertTrue(report.contains("Dependency artifacts scanned: 1") || report.contains("scanned"));
+    assertTrue(report.contains("Dependency artifacts scanned: 1"));
   }
 
   private static void putClass(JarOutputStream output, String name, byte[] bytecode) throws IOException {

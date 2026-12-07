@@ -83,20 +83,26 @@ class MediaTypeDetectionTest {
   }
 
   @Test
-  void routeDetectsAudioVideoAndBmp() {
+  void routeDetectsAudioVideoAndBmpAgainstContradictoryDeclaredTypes() {
     byte[] mp3 = new byte[] {(byte) 0xFF, (byte) 0xFB, 0, 0};
-    assertThat(MediaTypeDetection.route("audio/mpeg", mp3, mp3.length))
-        .isInstanceOf(Routing.Route.class);
+    assertThat(MediaTypeDetection.route("image/png", mp3, mp3.length))
+        .isInstanceOf(Routing.RouteWithMismatch.class)
+        .extracting(routing -> ((Routing.RouteWithMismatch) routing).mediaType())
+        .isEqualTo("audio/mpeg");
 
     byte[] mp4 = new byte[] {0, 0, 0, 0, 'f', 't', 'y', 'p'};
-    assertThat(MediaTypeDetection.route("video/mp4", mp4, mp4.length))
-        .isInstanceOf(Routing.Route.class);
+    assertThat(MediaTypeDetection.route("image/png", mp4, mp4.length))
+        .isInstanceOf(Routing.RouteWithMismatch.class)
+        .extracting(routing -> ((Routing.RouteWithMismatch) routing).mediaType())
+        .isEqualTo("video/mp4");
 
     byte[] bmp = new byte[18];
     bmp[0] = 'B';
     bmp[1] = 'M';
     bmp[14] = 40;
-    assertThat(MediaTypeDetection.route("image/bmp", bmp, bmp.length))
-        .isInstanceOf(Routing.Route.class);
+    assertThat(MediaTypeDetection.route("image/png", bmp, bmp.length))
+        .isInstanceOf(Routing.RouteWithMismatch.class)
+        .extracting(routing -> ((Routing.RouteWithMismatch) routing).mediaType())
+        .isEqualTo("image/bmp");
   }
 }
