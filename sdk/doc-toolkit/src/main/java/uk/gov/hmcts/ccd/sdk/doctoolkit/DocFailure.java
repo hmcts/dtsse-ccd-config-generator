@@ -51,7 +51,7 @@ public record DocFailure(Optional<String> id, String title, List<String> section
     UNSUPPORTED_FORMAT("This type of file cannot be included."),
     /** Conversion failed. */
     CONVERSION_FAILED("The document could not be converted to PDF."),
-    /** Its content is damaged, encrypted or not what its type says. */
+    /** Its content is damaged, needs a password to open, or is not what its type says. */
     UNREADABLE("The file could not be opened. It may be damaged or password protected."),
     /** It is larger than the toolkit will fetch. */
     TOO_LARGE("The document is too large to include.");
