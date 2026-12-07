@@ -33,7 +33,7 @@ description: >-
 
 - Public macro/model API breaks for hosts.
 - User-facing copy changes (footer, skip link, judicial wording).
-- Changing no-JS expectations for Docweave.
+- Introducing a no-JS path for Docweave (there is none today — JS authoring on court devices is by design).
 - Introducing any frontend application framework or SPA routing.
 - Broad responsive redesign of judicial desktop chrome.
 - Dependency majors for `govuk-frontend` or ProseMirror.

@@ -78,7 +78,7 @@ These packages are libraries, not full casework apps:
 | Demo HTTP routes | `docweave/examples/court-order/server/app.ts` | Keep demos thin; disable `x-powered-by`; static GOV.UK assets from `govuk-frontend` |
 | Template search API | `docweave/src/templates/express.ts` | JSON API for template proxy — not a substitute for HTML forms |
 | Session / auth | Host services (e.g. PCS); demo has `local-auth.ts` | Do not invent auth inside ui-component-lib |
-| Form posts | Host / demo | Prefer standard form POST + SSR error pages over XHR-only submits |
+| Form posts | Host / demo | For **citizen** transactional hosts: prefer standard form POST + SSR error pages over XHR-only submits. Docweave / staff-only hosts have no no-JS POST requirement |
 
 ## Established decisions (preserve until approved otherwise)
 
