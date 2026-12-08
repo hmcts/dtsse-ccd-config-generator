@@ -1,8 +1,13 @@
 /**
  * All-macros render gate — every published Nunjucks macro must render with its
  * default model builder. Keeps page shells from regressing unnoticed.
+ *
+ * Coverage is checked against package.json "./nunjucks/.../macro.njk" exports
+ * (and the macro names those files declare), so new published macros fail CI
+ * until they are added here — even when they reuse an existing builder.
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +16,9 @@ import { resolveGovukPaths } from '../lib/govuk-fixtures.mjs';
 import * as packageApi from '../dist/index.js';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const packageJson = JSON.parse(
+  readFileSync(path.join(packageRoot, 'package.json'), 'utf8')
+);
 const { distRoot: govukDistRoot } = resolveGovukPaths();
 const nunjucksEnvironment = nunjucks.configure(
   [
@@ -87,6 +95,23 @@ const PUBLISHED_MACROS = [
   }
 ];
 
+function publishedNunjucksExportPaths() {
+  return Object.keys(packageJson.exports ?? {})
+    .filter((key) => key.startsWith('./nunjucks/') && key.endsWith('/macro.njk'))
+    .map((key) => key.slice('./nunjucks/'.length))
+    .sort();
+}
+
+function declaredMacroNames(importPath) {
+  const source = readFileSync(
+    path.join(packageRoot, 'src', 'nunjucks', importPath),
+    'utf8'
+  );
+  return [...source.matchAll(/\{%\s*macro\s+([A-Za-z0-9_]+)\s*\(/g)]
+    .map((match) => match[1])
+    .sort();
+}
+
 for (const macro of PUBLISHED_MACROS) {
   test(`all-macros gate: ${macro.name} renders with default builder`, () => {
     const model = macro.build();
@@ -101,6 +126,32 @@ for (const macro of PUBLISHED_MACROS) {
     }
   });
 }
+
+test('all-macros gate covers every package.json nunjucks export', () => {
+  const exportPaths = publishedNunjucksExportPaths();
+  const coveredPaths = [...new Set(PUBLISHED_MACROS.map((macro) => macro.importPath))]
+    .sort();
+
+  assert.deepEqual(
+    coveredPaths,
+    exportPaths,
+    'PUBLISHED_MACROS importPath list must match package.json ./nunjucks/*/macro.njk exports'
+  );
+
+  for (const exportPath of exportPaths) {
+    const declared = declaredMacroNames(exportPath);
+    const gated = PUBLISHED_MACROS
+      .filter((macro) => macro.importPath === exportPath)
+      .map((macro) => macro.name)
+      .sort();
+
+    assert.deepEqual(
+      gated,
+      declared,
+      `${exportPath} declares macros ${declared.join(', ')} but gate covers ${gated.join(', ') || '(none)'}`
+    );
+  }
+});
 
 test('all-macros gate lists every published package export builder', () => {
   const builders = Object.keys(packageApi).filter((key) => key.startsWith('build')).sort();
