@@ -82,6 +82,40 @@ class PdfChecksTest {
         .isEqualTo(Reason.ENCRYPTED);
   }
 
+  @Test
+  void requireUsablePdfSurfacesCloseFailuresAsInvalidContent() throws Exception {
+    Path pdf = copyFixture("one-page.pdf");
+    PDDocument exploding = org.mockito.Mockito.mock(PDDocument.class);
+    org.mockito.Mockito.when(exploding.getNumberOfPages()).thenReturn(1);
+    org.mockito.Mockito.doThrow(new IOException("close failed")).when(exploding).close();
+    try (MockedStatic<PdfChecks> checks = mockStatic(PdfChecks.class, CALLS_REAL_METHODS)) {
+      checks.when(() -> PdfChecks.openUsablePdf(pdf, temp)).thenReturn(exploding);
+
+      assertThatThrownBy(() -> PdfChecks.requireUsablePdf(pdf, temp))
+          .isInstanceOf(ConversionException.class)
+          .extracting(ex -> ((ConversionException) ex).reason())
+          .isEqualTo(Reason.INVALID_CONTENT);
+    }
+  }
+
+  @Test
+  void closeQuietlySuppressesCloseIoFailures() throws Exception {
+    Path empty = temp.resolve("empty.pdf");
+    try (PDDocument document = new PDDocument()) {
+      document.save(empty.toFile());
+    }
+    PDDocument exploding = org.mockito.Mockito.spy(PdfChecks.load(empty, temp));
+    org.mockito.Mockito.doReturn(0).when(exploding).getNumberOfPages();
+    org.mockito.Mockito.doThrow(new IOException("close failed")).when(exploding).close();
+    try (MockedStatic<PdfChecks> checks = mockStatic(PdfChecks.class, CALLS_REAL_METHODS)) {
+      checks.when(() -> PdfChecks.load(empty, temp)).thenReturn(exploding);
+
+      assertThatThrownBy(() -> PdfChecks.openUsablePdf(empty, temp))
+          .isInstanceOf(ConversionException.class)
+          .satisfies(ex -> assertThat(ex.getSuppressed()).isNotEmpty());
+    }
+  }
+
   private Path copyFixture(String name) throws IOException {
     Path target = temp.resolve(name);
     try (InputStream in = getClass().getClassLoader().getResourceAsStream("fixtures/" + name)) {

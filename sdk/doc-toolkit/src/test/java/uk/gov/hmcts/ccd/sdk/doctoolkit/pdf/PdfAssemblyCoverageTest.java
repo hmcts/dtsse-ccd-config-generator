@@ -87,6 +87,19 @@ class PdfAssemblyCoverageTest {
   }
 
   @Test
+  void assemblyResultRejectsNullPdfZeroPagesAndNullItems() {
+    assertThatThrownBy(() -> new AssemblyResult(null, 1, List.of()))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("outputPdf");
+    assertThatThrownBy(() -> new AssemblyResult(java.nio.file.Path.of("out.pdf"), 0, List.of()))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("totalPages");
+    assertThatThrownBy(() -> new AssemblyResult(java.nio.file.Path.of("out.pdf"), 1, null))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("items");
+  }
+
+  @Test
   void outlineBuilderHandlesNullTitlesActionsAndDeepNesting() throws Exception {
     try (PDDocument source = new PDDocument();
         PDDocument merged = new PDDocument()) {

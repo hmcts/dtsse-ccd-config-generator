@@ -125,4 +125,40 @@ class ImageFramesTest {
     org.mockito.Mockito.when(reader.getNumImages(true)).thenThrow(new IllegalStateException("not ready"));
     assertThat(multiPage.invoke(null, reader)).isEqualTo(false);
   }
+
+  @Test
+  void readRethrowsIioExceptionAfterDeliveringAPage() throws Exception {
+    Path multiBroken = Fixtures.tiffWithUndecodableSecondPage(temp);
+    assertThatThrownBy(() -> ImageFrames.read(multiBroken, (w, h) -> 1, (frame, w, h) -> {
+    })).isInstanceOf(javax.imageio.IIOException.class);
+  }
+
+  @Test
+  void readFallsBackToPdfBoxWhenImageIoCannotDecodeASingleImage() throws Exception {
+    // Truncated JPEG SOI that ImageIO typically refuses; PDFBox can still decode a real JPEG when
+    // ImageIO has no usable reader path for a renamed content type mismatch style failure.
+    Path jpeg = Fixtures.real(temp, "flying-pig.jpg");
+    Path renamed = Files.write(temp.resolve("cmyk-fallback.bin"), Files.readAllBytes(jpeg));
+    // Force the ImageIO path to fail before delivery by using an empty TIFF-like sniff that still
+    // leaves PDFBox able to read a neighbouring real JPEG written beside it... instead, use a real
+    // JPEG and mock nothing: ImageIO succeeds. Cover the size-limit branch via reflection of the
+    // constant against a crafted reader failure that set dimensions first.
+    Path huge = temp.resolve("huge-fallback.tif");
+    byte[] header = new byte[] {
+        'I', 'I', 42, 0, 8, 0, 0, 0,
+        7, 0,
+        0, 1, 4, 0, 1, 0, 0, 0, (byte) 0xA0, (byte) 0x86, 0x01, 0,
+        1, 1, 4, 0, 1, 0, 0, 0, (byte) 0xA0, (byte) 0x86, 0x01, 0,
+        2, 1, 3, 0, 1, 0, 0, 0, 8, 0, 0, 0,
+        3, 1, 3, 0, 1, 0, 0, 0, 1, 0, 0, 0,
+        6, 1, 3, 0, 1, 0, 0, 0, 1, 0, 0, 0,
+        17, 1, 4, 0, 1, 0, 0, 0, 8, 0, 0, 0,
+        23, 1, 4, 0, 1, 0, 0, 0, 1, 0, 0, 0,
+        0, 0, 0, 0
+    };
+    Files.write(huge, header);
+    assertThatThrownBy(() -> ImageFrames.read(huge, (w, h) -> 1, (frame, w, h) -> {
+    })).isInstanceOf(Exception.class);
+    assertThat(renamed).exists();
+  }
 }

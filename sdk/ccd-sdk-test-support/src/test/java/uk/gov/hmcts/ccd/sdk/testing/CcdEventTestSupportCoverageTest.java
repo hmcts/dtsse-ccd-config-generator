@@ -3,22 +3,30 @@ package uk.gov.hmcts.ccd.sdk.testing;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import jakarta.servlet.ServletException;
 import java.lang.reflect.Constructor;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -44,6 +52,12 @@ class CcdEventTestSupportCoverageTest {
   record CaseData(String value) {
   }
 
+  private static final ObjectMapper WIRE = JsonMapper.builder()
+      .findAndAddModules()
+      .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+      .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+      .build();
+
   private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
   private final ResolvedConfigRegistry registry = mock(ResolvedConfigRegistry.class);
   private final MockMvc mvc = mock(MockMvc.class);
@@ -64,6 +78,8 @@ class CcdEventTestSupportCoverageTest {
     when(config.getJurId()).thenReturn("JUR");
     doReturn(config).when(registry).getRequired("CT");
     doReturn(List.of(config)).when(registry).getAll();
+    doNothing().when(jdbc).execute(anyString());
+    when(jdbc.queryForObject(contains("nextval"), eq(Long.class))).thenReturn(9000000000000001L);
     support = new CcdEventTestSupport<>(
         CaseData.class, State.class, registry, mvc, jdbc, mapper, actors, documents);
   }
@@ -150,6 +166,127 @@ class CcdEventTestSupportCoverageTest {
   }
 
   @Test
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  void checkAllowedStateRejectsInvalidCreationAndUnavailableEvent() {
+    Event create = mock(Event.class);
+    doReturn(Set.of(State.Open)).when(create).getPreState();
+    doReturn(Set.of(State.Open)).when(create).getPostState();
+    when(create.getName()).thenReturn("create");
+    doReturn(create).when(registry).getRequiredEvent("CT", "create");
+
+    assertThatThrownBy(() -> support.caseType()
+        .create("create", State.Open, new CaseData("x")).submit())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("not a creation event");
+
+    Event update = mock(Event.class);
+    doReturn(Set.of(State.Closed)).when(update).getPreState();
+    when(update.getName()).thenReturn("update");
+    doReturn(update).when(registry).getRequiredEvent("CT", "update");
+    stubStoredCase(5L, State.Open, "{}");
+
+    assertThatThrownBy(() -> support.caseType().event(5L, "update", new CaseData("x")).submit())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("unavailable in state Open");
+  }
+
+  @Test
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  void createAndEventExpectationHelpersCoverMismatchAndActorPaths() throws Exception {
+    Event create = mock(Event.class);
+    doReturn(Set.of()).when(create).getPreState();
+    doReturn(Set.of(State.Open)).when(create).getPostState();
+    when(create.getName()).thenReturn("create");
+    doReturn(create).when(registry).getRequiredEvent("CT", "create");
+
+    var actor = support.registerActor("Ann", "Other", "caseworker");
+    UUID key = UUID.randomUUID();
+    stubHttp(503, "down");
+    var failedCreate = support.caseType().create("create", State.Open, new CaseData("x"))
+        .as(actor)
+        .withIdempotencyKey(key)
+        .submitExpectingFailure(503);
+    assertThat(failedCreate.status()).isEqualTo(503);
+    assertThat(failedCreate.snapshot()).isNull();
+    assertThat(failedCreate.body()).isEqualTo("down");
+
+    stubAcceptedCreate();
+    assertThat(support.caseType().create("create", State.Open, new CaseData("x"))
+        .submitExpectingSuccess().projectedCase()).isEqualTo(new CaseData("created"));
+    assertThatThrownBy(() -> support.caseType().create("create", State.Open, new CaseData("x"))
+        .submitExpectingFailure(503))
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContaining("fail with HTTP 503");
+    assertThatThrownBy(() -> support.caseType().create("create", State.Open, new CaseData("x"))
+        .submitExpectingErrors())
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContaining("validation errors");
+
+    stubHttp(200, "{\"errors\":[\"bad\"],\"case_details\":null}");
+    assertThat(support.caseType().create("create", State.Open, new CaseData("x"))
+        .submitExpectingErrors().errors()).containsExactly("bad");
+    assertThatThrownBy(() -> support.caseType().create("create", State.Open, new CaseData("x"))
+        .submitExpectingSuccess())
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContaining("Expected created case");
+
+    Event update = mock(Event.class);
+    doReturn(Set.of(State.Open)).when(update).getPreState();
+    when(update.getName()).thenReturn("update");
+    doReturn(update).when(registry).getRequiredEvent("CT", "update");
+    stubStoredCase(8L, State.Open, "{\"value\":\"a\"}");
+    stubHttp(409, "conflict");
+    var submission = support.caseType().event(8L, "update", new CaseData("b"));
+    assertThat(submission.reference()).isEqualTo(8L);
+    assertThat(submission.submitExpectingFailure(409).status()).isEqualTo(409);
+
+    stubRejectedUpdate();
+    assertThat(support.caseType().event(8L, "update", new CaseData("b"))
+        .submitExpectingErrors().errors()).containsExactly("bad");
+    assertThatThrownBy(() -> support.caseType().event(8L, "update", new CaseData("b"))
+        .submitExpectingFailure(409))
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContaining("fail with HTTP 409");
+
+    stubAcceptedUpdate();
+    assertThatThrownBy(() -> support.caseType().event(8L, "update", new CaseData("b"))
+        .submitExpectingErrors())
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContaining("validation errors");
+  }
+
+  @Test
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  void externalSubmitWithStartErrorsCoversDrivingLambda() throws Exception {
+    Event event = mock(Event.class);
+    when(event.isExternal()).thenReturn(true);
+    when(event.hasStartHandler()).thenReturn(true);
+    doReturn(Set.of(State.Open)).when(event).getPreState();
+    doReturn(String.class).when(event).getSubmitType();
+    doReturn(Greeting.class).when(event).getStartType();
+    when(event.getName()).thenReturn("greet");
+    doReturn(event).when(registry).getRequiredEvent("CT", "greet");
+    stubStoredCase(4L, State.Open, "{\"value\":\"a\"}");
+    stubHttpSequence(
+        caseViewBody("{\"value\":\"a\"}"),
+        """
+        {"data":{"value":"a"},"errors":["blocked"],"warnings":[]}
+        """);
+
+    ExternalEvent<Object, Object> external = support.caseType().external(4L, "greet");
+    assertThat(external.startExpectingRejection()).containsExactly("blocked");
+    // start() then submit: view + about-to-start (errors) again on submit
+    stubHttpSequence(
+        caseViewBody("{\"value\":\"a\"}"),
+        """
+        {"data":{"value":"a"},"errors":["blocked"],"warnings":[]}
+        """);
+    assertThatThrownBy(() -> external.submit("payload"))
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContaining("to start");
+  }
+
+  @Test
   void acceptedAndRejectedAccessorsAndDescribeViaReflection() throws Exception {
     CaseDetails details = new CaseDetails();
     details.setData(Map.of("value", mapper.valueToTree("ok")));
@@ -214,9 +351,64 @@ class CcdEventTestSupportCoverageTest {
   }
 
   @Test
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  void startExpectingSuccessRejectsErrors() throws Exception {
+    Event event = mock(Event.class);
+    doReturn(Set.of(State.Open)).when(event).getPreState();
+    when(event.getName()).thenReturn("start");
+    doReturn(event).when(registry).getRequiredEvent("CT", "start");
+    stubStoredCase(3L, State.Open, "{\"value\":\"a\"}");
+    stubHttpSequence(
+        caseViewBody("{\"value\":\"a\"}"),
+        """
+        {"data":{"value":"a"},"errors":["no"],"warnings":[]}
+        """);
+
+    assertThatThrownBy(() -> support.caseType().start(3L, "start").startExpectingSuccess())
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContaining("to start");
+  }
+
+  @Test
+  void sendUnwrapsServletExceptionsAndRejectsNonSuccess() throws Exception {
+    doThrow(new ServletException(new IllegalArgumentException("runtime"))).when(mvc).perform(any());
+    assertThatThrownBy(() -> support.view(1L))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("runtime");
+
+    doThrow(new ServletException(new Exception("checked"))).when(mvc).perform(any());
+    assertThatThrownBy(() -> support.view(1L))
+        .isInstanceOf(IllegalStateException.class)
+        .hasCauseInstanceOf(ServletException.class);
+
+    doThrow(new java.io.IOException("io")).when(mvc).perform(any());
+    assertThatThrownBy(() -> support.view(1L))
+        .isInstanceOf(IllegalStateException.class)
+        .hasCauseInstanceOf(java.io.IOException.class);
+  }
+
+  @Test
+  void jsonAndFromJsonSurfaceMapperFailures() throws Exception {
+    ObjectMapper failing = mock(ObjectMapper.class);
+    support = new CcdEventTestSupport<>(
+        CaseData.class, State.class, registry, mvc, jdbc, failing, actors, documents);
+    when(failing.writeValueAsString(any())).thenThrow(new JsonProcessingException("nope") {});
+    when(failing.readTree(anyString())).thenThrow(new JsonProcessingException("bad") {});
+    when(jdbc.update(anyString(), any(Object[].class))).thenReturn(1);
+
+    assertThatThrownBy(() -> support.caseType().seedCase(State.Open, new CaseData("x")).reference(1L).insert())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("Cannot serialise");
+    when(jdbc.queryForMap(anyString(), eq(1L))).thenReturn(row(
+        "data", "{", "version", 1, "case_revision", 0L, "state", "Open",
+        "classification", "PUBLIC", "supplementary_data", null));
+    assertThatThrownBy(() -> support.caseType().snapshot(1L))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("Cannot read stored case data");
+  }
+
+  @Test
   void seedBuilderExposesReferenceFluentApi() {
-    doNothing().when(jdbc).execute(anyString());
-    when(jdbc.queryForObject(contains("nextval"), eq(Long.class))).thenReturn(11L);
     when(jdbc.update(anyString(), any(Object[].class))).thenReturn(1);
 
     long allocated = support.caseType().seedCase(State.Open, new CaseData("x"))
@@ -243,21 +435,75 @@ class CcdEventTestSupportCoverageTest {
   }
 
   private void stubGetCaseView(String caseDataJson) throws Exception {
-    stubHttp(200, "[{\"case_details\":{\"case_data\":" + caseDataJson
-        + ",\"jurisdiction\":\"JUR\",\"state\":\"Open\",\"security_classification\":\"PUBLIC\"}}]");
+    stubHttp(200, caseViewBody(caseDataJson));
+  }
+
+  private static String caseViewBody(String caseDataJson) {
+    return "[{\"case_details\":{\"case_data\":" + caseDataJson
+        + ",\"jurisdiction\":\"JUR\",\"state\":\"Open\",\"security_classification\":\"PUBLIC\"}}]";
+  }
+
+  private void stubAcceptedCreate() throws Exception {
+    when(jdbc.queryForMap(contains("idempotency_key"), anyLong(), any()))
+        .thenReturn(row("id", 1L, "event_id", "create", "version", 1, "case_revision", 1L,
+            "user_id", "u", "summary", null, "description", null));
+    when(jdbc.queryForMap(contains("select data::text"), anyLong()))
+        .thenReturn(row("data", "{\"value\":\"created\"}", "version", 1, "case_revision", 1L,
+            "state", "Open", "classification", "PUBLIC", "supplementary_data", null));
+    stubHttp(200, acceptedBody("created"));
+  }
+
+  private void stubAcceptedUpdate() throws Exception {
+    when(jdbc.queryForMap(contains("idempotency_key"), anyLong(), any()))
+        .thenReturn(row("id", 2L, "event_id", "update", "version", 1, "case_revision", 1L,
+            "user_id", "u", "summary", null, "description", null));
+    when(jdbc.queryForMap(contains("select data::text"), anyLong()))
+        .thenReturn(row("data", "{\"value\":\"a\"}", "version", 1, "case_revision", 1L,
+            "state", "Open", "classification", "PUBLIC", "supplementary_data", null));
+    stubHttp(200, acceptedBody("a"));
+  }
+
+  private void stubRejectedUpdate() throws Exception {
+    when(jdbc.queryForMap(contains("select data::text"), anyLong()))
+        .thenReturn(row("data", "{\"value\":\"a\"}", "version", 1, "case_revision", 0L,
+            "state", "Open", "classification", "PUBLIC", "supplementary_data", null));
+    stubHttp(200, "{\"errors\":[\"bad\"],\"case_details\":null}");
+  }
+
+  private String acceptedBody(String value) throws JsonProcessingException {
+    CaseDetails details = new CaseDetails();
+    Map<String, JsonNode> data = new HashMap<>();
+    data.put("value", mapper.valueToTree(value));
+    details.setData(data);
+    DecentralisedCaseDetails wrapped = new DecentralisedCaseDetails();
+    wrapped.setCaseDetails(details);
+    DecentralisedSubmitEventResponse response = new DecentralisedSubmitEventResponse();
+    response.setCaseDetails(wrapped);
+    return WIRE.writeValueAsString(response);
   }
 
   private void stubHttp(int status, String body) throws Exception {
+    ResultActions actions = httpActions(status, body);
+    when(mvc.perform(any())).thenReturn(actions);
+  }
+
+  private void stubHttpSequence(String firstBody, String secondBody) throws Exception {
+    ResultActions first = httpActions(200, firstBody);
+    ResultActions second = httpActions(200, secondBody);
+    when(mvc.perform(any())).thenReturn(first, second);
+  }
+
+  private static ResultActions httpActions(int status, String body) throws Exception {
     ResultActions actions = mock(ResultActions.class);
     MvcResult result = mock(MvcResult.class);
     MockHttpServletResponse response = new MockHttpServletResponse();
     response.setStatus(status);
     response.getWriter().write(body);
     MockHttpServletRequest request = new MockHttpServletRequest("POST", "/ccd-persistence/cases");
-    when(mvc.perform(any())).thenReturn(actions);
-    when(actions.andReturn()).thenReturn(result);
-    when(result.getResponse()).thenReturn(response);
-    when(result.getRequest()).thenReturn(request);
+    org.mockito.Mockito.doReturn(result).when(actions).andReturn();
+    org.mockito.Mockito.doReturn(response).when(result).getResponse();
+    org.mockito.Mockito.doReturn(request).when(result).getRequest();
+    return actions;
   }
 
   private static Map<String, Object> row(Object... keyValues) {
