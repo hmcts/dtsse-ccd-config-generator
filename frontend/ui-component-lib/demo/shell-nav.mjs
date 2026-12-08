@@ -24,7 +24,7 @@ export const SHELL_ROUTES = [
     path: '/cases',
     pageTitle: 'Case list',
     heading: 'Case list',
-    body: 'Case list with GOV.UK Frontend workbasket Filters panel.'
+    body: 'Case list with Design System one-third filters and two-thirds results.'
   },
   {
     path: '/cases/case-filter',
@@ -35,8 +35,8 @@ export const SHELL_ROUTES = [
   {
     path: '/cases/case-search',
     pageTitle: 'Find case',
-    heading: 'Find case',
-    body: 'Placeholder for the ExUI Find case screen.'
+    heading: 'Search',
+    body: 'Find case / Search with shared workbasket filters in a Design System grid.'
   },
   {
     path: '/search',

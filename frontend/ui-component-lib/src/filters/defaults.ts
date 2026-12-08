@@ -69,3 +69,48 @@ export const DEFAULT_WORKBASKET_FILTER_FIELDS: WorkbasketFilterField[] = [
     ]
   }
 ];
+
+/**
+ * Sample Find case / Search fields (ExUI case search shape).
+ * Same Jurisdiction / Case type / Application type controls as Case list, without State.
+ */
+export const DEFAULT_FIND_CASE_FILTER_FIELDS: WorkbasketFilterField[] = [
+  {
+    kind: 'select',
+    id: 'find-jurisdiction',
+    name: 'jurisdiction',
+    label: 'Jurisdiction',
+    value: 'DIVORCE',
+    items: [
+      { value: 'DIVORCE', text: 'Family Divorce' },
+      { value: 'SSCS', text: 'Social Security and Child Support' },
+      { value: 'PROBATE', text: 'Probate' }
+    ]
+  },
+  {
+    kind: 'select',
+    id: 'find-case-type',
+    name: 'case-type',
+    label: 'Case type',
+    value: 'NFD',
+    items: [
+      { value: 'NFD', text: 'New Law Case' },
+      { value: 'CIVIL', text: 'Civil' }
+    ]
+  },
+  {
+    kind: 'radios',
+    id: 'find-application-type',
+    name: 'applicationType',
+    label: 'Application type',
+    items: [
+      { value: 'soleApplication', text: 'Sole Application' },
+      { value: 'jointApplication', text: 'Joint Application' }
+    ]
+  }
+];
+
+export const DEFAULT_CASE_LIST_EMPTY_BANNER = {
+  titleText: 'No cases found',
+  text: 'Try using different filters.'
+};

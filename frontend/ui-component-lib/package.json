@@ -55,6 +55,7 @@
     "./nunjucks/xui-header/macro.njk": "./src/nunjucks/xui-header/macro.njk",
     "./nunjucks/footer/macro.njk": "./src/nunjucks/footer/macro.njk",
     "./nunjucks/workbasket-filters/macro.njk": "./src/nunjucks/workbasket-filters/macro.njk",
+    "./nunjucks/filters-results-page/macro.njk": "./src/nunjucks/filters-results-page/macro.njk",
     "./nunjucks/my-work/macro.njk": "./src/nunjucks/my-work/macro.njk",
     "./styles/ui-component-lib.css": "./src/styles/ui-component-lib.css",
     "./styles/govuk-overrides.css": "./src/styles/govuk-overrides.css",

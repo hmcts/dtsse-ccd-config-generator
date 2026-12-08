@@ -4,11 +4,16 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import nunjucks from 'nunjucks';
 import {
+  buildFiltersResultsPageModel,
   buildFooterModel,
   buildHeaderModel,
   buildMyWorkModel,
   buildWorkbasketFiltersModel
 } from '../dist/index.js';
+import {
+  DEFAULT_CASE_LIST_EMPTY_BANNER,
+  DEFAULT_FIND_CASE_FILTER_FIELDS
+} from '../dist/filters/defaults.js';
 import {
   createGovukNunjucksEnvironment,
   loadVisibleFixtures,
@@ -127,7 +132,26 @@ for (const route of SHELL_ROUTES) {
     if (route.path === '/cases') {
       response.render('cases.njk', pageLocals(route.path, {
         pageTitle: route.pageTitle,
-        filtersModel: buildWorkbasketFiltersModel()
+        pageModel: buildFiltersResultsPageModel({
+          heading: 'Case list',
+          filters: buildWorkbasketFiltersModel(),
+          notificationBanner: DEFAULT_CASE_LIST_EMPTY_BANNER
+        })
+      }));
+      return;
+    }
+
+    if (route.path === '/cases/case-search') {
+      response.render('find-case.njk', pageLocals(route.path, {
+        pageTitle: route.pageTitle,
+        pageModel: buildFiltersResultsPageModel({
+          heading: 'Search',
+          filters: buildWorkbasketFiltersModel({
+            form: { action: '/cases/case-search' },
+            fields: DEFAULT_FIND_CASE_FILTER_FIELDS,
+            showBackToTop: false
+          })
+        })
       }));
       return;
     }

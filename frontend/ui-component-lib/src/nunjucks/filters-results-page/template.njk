@@ -1,0 +1,21 @@
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+{% from "workbasket-filters/macro.njk" import hmctsUiWorkbasketFilters %}
+
+{#
+  Design System layout: one-third filters + two-thirds results.
+  https://design-system.service.gov.uk/styles/layout/
+#}
+<div class="hmcts-ui-filters-results-page">
+  <h1 class="govuk-heading-xl">{{ params.heading }}</h1>
+
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-one-third">
+      {{ hmctsUiWorkbasketFilters(params.filters) }}
+    </div>
+    <div class="govuk-grid-column-two-thirds">
+      {% if params.notificationBanner %}
+        {{ govukNotificationBanner(params.notificationBanner) }}
+      {% endif %}
+    </div>
+  </div>
+</div>

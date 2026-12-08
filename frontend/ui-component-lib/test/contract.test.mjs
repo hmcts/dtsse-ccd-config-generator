@@ -6,6 +6,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import nunjucks from 'nunjucks';
 import * as packageApi from '../dist/index.js';
+import { DEFAULT_FIND_CASE_FILTER_FIELDS } from '../dist/filters/defaults.js';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -21,6 +22,7 @@ const nunjucksEnvironment = nunjucks.configure(
   { autoescape: true }
 );
 const {
+  buildFiltersResultsPageModel,
   buildFooterModel,
   buildHeaderModel,
   buildMyWorkModel,
@@ -78,6 +80,20 @@ function renderWorkbasketFilters(model) {
   );
 }
 
+function renderFiltersResultsPage(model) {
+  return nunjucksEnvironment.renderString(
+    '{% from "filters-results-page/macro.njk" import hmctsUiFiltersResultsPage %}{{ hmctsUiFiltersResultsPage(model) }}',
+    { model }
+  );
+}
+
+function renderGovukNotificationBanner(params) {
+  return nunjucksEnvironment.renderString(
+    '{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}{{ govukNotificationBanner(params) }}',
+    { params }
+  );
+}
+
 function renderMyWork(model) {
   return nunjucksEnvironment.renderString(
     '{% from "my-work/macro.njk" import hmctsUiMyWork %}{{ hmctsUiMyWork(model) }}',
@@ -99,10 +115,11 @@ function renderGovukRadios(params) {
   );
 }
 
-test('exports only the four model builders at runtime', () => {
+test('exports only the five model builders at runtime', () => {
   assert.deepEqual(
     Object.keys(packageApi).sort(),
     [
+      'buildFiltersResultsPageModel',
       'buildFooterModel',
       'buildHeaderModel',
       'buildMyWorkModel',
@@ -117,6 +134,7 @@ test('provides the same reduced CommonJS API', () => {
   assert.deepEqual(
     Object.keys(commonJsApi).sort(),
     [
+      'buildFiltersResultsPageModel',
       'buildFooterModel',
       'buildHeaderModel',
       'buildMyWorkModel',
@@ -640,4 +658,59 @@ test('workbasket filters honour visibility and copy overrides', () => {
   assert.match(html, /action="\/search"/);
   assert.match(html, /aria-expanded="false"/);
   assert.match(html, /id="case-filters"[^>]*hidden/);
+});
+
+test('workbasket filters can omit Back to top', () => {
+  const html = renderWorkbasketFilters(
+    buildWorkbasketFiltersModel({ showBackToTop: false })
+  );
+
+  assert.doesNotMatch(html, /Back to top/);
+  assert.doesNotMatch(html, /hmcts-ui-workbasket-filters__footer/);
+});
+
+test('filters results page uses Design System one-third / two-thirds grid', () => {
+  const model = buildFiltersResultsPageModel({
+    heading: 'Case list',
+    notificationBanner: {
+      titleText: 'No cases found',
+      text: 'Try using different filters.'
+    }
+  });
+  const html = renderFiltersResultsPage(model);
+
+  assert.match(html, /class="hmcts-ui-filters-results-page"/);
+  assert.match(html, /class="govuk-heading-xl">\s*Case list\s*</);
+  assert.match(html, /class="govuk-grid-row"/);
+  assert.match(html, /class="govuk-grid-column-one-third"/);
+  assert.match(html, /class="govuk-grid-column-two-thirds"/);
+  assert.match(html, /class="hmcts-ui-workbasket-filters"/);
+  assert.match(html, /data-module="govuk-notification-banner"/);
+  assert.match(html, /No cases found/);
+  assert.match(html, /Try using different filters/);
+  assert.ok(
+    html.includes(renderGovukNotificationBanner(model.notificationBanner).trim())
+  );
+});
+
+test('Find case page model reuses filters without State or Back to top', () => {
+  const model = buildFiltersResultsPageModel({
+    heading: 'Search',
+    filters: buildWorkbasketFiltersModel({
+      form: { action: '/cases/case-search' },
+      fields: DEFAULT_FIND_CASE_FILTER_FIELDS,
+      showBackToTop: false
+    })
+  });
+  const html = renderFiltersResultsPage(model);
+
+  assert.match(html, /class="govuk-heading-xl">\s*Search\s*</);
+  assert.match(html, /name="jurisdiction"/);
+  assert.match(html, /name="case-type"/);
+  assert.match(html, /name="applicationType"/);
+  assert.doesNotMatch(html, /name="state"/);
+  assert.doesNotMatch(html, /Back to top/);
+  assert.doesNotMatch(html, /govuk-notification-banner/);
+  assert.match(html, /class="govuk-grid-column-one-third"/);
+  assert.match(html, /class="govuk-grid-column-two-thirds"/);
 });

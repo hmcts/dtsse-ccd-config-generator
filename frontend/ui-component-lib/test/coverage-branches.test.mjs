@@ -23,9 +23,11 @@ import {
 } from '../dist/urls.js';
 import { buildHeaderModel } from '../dist/policy/model.js';
 import {
+  buildFiltersResultsPageModel,
   buildWorkbasketFiltersModel,
   mapWorkbasketFilterField
 } from '../dist/filters/model.js';
+import { DEFAULT_FIND_CASE_FILTER_FIELDS } from '../dist/filters/defaults.js';
 import { buildMyWorkModel } from '../dist/my-work/model.js';
 
 test('normaliseRequiredBaseUrl rejects empty and whitespace values', () => {
@@ -237,6 +239,7 @@ test('buildWorkbasketFiltersModel uses defaults and maps selected values', () =>
   assert.equal(model.heading, 'Filters');
   assert.equal(model.panelId, 'workbasket-filters');
   assert.equal(model.visible, true);
+  assert.equal(model.showBackToTop, true);
   assert.equal(model.form.method, 'get');
   assert.equal(model.form.action, '/cases');
   assert.equal(model.fields.length, 4);
@@ -251,6 +254,54 @@ test('buildWorkbasketFiltersModel uses defaults and maps selected values', () =>
     jurisdiction.select.items.find((item) => item.value === 'SSCS')?.selected,
     undefined
   );
+
+  const withoutBackToTop = buildWorkbasketFiltersModel({ showBackToTop: false });
+  assert.equal(withoutBackToTop.showBackToTop, false);
+
+  const findCase = buildWorkbasketFiltersModel({
+    fields: DEFAULT_FIND_CASE_FILTER_FIELDS,
+    showBackToTop: false
+  });
+  assert.equal(findCase.fields.length, 3);
+  assert.equal(findCase.fields.some((field) => (
+    field.kind === 'select' && field.select.name === 'state'
+  )), false);
+});
+
+test('buildFiltersResultsPageModel wraps filters and optional banner', () => {
+  const withBanner = buildFiltersResultsPageModel({
+    heading: 'Case list',
+    notificationBanner: {
+      titleText: 'No cases found',
+      text: 'Try using different filters.'
+    }
+  });
+  assert.equal(withBanner.heading, 'Case list');
+  assert.equal(withBanner.filters.fields.length, 4);
+  assert.equal(withBanner.notificationBanner?.titleText, 'No cases found');
+
+  const suppliedFilters = buildWorkbasketFiltersModel({
+    fields: DEFAULT_FIND_CASE_FILTER_FIELDS,
+    showBackToTop: false
+  });
+  const findCase = buildFiltersResultsPageModel({
+    heading: 'Search',
+    filters: suppliedFilters
+  });
+  assert.equal(findCase.heading, 'Search');
+  assert.equal(findCase.filters, suppliedFilters);
+  assert.equal(findCase.notificationBanner, undefined);
+
+  const fromContext = buildFiltersResultsPageModel({
+    heading: 'Search',
+    filtersContext: {
+      fields: DEFAULT_FIND_CASE_FILTER_FIELDS,
+      showBackToTop: false,
+      form: { action: '/cases/case-search' }
+    }
+  });
+  assert.equal(fromContext.filters.form.action, '/cases/case-search');
+  assert.equal(fromContext.filters.showBackToTop, false);
 });
 
 test('mapWorkbasketFilterField keeps explicit selected and checked flags', () => {

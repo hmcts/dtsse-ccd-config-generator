@@ -1,5 +1,11 @@
-export { buildWorkbasketFiltersModel } from './model.js';
+export {
+  buildFiltersResultsPageModel,
+  buildWorkbasketFiltersModel
+} from './model.js';
 export type {
+  FiltersResultsNotificationBanner,
+  FiltersResultsPageContext,
+  FiltersResultsPageModel,
   WorkbasketFilterField,
   WorkbasketFilterRadioItem,
   WorkbasketFilterRadiosField,
