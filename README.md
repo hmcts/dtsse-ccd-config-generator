@@ -4,6 +4,7 @@ Write CCD configuration in Java.
 
 ### Table of contents
 * [Why](#why)
+* [Local development (this repository)](#local-development-this-repository)
 * [Installation](#installation)
   + [SDK libraries](#sdk-libraries)
   + [Config generation](#config-generation)
@@ -28,7 +29,7 @@ Write CCD configuration in Java.
 * [Reference projects](#reference-projects)
 * [Where to get help](#where-to-get-help)
 * [Contributing](#contributing)
-  + [Local development](#local-development)
+  + [Using a local SDK build in another project](#using-a-local-sdk-build-in-another-project)
 
 ## Why
 
@@ -39,6 +40,22 @@ Write CCD configuration in Java.
 * Less boilerplate code with inline event callbacks
 
 [Video guide](https://www.youtube.com/watch?v=sJfVXC6ihJU&list=PLrBWj5Zm4IGFwqewMqrMwQOkhMMDd5Tu4)
+
+## Local development (this repository)
+
+Clone with submodules, then bring up the local CCD stack from the e2e project:
+
+```bash
+git clone --recursive git@github.com:hmcts/dtsse-ccd-config-generator.git
+cd dtsse-ccd-config-generator
+./gradlew e2e:bootWithCCD
+```
+
+If you already cloned without submodules:
+
+```bash
+git submodule update --init --recursive
+```
 
 ## Requirements
 
@@ -872,9 +889,11 @@ If you are interested in using the CCD config generator or have a question the b
 
 Pull requests are very welcome. Please ensure the [tests](https://github.com/hmcts/dtsse-ccd-config-generator/blob/master/ccd-config-generator/src/test/java/uk/gov/hmcts/ccd/sdk/E2EConfigGenerationTests.java) have been updated to cover any new or altered functionality. The tests are based on comparing the generated JSON output to [expected](https://github.com/hmcts/dtsse-ccd-config-generator/tree/master/ccd-config-generator/src/test/resources/CARE_SUPERVISION_EPO) - expected output should be added to/modified as necessary.
 
-### Local development
+### Using a local SDK build in another project
 
-In order to link a local version of CCD config generator to a project you can use the `publishToMavenLocal` gradle task then add:
+To develop this repository itself, see [Local development (this repository)](#local-development-this-repository).
+
+To link a local build of the CCD config generator into another service, use `publishToMavenLocal` then add:
 
 ```groovy
   implementation group: 'com.github.hmcts', name: 'ccd-config-generator', version: 'DEV-SNAPSHOT'
