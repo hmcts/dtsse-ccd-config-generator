@@ -150,6 +150,16 @@ Use one of these instead:
 
 Still commit durable screenshots under the package `docs/screenshots/` (or equivalent) for the docs tree and future PRs; the PR body must reference them with a working absolute URL as above. Purely non-visual changes (docs-only, test-only, dependency bumps with no markup/CSS impact) do not need screenshots; say so briefly in the PR if that applies.
 
+### Copilot / automated review comments
+
+When Copilot (or another automated reviewer) leaves inline PR comments and you **fix** the underlying issue:
+
+1. Push the fix to the PR branch.
+2. **Resolve / close every related review thread** on the PR (do not leave fixed comments open).
+3. Optionally leave a short reply on the thread (or a PR comment) naming the fix commit so reviewers can see what addressed it.
+
+Do not treat “fixed in code” as done while the Copilot threads remain unresolved — closing them is part of finishing the review response.
+
 ## Verification checklist (every frontend change)
 
 - [ ] Named audience: internal vs external, then court staff / solicitors / citizens as needed; for solicitors, named **surface** (professional UI vs public-facing)
@@ -164,6 +174,7 @@ Still commit durable screenshots under the package `docs/screenshots/` (or equiv
 - [ ] Package tests green (`:ui-component-lib:check` and/or `:docweave:check`)
 - [ ] Manual checks listed in [agents/testing/SKILL.md](agents/testing/SKILL.md) completed or explicitly deferred with reason
 - [ ] PR summary includes UI screenshot(s): new UI, or before/after for changed UI (or an explicit note that the change is non-visual); image markdown uses an absolute `raw.githubusercontent.com` (commit SHA) or GitHub upload CDN URL — never a relative repo path
+- [ ] Any Copilot (or other automated) review comments that were fixed are **resolved/closed** on the PR, not left open
 
 ## Authoritative references (start here)
 
