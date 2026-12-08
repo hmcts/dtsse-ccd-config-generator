@@ -36,7 +36,7 @@ export const SHELL_ROUTES = [
     path: '/cases/case-search',
     pageTitle: 'Find case',
     heading: 'Search',
-    body: 'Find case / Search with shared workbasket filters in a Design System grid.'
+    body: 'Find case / Search with shared filters, results table, and pagination.'
   },
   {
     path: '/search',

@@ -27,7 +27,12 @@ import {
   buildWorkbasketFiltersModel,
   mapWorkbasketFilterField
 } from '../dist/filters/model.js';
-import { DEFAULT_FIND_CASE_FILTER_FIELDS } from '../dist/filters/defaults.js';
+import {
+  DEFAULT_CASE_RESULTS_SUMMARY,
+  DEFAULT_CASE_RESULTS_TABLE,
+  DEFAULT_FIND_CASE_FILTER_FIELDS,
+  buildCaseResultsPagination
+} from '../dist/filters/defaults.js';
 import { buildMyWorkModel } from '../dist/my-work/model.js';
 import { buildSearchCasesModel } from '../dist/search-cases/model.js';
 
@@ -303,6 +308,24 @@ test('buildFiltersResultsPageModel wraps filters and optional banner', () => {
   });
   assert.equal(fromContext.filters.form.action, '/cases/case-search');
   assert.equal(fromContext.filters.showBackToTop, false);
+});
+
+test('buildCaseResultsPagination shares sample pages across Case list and Find case', () => {
+  const caseList = buildCaseResultsPagination('/cases');
+  const findCase = buildCaseResultsPagination('/cases/case-search');
+
+  assert.equal(caseList.next?.href, '/cases?page=2');
+  assert.equal(caseList.items?.[0].href, '/cases?page=1');
+  assert.equal(caseList.items?.[0].current, true);
+  assert.equal(caseList.items?.[1].href, '/cases?page=2');
+
+  assert.equal(findCase.next?.href, '/cases/case-search?page=2');
+  assert.equal(findCase.items?.[0].href, '/cases/case-search?page=1');
+  assert.equal(findCase.items?.[1].number, 2);
+
+  assert.equal(DEFAULT_CASE_RESULTS_SUMMARY, 'Showing 1 to 3 of 3 results');
+  assert.equal(DEFAULT_CASE_RESULTS_TABLE.caption, 'Cases');
+  assert.equal(DEFAULT_CASE_RESULTS_TABLE.rows.length, 3);
 });
 
 test('buildFiltersResultsPageModel clones results table and pagination', () => {
