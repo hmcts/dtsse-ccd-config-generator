@@ -138,7 +138,17 @@ When a PR **adds new UI** or **changes existing UI** under `frontend/`, include 
 - **New UI** — at least one screenshot of the new surface (demo, consumer, or host page as rendered).
 - **Changed UI** — before and after screenshots of the same view, so reviewers can compare layout and content without checking out the branch.
 
-Attach images in the PR body (or link to committed screenshots under the package `docs/` tree). Purely non-visual changes (docs-only, test-only, dependency bumps with no markup/CSS impact) do not need screenshots; say so briefly in the PR if that applies.
+**How to embed screenshots in the PR body (required):** GitHub issue/PR markdown does **not** resolve relative repository paths. A link like `![alt](frontend/.../docs/screenshots/foo.png)` shows as a broken image in the PR summary even when the file is committed on the branch.
+
+Use one of these instead:
+
+1. **Preferred for committed package screenshots** — absolute `raw.githubusercontent.com` URL pinned to the commit SHA that contains the file (not `master`/`main`, and not a relative path):
+
+   `![My work](https://raw.githubusercontent.com/hmcts/dtsse-ccd-config-generator/<full-sha>/frontend/ui-component-lib/docs/screenshots/my-work.png)`
+
+2. **Preferred for ad-hoc / private-only captures** — upload via the GitHub PR UI (drag-and-drop or paste into the description) so GitHub hosts it on `user-images.githubusercontent.com` / `github.com/user-attachments/...`, then leave that CDN URL in the body.
+
+Still commit durable screenshots under the package `docs/screenshots/` (or equivalent) for the docs tree and future PRs; the PR body must reference them with a working absolute URL as above. Purely non-visual changes (docs-only, test-only, dependency bumps with no markup/CSS impact) do not need screenshots; say so briefly in the PR if that applies.
 
 ## Verification checklist (every frontend change)
 
@@ -153,7 +163,7 @@ Attach images in the PR body (or link to committed screenshots under the package
 - [ ] Any GOV.UK / host CSS overrides are in a `govuk-overrides` CSS/SCSS file loaded last
 - [ ] Package tests green (`:ui-component-lib:check` and/or `:docweave:check`)
 - [ ] Manual checks listed in [agents/testing/SKILL.md](agents/testing/SKILL.md) completed or explicitly deferred with reason
-- [ ] PR summary includes UI screenshot(s): new UI, or before/after for changed UI (or an explicit note that the change is non-visual)
+- [ ] PR summary includes UI screenshot(s): new UI, or before/after for changed UI (or an explicit note that the change is non-visual); image markdown uses an absolute `raw.githubusercontent.com` (commit SHA) or GitHub upload CDN URL — never a relative repo path
 
 ## Authoritative references (start here)
 
