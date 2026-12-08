@@ -65,6 +65,7 @@ import {
   buildWorkbasketFiltersModel,
   buildFiltersResultsPageModel,
   buildMyWorkModel,
+  buildSearchCasesModel,
 } from '@hmcts-cft/cft-ui-component-lib';
 
 const headerModel = buildHeaderModel({
@@ -85,6 +86,7 @@ const caseListPage = buildFiltersResultsPageModel({
   },
 });
 const myWorkModel = buildMyWorkModel();
+const searchCasesModel = buildSearchCasesModel();
 ```
 
 ### 4. Render in templates
@@ -92,13 +94,14 @@ const myWorkModel = buildMyWorkModel();
 ```njk
 {% from "ui-component-lib/xui-header/macro.njk" import hmctsXuiHeader %}
 {% from "ui-component-lib/footer/macro.njk" import hmctsUiFooter %}
-{% from "ui-component-lib/workbasket-filters/macro.njk" import hmctsUiWorkbasketFilters %}
 {% from "ui-component-lib/filters-results-page/macro.njk" import hmctsUiFiltersResultsPage %}
 {% from "ui-component-lib/my-work/macro.njk" import hmctsUiMyWork %}
+{% from "ui-component-lib/search-cases/macro.njk" import hmctsUiSearchCases %}
 
 {{ hmctsXuiHeader(headerModel) }}
 {{ hmctsUiMyWork(myWorkModel) }}
 {{ hmctsUiFiltersResultsPage(caseListPage) }}
+{{ hmctsUiSearchCases(searchCasesModel) }}
 {{ hmctsUiFooter(footerModel) }}
 ```
 
@@ -257,6 +260,31 @@ installed. Initialise only `SortableTable` from MoJ’s per-component bundle
 
 ![My work tabs and MoJ sortable table](docs/screenshots/my-work.png)
 
+## Search cases
+
+`buildSearchCasesModel(context)` returns a model for `hmctsUiSearchCases`, which
+uses the Design System [two-thirds layout](https://design-system.service.gov.uk/styles/layout/)
+and composes only official GOV.UK Frontend macros:
+
+1. [`govukDetails`](https://design-system.service.gov.uk/components/details/) — partial-information help
+2. [`govukInput`](https://design-system.service.gov.uk/components/text-input/) — case reference, other reference, name, address, postcode, email
+3. [`govukDateInput`](https://design-system.service.gov.uk/components/date-input/) — date of birth / death
+4. [`govukSelect`](https://design-system.service.gov.uk/components/select/) — Services
+5. [`govukButton`](https://design-system.service.gov.uk/components/button/) — Search
+
+### `SearchCasesContext` input
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `heading` / `intro` | `string` | no | Page heading and lead text |
+| `form.method` / `form.action` | `string` | no | Form method/action; defaults to `get` `/search` |
+| `detailsSummaryText` / `detailsText` | `string` | no | `govukDetails` copy overrides |
+| `searchButtonText` | `string` | no | Primary button label; defaults to `Search` |
+| `serviceItems` / `serviceValue` | select items / `string` | no | Services select options and selected value |
+| `values` | object | no | Prefill values for inputs and date fields |
+
+![Search cases form](docs/screenshots/search-cases.png)
+
 ## GOV.UK Frontend migration shell and fixture gallery
 
 This package pins `govuk-frontend@6.6.0` as a development dependency and uses
@@ -291,16 +319,18 @@ My work → Case list → Create case → Find case → Search → **Gallery**
 - Shell home / Case list: `http://localhost:3001/cases`
 - Find case / Search: `http://localhost:3001/cases/case-search`
 - My work (tabs + MoJ sortable tables): `http://localhost:3001/work/my-work/list`
+- Search cases: `http://localhost:3001/search`
 - Gallery: `http://localhost:3001/components`
 
 Stub routes stand in for ExUI screens. **Case list** and **Find case** both
 render `hmctsUiFiltersResultsPage` (Design System one-third / two-thirds grid
 around the shared workbasket filters). **My work** renders `hmctsUiMyWork`.
-**Gallery** renders every non-hidden fixture through the official GOV.UK
-Frontend Nunjucks macros, loads `govuk-frontend` JavaScript (`initAll`), and
-namespaces fixture `id`s so interactive components (accordion, character count,
-etc.) work on one page. The shell nav (including Gallery) is demo-only — it is
-not part of the shared production menu config.
+**Search** renders `hmctsUiSearchCases`. **Gallery** renders every non-hidden
+fixture through the official GOV.UK Frontend Nunjucks macros, loads
+`govuk-frontend` JavaScript (`initAll`), and namespaces fixture `id`s so
+interactive components (accordion, character count, etc.) work on one page.
+The shell nav (including Gallery) is demo-only — it is not part of the shared
+production menu config.
 
 Parity tests discover `node_modules/govuk-frontend/dist/govuk/components/*/fixtures.json`
 and assert that rendering each fixture’s `options` produces HTML identical to

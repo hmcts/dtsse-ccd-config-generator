@@ -1,0 +1,7 @@
+{% extends "layout.njk" %}
+
+{% from "search-cases/macro.njk" import hmctsUiSearchCases %}
+
+{% block content %}
+  {{ hmctsUiSearchCases(searchCasesModel) }}
+{% endblock %}

@@ -26,6 +26,7 @@ const {
   buildFooterModel,
   buildHeaderModel,
   buildMyWorkModel,
+  buildSearchCasesModel,
   buildWorkbasketFiltersModel
 } = packageApi;
 
@@ -101,6 +102,34 @@ function renderMyWork(model) {
   );
 }
 
+function renderSearchCases(model) {
+  return nunjucksEnvironment.renderString(
+    '{% from "search-cases/macro.njk" import hmctsUiSearchCases %}{{ hmctsUiSearchCases(model) }}',
+    { model }
+  );
+}
+
+function renderGovukInput(params) {
+  return nunjucksEnvironment.renderString(
+    '{% from "govuk/components/input/macro.njk" import govukInput %}{{ govukInput(params) }}',
+    { params }
+  );
+}
+
+function renderGovukDateInput(params) {
+  return nunjucksEnvironment.renderString(
+    '{% from "govuk/components/date-input/macro.njk" import govukDateInput %}{{ govukDateInput(params) }}',
+    { params }
+  );
+}
+
+function renderGovukDetails(params) {
+  return nunjucksEnvironment.renderString(
+    '{% from "govuk/components/details/macro.njk" import govukDetails %}{{ govukDetails(params) }}',
+    { params }
+  );
+}
+
 function renderGovukSelect(params) {
   return nunjucksEnvironment.renderString(
     '{% from "govuk/components/select/macro.njk" import govukSelect %}{{ govukSelect(params) }}',
@@ -115,7 +144,7 @@ function renderGovukRadios(params) {
   );
 }
 
-test('exports only the five model builders at runtime', () => {
+test('exports only the six model builders at runtime', () => {
   assert.deepEqual(
     Object.keys(packageApi).sort(),
     [
@@ -123,6 +152,7 @@ test('exports only the five model builders at runtime', () => {
       'buildFooterModel',
       'buildHeaderModel',
       'buildMyWorkModel',
+      'buildSearchCasesModel',
       'buildWorkbasketFiltersModel'
     ]
   );
@@ -138,6 +168,7 @@ test('provides the same reduced CommonJS API', () => {
       'buildFooterModel',
       'buildHeaderModel',
       'buildMyWorkModel',
+      'buildSearchCasesModel',
       'buildWorkbasketFiltersModel'
     ]
   );
@@ -713,4 +744,88 @@ test('Find case page model reuses filters without State or Back to top', () => {
   assert.doesNotMatch(html, /govuk-notification-banner/);
   assert.match(html, /class="govuk-grid-column-one-third"/);
   assert.match(html, /class="govuk-grid-column-two-thirds"/);
+});
+
+test('renders Search cases from official GOV.UK macros in a two-thirds layout', () => {
+  const model = buildSearchCasesModel();
+  const html = renderSearchCases(model);
+
+  assert.match(html, /class="hmcts-ui-search-cases"/);
+  assert.match(html, /class="govuk-grid-row"/);
+  assert.match(html, /class="govuk-grid-column-two-thirds"/);
+  assert.match(html, /class="govuk-heading-xl">\s*Search cases\s*</);
+  assert.match(html, /Using partial information to search for a case/);
+  assert.match(html, /Search for at least one of the following to find a case:/);
+  assert.match(html, /16-digit case reference/);
+  assert.match(html, /Other reference/);
+  assert.match(html, /National Insurance number/);
+  assert.match(html, />\s*Name\s*</);
+  assert.match(html, /First line of address/);
+  assert.match(html, />\s*Postcode\s*</);
+  assert.match(html, /govuk-input--width-10/);
+  assert.match(html, /Email address/);
+  assert.match(html, /type="email"/);
+  assert.match(html, /Date of birth/);
+  assert.match(html, /Date of death/);
+  assert.match(html, /name="date-of-birth-day"/);
+  assert.match(html, /name="date-of-death-year"/);
+  assert.match(html, />\s*Services\s*</);
+  assert.match(html, /selected>\s*All\s*</);
+  assert.match(html, />\s*Search\s*</);
+  assert.match(html, /class="govuk-details"/);
+  assert.match(html, /class="[^"]*govuk-date-input/);
+  assert.match(html, /class="[^"]*govuk-select/);
+});
+
+test('Search cases fields match official macros byte-for-byte', () => {
+  const model = buildSearchCasesModel({
+    values: {
+      caseReference: '1234567890123456',
+      email: 'a@example.com',
+      dateOfBirth: { day: '1', month: '2', year: '1990' }
+    },
+    serviceValue: 'DIVORCE'
+  });
+  const html = renderSearchCases(model);
+
+  assert.ok(html.includes(renderGovukDetails(model.details).trim()));
+  assert.ok(html.includes(renderGovukInput(model.caseReference).trim()));
+  assert.ok(html.includes(renderGovukInput(model.email).trim()));
+  assert.ok(html.includes(renderGovukDateInput(model.dateOfBirth).trim()));
+  assert.ok(html.includes(renderGovukSelect(model.services).trim()));
+  assert.match(html, /selected>\s*Family Divorce\s*</);
+});
+
+test('Search cases honours heading, form, copy, and value overrides', () => {
+  const model = buildSearchCasesModel({
+    heading: 'Find cases',
+    intro: 'Enter what you know.',
+    detailsSummaryText: 'Tips',
+    detailsText: 'Partial matches are allowed.',
+    searchButtonText: 'Go',
+    form: { method: 'post', action: '/cases/search' },
+    serviceItems: [
+      { value: '', text: 'Any' },
+      { value: 'X', text: 'Example' }
+    ],
+    serviceValue: 'X',
+    values: {
+      name: 'Ada Lovelace',
+      postcode: 'SW1A 1AA',
+      dateOfDeath: { day: '10', month: '11', year: '1852' }
+    }
+  });
+  const html = renderSearchCases(model);
+
+  assert.match(html, /class="govuk-heading-xl">\s*Find cases\s*</);
+  assert.match(html, /Enter what you know/);
+  assert.match(html, />\s*Tips\s*</);
+  assert.match(html, /Partial matches are allowed/);
+  assert.match(html, />\s*Go\s*</);
+  assert.match(html, /method="post"/);
+  assert.match(html, /action="\/cases\/search"/);
+  assert.match(html, /value="Ada Lovelace"/);
+  assert.match(html, /value="SW1A 1AA"/);
+  assert.match(html, /name="date-of-death-day"[^>]*value="10"/);
+  assert.match(html, /selected>\s*Example\s*</);
 });
