@@ -53,7 +53,7 @@ Accessibility, web performance, and (for citizen surfaces) SSR / progressive enh
 
 - Models are built in TypeScript (`buildHeaderModel`, `buildFooterModel`); markup is Nunjucks macros under `src/nunjucks/`.
 - Hosts copy styles and templates at build time; the package does not ship a runtime UI framework.
-- The XUI header composes official GOV.UK Frontend Nunjucks macros in the light DOM (`govukHeader`, `govukServiceNavigation`, `govukPhaseBanner`, `govukInput`, `govukButton`). Hosts must load `govuk-frontend` CSS and put package `govuk-overrides.css` last.
+- The XUI header composes official GOV.UK Frontend Nunjucks macros in the light DOM (`govukServiceNavigation` inverse, `govukPhaseBanner`, `govukInput`, `govukButton` — no `govukHeader` crown). Hosts must load `govuk-frontend` CSS and put package `govuk-overrides.css` last.
 - Role → theme (service name) and role → navigation policy is owned by this package. Hosts must not fork that policy in templates.
 - Footer already wraps `govukFooter`. Keep chrome on official macros rather than parallel CSS. See [Known gaps](#known-gaps-and-human-decisions).
 
@@ -127,7 +127,7 @@ Do not treat current code as best practice solely because it ships. Documented g
 | Area | Current state | Preferred direction | Needs human approval? |
 |------|---------------|---------------------|------------------------|
 | Footer markup | Thin wrapper around official `govukFooter`; hosts must load peer GOV.UK Frontend CSS | Keep peer macro; prefer host Sass compile over release dist CSS; selective component imports later | Yes — consumer upgrade & visual regression across services |
-| Header | Stock GOV.UK macros in light DOM (`govukHeader`, `govukServiceNavigation`, phase banner, case-ref search). Former Shadow DOM / HMCTS crest themes removed | Keep official macros; use `govuk-overrides.css` for end-slot layout only; coordinate visual change with XUI hosts | Yes for any public markup/API change |
+| Header | Inverse `govukServiceNavigation` (Manage Cases black bar, no crown), phase banner, case-ref search + Sign out in end slot. Former Shadow DOM / `govukHeader` crown removed | Keep official service navigation macros; use `govuk-overrides.css` for ExUI two-row layout; coordinate visual change with XUI hosts | Yes for any public markup/API change |
 | Docweave editing | Requires JavaScript by design (judicial users on court devices) | Keep scoped JS editor for court-staff authoring; **no no-JS expectation** for the editor or its hosts | Product/a11y only if introducing a no-JS path (not expected) |
 | Content design | Shared footer link labels are fixed in `footer/defaults.ts` | Follow [GOV.UK content style](https://www.gov.uk/guidance/content-design/writing-for-gov-uk); coordinate copy changes with XUI/content designers | Yes for user-facing copy |
 

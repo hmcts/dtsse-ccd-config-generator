@@ -64,13 +64,6 @@ function renderGovukFooter(model) {
   );
 }
 
-function renderGovukHeader(params) {
-  return nunjucksEnvironment.renderString(
-    '{% from "govuk/components/header/macro.njk" import govukHeader %}{{ govukHeader(params) }}',
-    { params }
-  );
-}
-
 function renderGovukPhaseBanner(params) {
   return nunjucksEnvironment.renderString(
     '{% from "govuk/components/phase-banner/macro.njk" import govukPhaseBanner %}{{ govukPhaseBanner(params) }}',
@@ -336,15 +329,18 @@ test('rejects non-HTTP XUI base URLs', () => {
   );
 });
 
-test('renders GOV.UK header chrome with service navigation and search', () => {
+test('renders Manage Cases chrome with inverse service navigation and search', () => {
   const html = renderHeader(buildHeader(['pui-case-manager']));
 
   assert.doesNotMatch(html, /shadowrootmode/);
+  assert.doesNotMatch(html, /class="govuk-header/);
+  assert.doesNotMatch(html, /govuk-header__logo|govuk-logotype/);
   assert.match(html, /class="govuk-skip-link"/);
-  assert.match(html, /class="govuk-header/);
-  assert.match(html, /govuk-service-navigation/);
+  assert.match(html, /govuk-service-navigation--inverse/);
+  assert.match(html, /hmcts-xui-header/);
   assert.match(html, /govuk-phase-banner/);
   assert.match(html, /hmcts-xui-header__case-reference-search/);
+  assert.match(html, /hmcts-xui-header__account/);
   assert.match(html, /class="[^"]*govuk-input/);
   assert.match(html, /class="[^"]*govuk-button/);
   assert.match(html, />\s*Find\s*</);
@@ -352,11 +348,6 @@ test('renders GOV.UK header chrome with service navigation and search', () => {
   assert.doesNotMatch(html, /href="#"/);
   assert.equal(
     (html.match(/aria-label="Menu"|govuk-service-navigation__wrapper/g) ?? []).length > 0,
-    true
-  );
-  assert.equal(
-    (html.match(/<nav\b[^>]*govuk-service-navigation/g) ?? []).length
-      + (html.match(/govuk-service-navigation__wrapper/g) ?? []).length > 0,
     true
   );
 });
@@ -404,7 +395,8 @@ test('omits sign out for signed-out users but keeps chrome', () => {
   const html = renderHeader(buildHeader([]));
 
   assert.doesNotMatch(html, /href="\/logout"/);
-  assert.match(html, /govuk-header/);
+  assert.doesNotMatch(html, /hmcts-xui-header__account/);
+  assert.match(html, /govuk-service-navigation--inverse/);
   assert.match(html, /govuk-phase-banner/);
   assert.match(html, /hmcts-xui-header__case-reference-search/);
 });
@@ -423,15 +415,6 @@ test('marks the host-selected primary nav item as the current page', () => {
     /href="\/components" aria-current="page"/
   );
   assert.doesNotMatch(html, /href="\/cases"[^>]*aria-current/);
-});
-
-test('govukHeader params render byte-identical to official macro', () => {
-  const model = buildHeader(['caseworker-civil']);
-  const composed = renderHeader(model);
-  const official = renderGovukHeader(model.header);
-
-  assert.equal(composed.includes(official.trim()), true);
-  assert.equal(official, renderGovukHeader({ homepageUrl: model.header.homepageUrl }));
 });
 
 test('phase banner params render byte-identical to official macro', () => {
@@ -496,7 +479,7 @@ test('keeps header overrides out of the global package stylesheet', async () => 
   assert.doesNotMatch(globalCss, /hmcts-ui-workbasket-filters/);
   assert.doesNotMatch(shadowCss, /\.xui-header\s*\{/);
   assert.match(overridesCss, /\.hmcts-xui-header__case-reference-search/);
-  assert.match(overridesCss, /\.hmcts-xui-header__end/);
+  assert.match(overridesCss, /\.hmcts-xui-header\.govuk-service-navigation--inverse/);
   assert.match(overridesCss, /\.hmcts-ui-workbasket-filters__panel/);
   assert.match(overridesCss, /\.hmcts-ui-my-work__section-heading/);
 });

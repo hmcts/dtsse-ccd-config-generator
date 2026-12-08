@@ -97,16 +97,16 @@ const myWorkModel = buildMyWorkModel();
 `buildHeaderModel(context)` returns a model for `hmctsXuiHeader`, which composes:
 
 1. [`govukSkipLink`](https://design-system.service.gov.uk/components/skip-link/)
-2. [`govukHeader`](https://design-system.service.gov.uk/components/header/)
-3. [`govukServiceNavigation`](https://design-system.service.gov.uk/components/service-navigation/) (role-filtered XUI links, Sign out, 16-digit case reference search via `govukInput` + `govukButton`)
-4. [`govukPhaseBanner`](https://design-system.service.gov.uk/components/phase-banner/) (Beta + feedback link)
+2. [`govukServiceNavigation`](https://design-system.service.gov.uk/components/service-navigation/) (inverse / Manage Cases black bar — **no** `govukHeader` crown). Role-filtered XUI links, with Sign out and 16-digit case reference search (`govukInput` + `govukButton`) in the inline end slot
+3. [`govukPhaseBanner`](https://design-system.service.gov.uk/components/phase-banner/) (Beta + feedback link)
 
 The package owns role-to-theme and role-to-XUI-link policy. Themes only change
-the service name (`Manage Cases` vs `Judicial Case Manager`); branding uses the
-stock GOV.UK crown header. Hosts supply the XUI URL, deployment environment,
-optional feedback URL, and user roles. Logout remains `/logout`. Hosts mark the
-active nav item by setting `current: true` on a `HeaderNavItem` in
-`primaryNav` before rendering (`aria-current="page"`).
+the service name (`Manage Cases` vs `Judicial Case Manager`). Hosts supply the
+XUI URL, deployment environment, optional feedback URL, and user roles. Logout
+remains `/logout`. Hosts mark the active nav item by setting `current: true` on
+a `HeaderNavItem` in `primaryNav` before rendering (`aria-current="page"`).
+Layout chrome for the two-row ExUI arrangement (service name / Sign out, then
+nav / search) lives in `govuk-overrides.css` under `.hmcts-xui-header`.
 
 ### `HeaderContext` input
 
