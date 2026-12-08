@@ -22,10 +22,21 @@ function trimTrailingNonBreakingSpaces(container: HTMLElement): void {
   }
 }
 
+/**
+ * Word for the web copies each list item in a wrapper of its own, naming its
+ * list and level, so numbering restarts at every item. Joins items of the same
+ * list into one, nesting deeper levels under the item before them. A wrapper
+ * may hold several items; each is placed in turn so none is lost.
+ */
 function normalizeWordLists(container: HTMLElement): void {
   let listId: string | undefined;
   let rootList: HTMLOListElement | HTMLUListElement | undefined;
   const parentByLevel = new Map<number, HTMLLIElement>();
+  const reset = (): void => {
+    listId = undefined;
+    rootList = undefined;
+    parentByLevel.clear();
+  };
 
   // Snapshot children: normalizeWordLists mutates the DOM while iterating.
   for (const wrapper of Array.from(container.children)) {
@@ -34,54 +45,61 @@ function normalizeWordLists(container: HTMLElement): void {
       : wrapper.querySelector<HTMLOListElement | HTMLUListElement>(
         ":scope > ol, :scope > ul",
       );
-    const item = list?.querySelector<HTMLLIElement>(":scope > li");
-    const itemListId = item?.dataset.listid;
-    const level = Number(item?.dataset.ariaLevel);
+    const items = list
+      ? [...list.querySelectorAll<HTMLLIElement>(":scope > li")]
+      : [];
 
-    if (!list || !item || !itemListId || !Number.isInteger(level) || level < 1) {
-      listId = undefined;
-      rootList = undefined;
-      parentByLevel.clear();
+    if (!list || items.length === 0) {
+      reset();
       continue;
     }
 
-    if (level === 1) {
-      if (itemListId === listId && rootList) {
-        rootList.append(item);
-        wrapper.remove();
-      } else {
-        listId = itemListId;
-        rootList = list;
-      }
-    } else {
-      const parent = itemListId === listId
-        ? parentByLevel.get(level - 1)
-        : undefined;
-      if (!parent) {
-        listId = undefined;
-        rootList = undefined;
-        parentByLevel.clear();
+    for (const item of items) {
+      const itemListId = item.dataset.listid;
+      const level = Number(item.dataset.ariaLevel);
+
+      if (!itemListId || !Number.isInteger(level) || level < 1) {
+        reset();
         continue;
       }
 
-      let nestedList = parent.querySelector<
-        HTMLOListElement | HTMLUListElement
-      >(":scope > ol, :scope > ul");
-      if (!nestedList) {
-        nestedList = list.cloneNode(false) as
-          | HTMLOListElement
-          | HTMLUListElement;
-        nestedList.removeAttribute("start");
-        parent.append(nestedList);
+      if (itemListId !== listId) reset();
+      const parentLevel = Math.max(
+        ...[...parentByLevel.keys()].filter((existing) => existing < level),
+      );
+      const parent = parentByLevel.get(parentLevel);
+      if (!parent) {
+        // The first clause, or a subclause copied without the one it is under.
+        if (rootList?.nodeName === list.nodeName) {
+          if (item.parentElement !== rootList) rootList.append(item);
+        } else {
+          listId = itemListId;
+          rootList = list;
+        }
+      } else {
+        let nestedList = parent.querySelector<
+          HTMLOListElement | HTMLUListElement
+        >(":scope > ol, :scope > ul");
+        if (!nestedList) {
+          nestedList = list.cloneNode(false) as
+            | HTMLOListElement
+            | HTMLUListElement;
+          nestedList.removeAttribute("start");
+          parent.append(nestedList);
+        }
+        nestedList.append(item);
       }
-      nestedList.append(item);
-      wrapper.remove();
+
+      for (const existingLevel of parentByLevel.keys()) {
+        if (existingLevel >= level) parentByLevel.delete(existingLevel);
+      }
+      parentByLevel.set(level, item);
     }
 
-    for (const existingLevel of parentByLevel.keys()) {
-      if (existingLevel >= level) parentByLevel.delete(existingLevel);
+    if (!list.querySelector(":scope > li")) {
+      if (wrapper === list || !wrapper.textContent?.trim()) wrapper.remove();
+      else list.remove();
     }
-    parentByLevel.set(level, item);
   }
 }
 
@@ -93,6 +111,10 @@ export function createClipboardPlugin(): Plugin {
         container.innerHTML = html;
 
         if (container.querySelector("li[data-listid][data-aria-level]")) {
+          // Word wraps each run of paragraphs in a long document in a div of its own.
+          for (const run of container.querySelectorAll(":scope > div:has(> .ListContainerWrapper)")) {
+            run.replaceWith(...run.childNodes);
+          }
           trimTrailingNonBreakingSpaces(container);
           normalizeWordLists(container);
         }
