@@ -102,51 +102,22 @@ function normalizeWordLists(container: HTMLElement): void {
   }
 }
 
-const BLOCKS = "p, li, ol, ul, div, h1, h2, h3, h4, h5, h6";
-
-/**
- * Leaves out wording the source marks as deleted: tracked deletions and
- * struck-through text. An order has no struck-through wording, so keeping it
- * would make superseded wording read as part of the order. A paragraph or
- * list item left with no wording goes too, rather than stay as a blank clause.
- */
-function removeDeletedText(container: HTMLElement): void {
-  for (const element of container.querySelectorAll<HTMLElement>("[style*='line-through' i]")) {
-    if (!element.style.textDecoration.includes("line-through")) continue;
-
-    let emptied: Element = element;
-    while (
-      emptied.parentElement
-      && emptied.parentElement !== container
-      && emptied.parentElement.textContent!.trim() === emptied.textContent!.trim()
-    ) {
-      emptied = emptied.parentElement;
-    }
-    element.remove();
-    if (emptied.matches(BLOCKS) || emptied.querySelector(BLOCKS)) emptied.remove();
-  }
-}
-
-/** Cleans rich text from a clipboard or stored wording before it is parsed. */
-export function normalizeRichText(container: HTMLElement): void {
-  removeDeletedText(container);
-  if (container.querySelector("li[data-listid][data-aria-level]")) {
-    // Word wraps each run of paragraphs in a long document in a div of its own.
-    for (const run of container.querySelectorAll(":scope > div:has(> .ListContainerWrapper)")) {
-      run.replaceWith(...run.childNodes);
-    }
-    trimTrailingNonBreakingSpaces(container);
-    normalizeWordLists(container);
-  }
-}
-
 export function createClipboardPlugin(): Plugin {
   return new Plugin({
     props: {
       transformPastedHTML(html, view) {
         const container = view.dom.ownerDocument.createElement("div");
         container.innerHTML = html;
-        normalizeRichText(container);
+
+        if (container.querySelector("li[data-listid][data-aria-level]")) {
+          // Word wraps each run of paragraphs in a long document in a div of its own.
+          for (const run of container.querySelectorAll(":scope > div:has(> .ListContainerWrapper)")) {
+            run.replaceWith(...run.childNodes);
+          }
+          trimTrailingNonBreakingSpaces(container);
+          normalizeWordLists(container);
+        }
+
         return container.innerHTML;
       },
     },

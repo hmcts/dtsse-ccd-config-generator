@@ -11,9 +11,6 @@ import { installJsdomGlobals } from "./jsdom-globals.js";
 // as the app wrote it. Pasted into an empty editor it gives the issued order:
 // <case>.order.html, to open in a browser, and <case>.order.txt, the same order
 // as it reads on the page, numbers included. UPDATE_GOLDEN=1 writes them.
-//
-// Google Docs copies suggested deletions as ordinary text, with nothing to tell
-// them apart, so google-docs/amended-order keeps them. Struck-through text goes.
 const directory = new URL("./fixtures/pasted-orders/", import.meta.url);
 
 function assertGolden(path: URL, actual: string): void {

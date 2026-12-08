@@ -195,35 +195,3 @@ describe("pasting Word for the web lists", () => {
     );
   });
 });
-
-describe("pasting deleted wording", () => {
-  const struck = (text: string): string =>
-    `<span style="text-decoration: line-through">${text}</span>`;
-
-  it("leaves out struck-through text", async () => {
-    assert.equal(
-      await pasteHtml(`<p>Pay ${struck("£500")} <strong>£50</strong> by Friday.</p>`),
-      "<p>Pay <strong>£50</strong> by Friday.</p>",
-    );
-  });
-
-  it("leaves no blank clause for a clause that is all struck through", async () => {
-    assert.equal(
-      await pasteHtml(
-        `<ol><li><p>Pay rent</p></li><li><p>${struck("Costs reserved")}</p></li><li><p>Liberty to apply</p></li></ol>`,
-      ),
-      "<ol><li><p>Pay rent</p></li><li><p>Liberty to apply</p></li></ol>",
-    );
-  });
-
-  it("keeps wording whose styling only mentions a line through", async () => {
-    const html = await pasteHtml(
-      '<p><span style="text-decoration-color: var(--line-through-color)">Pay £50</span> ' +
-        "<span style=\"font-family: 'line-through'\">by Friday</span>" +
-        '<span style="text-decoration: line-through; text-decoration: none"> without fail</span>' +
-        '<span style="color: red; text-decoration: underline line-through"> or Monday</span>.</p>',
-    );
-
-    assert.equal(html, "<p>Pay £50 by Friday without fail.</p>");
-  });
-});
