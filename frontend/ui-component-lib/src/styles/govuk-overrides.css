@@ -8,10 +8,14 @@
   background-color: #0b0c0c;
 }
 
-/* White bottom edge flush with the Beta banner (no extra nav padding). */
+/*
+ * White bottom edge sits flush on the Beta banner. Padding is inside the
+ * black bar (above the border) so the search/Find row is not hard against it.
+ */
 .hmcts-xui-header.govuk-service-navigation--inverse .govuk-width-container {
   border-top-color: #0b0c0c;
   border-bottom-color: #ffffff;
+  padding-bottom: 15px;
 }
 
 .hmcts-xui-header .govuk-service-navigation__inlining-container {
