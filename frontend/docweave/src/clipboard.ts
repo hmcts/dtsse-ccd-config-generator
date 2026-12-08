@@ -63,10 +63,13 @@ function normalizeWordLists(container: HTMLElement): void {
       }
 
       if (itemListId !== listId) reset();
-      const parent = parentByLevel.get(level - 1);
+      const parentLevel = Math.max(
+        ...[...parentByLevel.keys()].filter((existing) => existing < level),
+      );
+      const parent = parentByLevel.get(parentLevel);
       if (!parent) {
         // The first clause, or a subclause copied without the one it is under.
-        if (rootList) {
+        if (rootList?.nodeName === list.nodeName) {
           if (item.parentElement !== rootList) rootList.append(item);
         } else {
           listId = itemListId;

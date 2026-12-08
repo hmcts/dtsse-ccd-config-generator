@@ -159,39 +159,3 @@ describe("rich-text clipboard paste", () => {
     }
   }
 });
-
-async function pasteHtml(html: string): Promise<string> {
-  const { createDocEditor, renderHtml } = await import("../src/index.js");
-  const controller = createDocEditor({ mount: "#editor" });
-  try {
-    const paste = new dom.window.Event("paste", { bubbles: true, cancelable: true });
-    Object.defineProperty(paste, "clipboardData", {
-      value: {
-        getData: (type: string): string => (type === "text/html" ? html : ""),
-      },
-    });
-    dom.window.document.querySelector(".ProseMirror")!.dispatchEvent(paste);
-    return renderHtml(controller.getSnapshot());
-  } finally {
-    controller.destroy();
-  }
-}
-
-const wordItem = (text: string, level = 1): string =>
-  `<li data-listid="7" data-aria-level="${level}"><p>${text}</p></li>`;
-
-describe("pasting Word for the web lists", () => {
-  it("keeps every subclause when a nested wrapper holds more than one", async () => {
-    const html = await pasteHtml(
-      `<div class="ListContainerWrapper"><ol>${wordItem("Pay rent")}</ol></div>` +
-        `<div class="ListContainerWrapper"><ol>${wordItem("by Friday", 2)}${wordItem("to the landlord", 2)}</ol></div>` +
-        `<div class="ListContainerWrapper"><ol start="2">${wordItem("Costs reserved")}${wordItem("No order as to costs")}</ol></div>`,
-    );
-
-    assert.equal(
-      html,
-      "<ol><li><p>Pay rent</p><ol type=\"i\"><li><p>by Friday</p></li><li><p>to the landlord</p></li></ol></li>" +
-        "<li><p>Costs reserved</p></li><li><p>No order as to costs</p></li></ol>",
-    );
-  });
-});

@@ -7,9 +7,11 @@ import { JSDOM } from "jsdom";
 import { createDocEditor, renderHtml } from "../src/index.js";
 import { installJsdomGlobals } from "./jsdom-globals.js";
 
-// Each fixtures/pasted-orders/<app>/<case>.input.html is the clipboard exactly
-// as the app wrote it. Pasted into an empty editor it gives the issued order,
-// <case>.order.html, to open in a browser. UPDATE_GOLDEN=1 writes it.
+// Each fixtures/pasted-orders/<set>/<case>.input.html is pasted into an empty
+// editor and gives the issued order, <case>.order.html, to open in a browser.
+// UPDATE_GOLDEN=1 writes it. word/ holds clipboards exactly as Word for the web
+// wrote them; word-lists/ holds short hand-written ones in the same markup, one
+// for each case the list joining has to get right.
 const directory = new URL("./fixtures/pasted-orders/", import.meta.url);
 
 function assertGolden(path: URL, actual: string): void {
