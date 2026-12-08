@@ -57,12 +57,18 @@
       "import": "./dist/search-cases/index.js",
       "require": "./dist/cjs/search-cases/index.js"
     },
+    "./create-case": {
+      "types": "./dist/create-case/index.d.ts",
+      "import": "./dist/create-case/index.js",
+      "require": "./dist/cjs/create-case/index.js"
+    },
     "./nunjucks/xui-header/macro.njk": "./src/nunjucks/xui-header/macro.njk",
     "./nunjucks/footer/macro.njk": "./src/nunjucks/footer/macro.njk",
     "./nunjucks/workbasket-filters/macro.njk": "./src/nunjucks/workbasket-filters/macro.njk",
     "./nunjucks/filters-results-page/macro.njk": "./src/nunjucks/filters-results-page/macro.njk",
     "./nunjucks/my-work/macro.njk": "./src/nunjucks/my-work/macro.njk",
     "./nunjucks/search-cases/macro.njk": "./src/nunjucks/search-cases/macro.njk",
+    "./nunjucks/create-case/macro.njk": "./src/nunjucks/create-case/macro.njk",
     "./styles/ui-component-lib.css": "./src/styles/ui-component-lib.css",
     "./styles/govuk-overrides.css": "./src/styles/govuk-overrides.css",
     "./styles/xui-header.css": "./src/styles/xui-header-shadow.css",

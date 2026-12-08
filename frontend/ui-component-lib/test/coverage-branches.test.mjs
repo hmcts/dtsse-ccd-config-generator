@@ -35,6 +35,7 @@ import {
 } from '../dist/filters/defaults.js';
 import { buildMyWorkModel } from '../dist/my-work/model.js';
 import { buildSearchCasesModel } from '../dist/search-cases/model.js';
+import { buildCreateCaseModel } from '../dist/create-case/model.js';
 
 test('normaliseRequiredBaseUrl rejects empty and whitespace values', () => {
   assert.throws(
@@ -550,4 +551,110 @@ test('buildSearchCasesModel applies defaults and value overrides', () => {
   });
   assert.equal(customServices.services.items[0].selected, true);
   assert.equal(customServices.services.items[1].selected, undefined);
+});
+
+test('buildCreateCaseModel applies cascade disabled states and clones maps', () => {
+  const empty = buildCreateCaseModel();
+  assert.equal(empty.heading, 'Create Case');
+  assert.equal(empty.caseType.disabled, true);
+  assert.equal(empty.event.disabled, true);
+  assert.equal(empty.jurisdiction.items[0].text, '--Select a value--');
+  assert.equal(empty.jurisdiction.items[0].selected, true);
+
+  const withJurisdiction = buildCreateCaseModel({
+    jurisdictionValue: 'DIVORCE'
+  });
+  assert.equal(withJurisdiction.caseType.disabled, undefined);
+  assert.equal(withJurisdiction.event.disabled, true);
+  assert.equal(
+    withJurisdiction.jurisdiction.items.find((item) => item.value === 'DIVORCE')?.selected,
+    true
+  );
+  assert.equal(
+    withJurisdiction.caseType.items.some((item) => item.value === 'SIMPLE_E2E'),
+    true
+  );
+
+  const complete = buildCreateCaseModel({
+    jurisdictionValue: 'DIVORCE',
+    caseTypeValue: 'SIMPLE_E2E',
+    eventValue: 'createCase'
+  });
+  assert.equal(complete.event.disabled, undefined);
+  assert.equal(
+    complete.event.items.find((item) => item.value === 'createCase')?.selected,
+    true
+  );
+
+  // Unknown child values fall back to the placeholder selection.
+  const unknownChild = buildCreateCaseModel({
+    jurisdictionValue: 'DIVORCE',
+    caseTypeValue: 'MISSING'
+  });
+  assert.equal(unknownChild.caseType.items[0].selected, true);
+  assert.equal(unknownChild.event.disabled, true);
+
+  // Unknown jurisdiction keeps Case type and Event disabled.
+  const unknownJurisdiction = buildCreateCaseModel({
+    jurisdictionValue: 'MISSING'
+  });
+  assert.equal(unknownJurisdiction.caseType.disabled, true);
+  assert.equal(unknownJurisdiction.caseType.items.length, 1);
+  assert.equal(unknownJurisdiction.event.disabled, true);
+
+  // Known jurisdiction with no mapped case types still enables an empty Case type.
+  const emptyCaseTypes = buildCreateCaseModel({
+    jurisdictions: [{ value: 'EMPTY', text: 'Empty jurisdiction' }],
+    caseTypesByJurisdiction: {},
+    jurisdictionValue: 'EMPTY'
+  });
+  assert.equal(emptyCaseTypes.caseType.disabled, undefined);
+  assert.equal(emptyCaseTypes.caseType.items.length, 1);
+  assert.equal(emptyCaseTypes.event.disabled, true);
+
+  // Known case type with no mapped events still enables an empty Event list.
+  const emptyEvents = buildCreateCaseModel({
+    jurisdictions: [{ value: 'A', text: 'Alpha' }],
+    caseTypesByJurisdiction: {
+      A: [{ value: 'B', text: 'Beta' }]
+    },
+    eventsByCaseType: {},
+    jurisdictionValue: 'A',
+    caseTypeValue: 'B'
+  });
+  assert.equal(emptyEvents.event.disabled, undefined);
+  assert.equal(emptyEvents.event.items.length, 1);
+
+  const custom = buildCreateCaseModel({
+    heading: 'New case',
+    startButtonText: 'Go',
+    placeholderText: 'Pick one',
+    form: { method: 'post', action: '/go' },
+    jurisdictions: [
+      { value: 'A', text: 'Alpha', selected: true, disabled: true }
+    ],
+    caseTypesByJurisdiction: {
+      A: [{ value: 'B', text: 'Beta', selected: true, disabled: true }]
+    },
+    eventsByCaseType: {
+      B: [{ value: 'C', text: 'Gamma', selected: true }]
+    },
+    jurisdictionValue: 'A',
+    caseTypeValue: 'B'
+  });
+  assert.equal(custom.heading, 'New case');
+  assert.equal(custom.startButton.text, 'Go');
+  assert.equal(custom.placeholderText, 'Pick one');
+  assert.equal(custom.form.method, 'post');
+  assert.equal(custom.form.action, '/go');
+  assert.equal(custom.cascade.caseTypesByJurisdiction.A[0].text, 'Beta');
+  assert.equal(custom.event.disabled, undefined);
+  assert.equal(custom.event.items.some((item) => item.value === 'C'), true);
+
+  // Mutating the returned cascade must not change the next default build.
+  custom.cascade.caseTypesByJurisdiction.A.push({ value: 'Z', text: 'Zed' });
+  assert.equal(
+    buildCreateCaseModel().cascade.caseTypesByJurisdiction.DIVORCE.length,
+    2
+  );
 });
