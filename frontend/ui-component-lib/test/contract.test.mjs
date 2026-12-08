@@ -20,7 +20,12 @@ const nunjucksEnvironment = nunjucks.configure(
   ],
   { autoescape: true }
 );
-const { buildFooterModel, buildHeaderModel, buildWorkbasketFiltersModel } = packageApi;
+const {
+  buildFooterModel,
+  buildHeaderModel,
+  buildMyWorkModel,
+  buildWorkbasketFiltersModel
+} = packageApi;
 
 function buildHeader(roles, overrides = {}) {
   return buildHeaderModel({
@@ -80,6 +85,13 @@ function renderWorkbasketFilters(model) {
   );
 }
 
+function renderMyWork(model) {
+  return nunjucksEnvironment.renderString(
+    '{% from "my-work/macro.njk" import hmctsUiMyWork %}{{ hmctsUiMyWork(model) }}',
+    { model }
+  );
+}
+
 function renderGovukSelect(params) {
   return nunjucksEnvironment.renderString(
     '{% from "govuk/components/select/macro.njk" import govukSelect %}{{ govukSelect(params) }}',
@@ -94,10 +106,15 @@ function renderGovukRadios(params) {
   );
 }
 
-test('exports only the three model builders at runtime', () => {
+test('exports only the four model builders at runtime', () => {
   assert.deepEqual(
     Object.keys(packageApi).sort(),
-    ['buildFooterModel', 'buildHeaderModel', 'buildWorkbasketFiltersModel']
+    [
+      'buildFooterModel',
+      'buildHeaderModel',
+      'buildMyWorkModel',
+      'buildWorkbasketFiltersModel'
+    ]
   );
 });
 
@@ -106,7 +123,12 @@ test('provides the same reduced CommonJS API', () => {
 
   assert.deepEqual(
     Object.keys(commonJsApi).sort(),
-    ['buildFooterModel', 'buildHeaderModel', 'buildWorkbasketFiltersModel']
+    [
+      'buildFooterModel',
+      'buildHeaderModel',
+      'buildMyWorkModel',
+      'buildWorkbasketFiltersModel'
+    ]
   );
 });
 
@@ -476,6 +498,64 @@ test('keeps header overrides out of the global package stylesheet', async () => 
   assert.match(overridesCss, /\.hmcts-xui-header__case-reference-search/);
   assert.match(overridesCss, /\.hmcts-xui-header__end/);
   assert.match(overridesCss, /\.hmcts-ui-workbasket-filters__panel/);
+  assert.match(overridesCss, /\.hmcts-ui-my-work__section-heading/);
+});
+
+test('renders My work with GOV.UK tabs and MoJ sortable tables', () => {
+  const model = buildMyWorkModel();
+  const html = renderMyWork(model);
+
+  assert.match(html, /class="hmcts-ui-my-work"/);
+  assert.match(html, />\s*My work\s*</);
+  assert.match(html, /Show work filter/);
+  assert.match(html, /data-module="govuk-tabs"/);
+  assert.match(html, /My tasks/);
+  assert.match(html, /Available tasks/);
+  assert.match(html, /My cases/);
+  assert.match(html, /My access/);
+  assert.match(html, /hmcts-ui-my-work__section-heading/);
+  assert.match(html, /data-module="moj-sortable-table"/);
+  assert.match(html, /aria-sort="none"/);
+  assert.match(html, /class="[^"]*govuk-table/);
+  assert.match(html, /You have no assigned cases/);
+  assert.match(html, /Cases you have been granted access to are displayed here/);
+  assert.match(html, /There are no available tasks/);
+  assert.match(html, /Smith &amp; Jones|Smith & Jones/);
+});
+
+test('My work progressive enhancement keeps section headings for no-JS', () => {
+  const html = renderMyWork(buildMyWorkModel());
+
+  assert.match(html, /class="govuk-heading-l hmcts-ui-my-work__section-heading">My tasks</);
+  assert.match(html, /class="govuk-heading-l hmcts-ui-my-work__section-heading">Available tasks</);
+  assert.match(html, /class="govuk-heading-l hmcts-ui-my-work__section-heading">My cases</);
+  assert.match(html, /class="govuk-heading-l hmcts-ui-my-work__section-heading">My access</);
+});
+
+test('My work honours heading and section overrides', () => {
+  const model = buildMyWorkModel({
+    heading: 'Work queue',
+    showFilterButtonText: 'Show filters',
+    sections: [
+      {
+        id: 'only-tab',
+        label: 'Only tab',
+        table: {
+          caption: 'Only tab',
+          attributes: { 'data-module': 'moj-sortable-table' },
+          head: [{ text: 'Name', attributes: { 'aria-sort': 'none' } }],
+          rows: [[{ text: 'Alpha' }]]
+        }
+      }
+    ]
+  });
+  const html = renderMyWork(model);
+
+  assert.match(html, />\s*Work queue\s*</);
+  assert.match(html, /Show filters/);
+  assert.match(html, /Only tab/);
+  assert.match(html, />\s*Alpha\s*</);
+  assert.doesNotMatch(html, /My tasks/);
 });
 
 test('renders workbasket filters from official GOV.UK macros', () => {

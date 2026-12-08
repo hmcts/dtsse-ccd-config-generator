@@ -6,6 +6,7 @@ import nunjucks from 'nunjucks';
 import {
   buildFooterModel,
   buildHeaderModel,
+  buildMyWorkModel,
   buildWorkbasketFiltersModel
 } from '../dist/index.js';
 import {
@@ -25,6 +26,9 @@ import {
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const packageRoot = path.resolve(__dirname, '..');
+const mojPackageRoot = path.dirname(
+  require.resolve('@ministryofjustice/frontend/package.json')
+);
 const port = Number(process.env.PORT || 3001);
 const demoBaseUrl = `http://localhost:${port}`;
 
@@ -82,6 +86,12 @@ app.use(
   '/assets/ui-component-lib',
   express.static(path.join(packageRoot, 'src', 'styles'))
 );
+app.use(
+  '/assets/moj',
+  express.static(
+    path.join(mojPackageRoot, 'moj', 'components', 'sortable-table')
+  )
+);
 
 function buildShellHeaderModel(currentPath) {
   const headerModel = buildHeaderModel({
@@ -118,6 +128,14 @@ for (const route of SHELL_ROUTES) {
       response.render('cases.njk', pageLocals(route.path, {
         pageTitle: route.pageTitle,
         filtersModel: buildWorkbasketFiltersModel()
+      }));
+      return;
+    }
+
+    if (route.path === '/work/my-work/list') {
+      response.render('my-work.njk', pageLocals(route.path, {
+        pageTitle: route.pageTitle,
+        myWorkModel: buildMyWorkModel()
       }));
       return;
     }

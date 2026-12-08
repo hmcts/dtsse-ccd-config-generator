@@ -64,3 +64,16 @@
 .hmcts-ui-workbasket-filters__footer {
   margin-top: 15px;
 }
+
+.hmcts-ui-my-work__summary {
+  margin-bottom: 15px;
+}
+
+.hmcts-ui-my-work__empty {
+  margin-top: 15px;
+}
+
+/* Tab labels replace these headings when GOV.UK tabs JS is active. */
+.js-enabled .hmcts-ui-my-work__section-heading {
+  display: none;
+}

@@ -63,6 +63,7 @@ import {
   buildHeaderModel,
   buildFooterModel,
   buildWorkbasketFiltersModel,
+  buildMyWorkModel,
 } from '@hmcts-cft/cft-ui-component-lib';
 
 const headerModel = buildHeaderModel({
@@ -74,6 +75,7 @@ const headerModel = buildHeaderModel({
 
 const footerModel = buildFooterModel();
 const filtersModel = buildWorkbasketFiltersModel();
+const myWorkModel = buildMyWorkModel();
 ```
 
 ### 4. Render in templates
@@ -82,8 +84,10 @@ const filtersModel = buildWorkbasketFiltersModel();
 {% from "ui-component-lib/xui-header/macro.njk" import hmctsXuiHeader %}
 {% from "ui-component-lib/footer/macro.njk" import hmctsUiFooter %}
 {% from "ui-component-lib/workbasket-filters/macro.njk" import hmctsUiWorkbasketFilters %}
+{% from "ui-component-lib/my-work/macro.njk" import hmctsUiMyWork %}
 
 {{ hmctsXuiHeader(headerModel) }}
+{{ hmctsUiMyWork(myWorkModel) }}
 {{ hmctsUiWorkbasketFilters(filtersModel) }}
 {{ hmctsUiFooter(footerModel) }}
 ```
@@ -185,6 +189,31 @@ script to toggle the panel `hidden` attribute.
 | `hideButtonText` / `showButtonText` / `applyButtonText` / `resetButtonText` / `backToTopText` | `string` | no | Button label overrides |
 | `backToTopHref` | `string` | no | Back to top href; defaults to `#content` |
 
+## My work
+
+`buildMyWorkModel(context)` returns a model for `hmctsUiMyWork`, which composes:
+
+1. [`govukButton`](https://design-system.service.gov.uk/components/button/) — Show work filter (secondary)
+2. [`govukTabs`](https://design-system.service.gov.uk/components/tabs/) — My tasks / Available tasks / My cases / My access
+3. [`govukTable`](https://design-system.service.gov.uk/components/table/) with MoJ [`sortable table`](https://design-patterns.service.justice.gov.uk/components/sortable-table/) (`data-module="moj-sortable-table"`)
+
+Without JavaScript, GOV.UK tabs show every panel; each panel includes an `h2` section heading so tables remain labelled. With JS enabled, those headings are hidden via `govuk-overrides.css` because the tab list provides the labels.
+
+MoJ styles are **not** the full Design System — compile only
+[`src/styles/moj-sortable-table.scss`](src/styles/moj-sortable-table.scss)
+(demo: `demo/moj.scss` → `demo/public/moj.css`). Initialise only
+`SortableTable` from MoJ’s per-component bundle (see the demo layout).
+
+### `MyWorkContext` input
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `heading` | `string` | no | Page heading; defaults to `My work` |
+| `showFilterButtonText` | `string` | no | Filter toggle label; defaults to `Show work filter` |
+| `sections` | `MyWorkTab[]` | no | Tab/table definitions; defaults to ExUI-shaped empty/sample sections |
+
+![My work tabs and MoJ sortable table](docs/screenshots/my-work.png)
+
 ## GOV.UK Frontend migration shell and fixture gallery
 
 This package pins `govuk-frontend@6.6.0` as a development dependency and uses
@@ -217,10 +246,11 @@ primary nav:
 My work → Case list → Create case → Find case → Search → **Gallery**
 
 - Shell home / Case list Filters: `http://localhost:3001/cases`
+- My work (tabs + MoJ sortable tables): `http://localhost:3001/work/my-work/list`
 - Gallery: `http://localhost:3001/components`
 
 Stub routes stand in for ExUI screens. **Case list** renders
-`hmctsUiWorkbasketFilters`. **Gallery** renders every non-hidden
+`hmctsUiWorkbasketFilters`. **My work** renders `hmctsUiMyWork`. **Gallery** renders every non-hidden
 fixture through the official GOV.UK Frontend Nunjucks macros, loads
 `govuk-frontend` JavaScript (`initAll`), and namespaces fixture `id`s so
 interactive components (accordion, character count, etc.) work on one page.

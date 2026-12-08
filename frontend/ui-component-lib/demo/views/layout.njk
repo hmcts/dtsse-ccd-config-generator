@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#0b0c0c">
     <link rel="stylesheet" href="/assets/application.css">
+    <link rel="stylesheet" href="/assets/moj.css">
     <link rel="stylesheet" href="/assets/ui-component-lib/ui-component-lib.css">
     <link rel="stylesheet" href="/assets/ui-component-lib/govuk-overrides.css">
   </head>
@@ -35,6 +36,7 @@
 
     <script type="module">
       import { initAll } from '/assets/govuk/govuk-frontend.min.js';
+      import { SortableTable } from '/assets/moj/sortable-table.bundle.mjs';
 
       initAll({
         onError(error) {
@@ -42,6 +44,11 @@
           console.warn('[govuk-frontend]', error);
         }
       });
+
+      // Initialise only the MoJ sortable table module (not the full MoJ Frontend bundle).
+      for (const $table of document.querySelectorAll('[data-module="moj-sortable-table"]')) {
+        new SortableTable($table);
+      }
     </script>
   </body>
 </html>

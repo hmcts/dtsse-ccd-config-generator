@@ -26,6 +26,7 @@ import {
   buildWorkbasketFiltersModel,
   mapWorkbasketFilterField
 } from '../dist/filters/model.js';
+import { buildMyWorkModel } from '../dist/my-work/model.js';
 
 test('normaliseRequiredBaseUrl rejects empty and whitespace values', () => {
   assert.throws(
@@ -308,4 +309,39 @@ test('buildWorkbasketFiltersModel applies value overrides on radios', () => {
   assert.equal(radiosField.kind, 'radios');
   assert.equal(radiosField.radios.items[0].checked, undefined);
   assert.equal(radiosField.radios.items[1].checked, true);
+});
+
+test('buildMyWorkModel clones defaults and optional section metadata', () => {
+  const model = buildMyWorkModel();
+
+  assert.equal(model.heading, 'My work');
+  assert.equal(model.showFilterButton.text, 'Show work filter');
+  assert.equal(model.sections.length, 4);
+  assert.equal(model.tabs.items.length, 4);
+  assert.equal(model.sections[0].table.rows.length, 3);
+  assert.equal(model.sections[1].table.emptyMessage?.includes('available tasks'), true);
+  assert.equal(model.sections[2].table.summaryHtml?.includes('0'), true);
+
+  const overridden = buildMyWorkModel({
+    heading: 'Queue',
+    showFilterButtonText: 'Filters',
+    sections: [
+      {
+        id: 'a',
+        label: 'A',
+        table: {
+          caption: 'A',
+          attributes: { 'data-module': 'moj-sortable-table' },
+          head: [{ text: 'Col' }],
+          rows: []
+        }
+      }
+    ]
+  });
+
+  assert.equal(overridden.heading, 'Queue');
+  assert.equal(overridden.showFilterButton.text, 'Filters');
+  assert.equal(overridden.sections.length, 1);
+  assert.equal(overridden.sections[0].table.emptyMessage, undefined);
+  assert.equal(overridden.sections[0].table.summaryHtml, undefined);
 });
