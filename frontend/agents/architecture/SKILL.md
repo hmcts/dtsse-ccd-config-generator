@@ -23,14 +23,19 @@ frontend/
   agents/                   ← progressive disclosure skills
   ui-component-lib/         ← @hmcts-cft/cft-ui-component-lib
     src/
-      index.ts              ← buildHeaderModel, buildFooterModel
+      index.ts              ← model builders (header, footer, filters, my-work, search, create-case)
       policy/               ← theme + navigation rules from roles
       footer/               ← footer model + defaults
+      filters/              ← workbasket + filters/results page models
+      my-work/ search-cases/ create-case/
       nunjucks/
-        xui-header/         ← GOV.UK Frontend header composer
+        xui-header/         ← Manage Cases header (service navigation, no crown)
         footer/             ← govukFooter wrapper
-      styles/               ← fonts + govuk-overrides.css
-    test/contract.test.mjs  ← Nunjucks contract tests
+        workbasket-filters/ filters-results-page/
+        my-work/ search-cases/ create-case/
+      styles/               ← fonts + govuk-overrides.css (+ empty xui-header.css shim)
+      demo/                 ← ExUI-shaped migration shell (port 3001)
+    test/                   ← contract + GOV.UK fixture parity
   docweave/                 ← @hmcts-cft/docweave
     src/                    ← editor, reconciliation, renderHtml
     examples/court-order/   ← Nunjucks + Express + GOV.UK Frontend demo
@@ -92,7 +97,7 @@ These packages are libraries, not full casework apps:
 - **Fixed host contracts** — asset mount `/assets/ui-component-lib` and logout `/logout` are fixed for the header package.
 - **GOV.UK header composer** — light-DOM macros shared across XUI-style hosts; overrides in `govuk-overrides.css`.
 - **ProseMirror for Docweave** — complex document editing without adopting React/Vue/Angular.
-- **PCS as consumer fixture** — `test-projects/pcs-frontend` submodule validates real template integration; do not edit the submodule checkout in CI (disposable copy under `build/pcs-consumer`).
+- **PCS as consumer fixture** — `test-projects/pcs-frontend` submodule validates real template integration; do not edit the submodule checkout in CI (disposable copy under `build/pcs-consumer`). `preparePcsConsumer` patches that disposable copy so legal-rep pages load `govuk-overrides.css` last; `pcsConsumerCheck` asserts the link. Upstream PCS still needs the same one-liner when a writable PR can land.
 
 ## Common pitfalls
 

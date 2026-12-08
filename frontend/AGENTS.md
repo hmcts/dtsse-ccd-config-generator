@@ -10,7 +10,7 @@ Your objective is to maintain and progressively improve the frontend packages in
 
 | Package | Path | Role |
 |---------|------|------|
-| `@hmcts-cft/cft-ui-component-lib` | `frontend/ui-component-lib` | Server-rendered Nunjucks header and footer macros, role-based header policy, scoped CSS |
+| `@hmcts-cft/cft-ui-component-lib` | `frontend/ui-component-lib` | Server-rendered Nunjucks Manage Cases chrome and page shells (header, footer, workbasket filters, filters/results, My work, Search cases, Create case), role-based header policy, scoped CSS + `govuk-overrides.css` |
 | `@hmcts-cft/docweave` | `frontend/docweave` | ProseMirror-based rich-text editor for generated court documents, plus Nunjucks/Express demos |
 
 Root `AGENTS.md` covers the CCD SDK and Java tooling. Prefer this file and `frontend/agents/**` when changing anything under `frontend/`.
@@ -59,11 +59,13 @@ Accessibility, web performance, and (for citizen surfaces) SSR / progressive enh
 
 ### ui-component-lib
 
-- Models are built in TypeScript (`buildHeaderModel`, `buildFooterModel`); markup is Nunjucks macros under `src/nunjucks/`.
+- Models are built in TypeScript (`buildHeaderModel`, `buildFooterModel`, `buildWorkbasketFiltersModel`, `buildFiltersResultsPageModel`, `buildMyWorkModel`, `buildSearchCasesModel`, `buildCreateCaseModel`); markup is Nunjucks macros under `src/nunjucks/`.
+- Published macros (all compose official `govuk-frontend` macros): `hmctsXuiHeader`, `hmctsUiFooter`, `hmctsUiWorkbasketFilters`, `hmctsUiFiltersResultsPage` (Case list / Find case — optional `govukTable` + `govukPagination` or empty `govukNotificationBanner`), `hmctsUiMyWork`, `hmctsUiSearchCases`, `hmctsUiCreateCase`.
 - Hosts copy styles and templates at build time; the package does not ship a runtime UI framework.
-- The XUI header composes official GOV.UK Frontend Nunjucks macros in the light DOM (`govukServiceNavigation` inverse, `govukPhaseBanner`, `govukInput`, `govukButton` — no `govukHeader` crown). Hosts must load `govuk-frontend` CSS and put package `govuk-overrides.css` last.
+- The Manage Cases header composes official GOV.UK Frontend Nunjucks macros in the light DOM (`govukSkipLink`, inverse `govukServiceNavigation`, `govukPhaseBanner`, `govukInput`, `govukButton` — no `govukHeader` crown). Hosts must load `govuk-frontend` CSS, then package styles, then `govuk-overrides.css` **last**.
 - Role → theme (service name) and role → navigation policy is owned by this package. Hosts must not fork that policy in templates.
 - Footer already wraps `govukFooter`. Keep chrome on official macros rather than parallel CSS. See [Known gaps](#known-gaps-and-human-decisions).
+- Demo migration shell (`npm start` on port 3001) mirrors primary ExUI nav routes; it does not change Docker ExUI on port 3000.
 
 ### Docweave
 
@@ -136,6 +138,9 @@ Do not treat current code as best practice solely because it ships. Documented g
 |------|---------------|---------------------|------------------------|
 | Footer markup | Thin wrapper around official `govukFooter`; hosts must load peer GOV.UK Frontend CSS | Keep peer macro; prefer host Sass compile over release dist CSS; selective component imports later | Yes — consumer upgrade & visual regression across services |
 | Header | Inverse `govukServiceNavigation` (Manage Cases black bar, no crown), phase banner, case-ref search + Sign out in end slot. Former Shadow DOM / `govukHeader` crown removed | Keep official service navigation macros; use `govuk-overrides.css` for ExUI two-row layout; coordinate visual change with XUI hosts | Yes for any public markup/API change |
+| PCS overrides CSS | Disposable PCS consumer fixture patches `stepsTemplate.njk` to load `govuk-overrides.css` last; upstream `hmcts/pcs-frontend` submodule still omits that link (this repo has read-only access) | Land the same one-liner in upstream PCS when writable; keep consumer check asserting the link | Yes — PCS upstream PR |
+| Unused header model fields | `theme.logo` and `HeaderModel.header` remain on types but are unused (no crown / no `govukHeader`) | Remove or document as reserved in a host-portable rename PR | Yes if public API removal |
+| Page macros beyond chrome | Case list / Find case / My work / Search / Create case ship as SSR stubs; All work / NoC / case view not yet in the library | Grow demo shell page-by-page; do not reintroduce Angular | Product for deep casework screens |
 | Docweave editing | Requires JavaScript by design (judicial users on court devices) | Keep scoped JS editor for court-staff authoring; **no no-JS expectation** for the editor or its hosts | Product/a11y only if introducing a no-JS path (not expected) |
 | Content design | Shared footer link labels are fixed in `footer/defaults.ts` | Follow [GOV.UK content style](https://www.gov.uk/guidance/content-design/writing-for-gov-uk); coordinate copy changes with XUI/content designers | Yes for user-facing copy |
 
