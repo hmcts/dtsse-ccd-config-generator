@@ -27,6 +27,9 @@ import org.gradle.api.tasks.compile.JavaCompile;
 import org.gradle.jvm.toolchain.JavaLanguageVersion;
 
 public class CcdSdkPlugin implements Plugin<Project> {
+  // Must match the version ccd-runtime-indexing is compiled against: minor releases of the client are not
+  // binary compatible.
+  private static final String ELASTICSEARCH_CLIENT_VERSION = "9.4.5";
 
   public void apply(Project project) {
     project.getPlugins().apply(JavaPlugin.class);
@@ -273,7 +276,7 @@ public class CcdSdkPlugin implements Plugin<Project> {
   private void addElasticsearchClientDependency(Project project) {
     ExternalModuleDependency dependency = (ExternalModuleDependency) project.getDependencies()
         .create("co.elastic.clients:elasticsearch-java");
-    dependency.version(version -> version.strictly("[9, 10)"));
+    dependency.version(version -> version.strictly(ELASTICSEARCH_CLIENT_VERSION));
     project.getDependencies().add("implementation", dependency);
   }
 
