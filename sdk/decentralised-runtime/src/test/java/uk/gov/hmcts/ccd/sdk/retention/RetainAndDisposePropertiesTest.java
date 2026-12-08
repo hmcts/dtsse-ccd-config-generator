@@ -54,6 +54,12 @@ class RetainAndDisposePropertiesTest {
     assertThatThrownBy(properties::validate)
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("maximum-candidate-percentage-by-state[Delete] must be between 0 and 100");
+
+    properties.getMaximumCandidatePercentageByState().put("Delete", -1);
+
+    assertThatThrownBy(properties::validate)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("maximum-candidate-percentage-by-state[Delete] must be between 0 and 100");
   }
 
   @Test

@@ -195,6 +195,46 @@ class DelayUntilIntervalCalculatorTest {
   }
 
   @Test
+  void shouldKeepCalculatedWorkingDayWhenSkipNonWorkingDaysIsFalse() {
+    // Thursday 13 Oct 2022 + 1 day = Friday 14 Oct, which is a working day.
+    String localDateTime = GIVEN_DATE.format(DATE_FORMATTER);
+
+    DelayUntilRequest delayUntilRequest = DelayUntilRequest.builder()
+        .delayUntilOrigin(localDateTime + "T20:00")
+        .delayUntilIntervalDays(1)
+        .delayUntilNonWorkingCalendar(CALENDAR_URI)
+        .delayUntilNonWorkingDaysOfWeek("SATURDAY,SUNDAY")
+        .delayUntilSkipNonWorkingDays(false)
+        .delayUntilMustBeWorkingDay(MUST_BE_WORKING_DAY_NEXT)
+        .delayUntilTime("18:00")
+        .build();
+
+    LocalDateTime delayUntilDate = delayUntilIntervalCalculator.calculateDate(delayUntilRequest);
+
+    assertThat(delayUntilDate).isEqualTo(GIVEN_DATE.plusDays(1).withHour(18));
+  }
+
+  @Test
+  void shouldKeepCalculatedDateForUnknownMustBeWorkingDayValue() {
+    String localDateTime = GIVEN_DATE.format(DATE_FORMATTER);
+
+    DelayUntilRequest delayUntilRequest = DelayUntilRequest.builder()
+        .delayUntilOrigin(localDateTime + "T20:00")
+        .delayUntilIntervalDays(2)
+        .delayUntilNonWorkingCalendar(CALENDAR_URI)
+        .delayUntilNonWorkingDaysOfWeek("SATURDAY,SUNDAY")
+        .delayUntilSkipNonWorkingDays(false)
+        .delayUntilMustBeWorkingDay("SomethingElse")
+        .delayUntilTime("18:00")
+        .build();
+
+    LocalDateTime delayUntilDate = delayUntilIntervalCalculator.calculateDate(delayUntilRequest);
+
+    // Saturday 15 Oct is non-working, but unknown must-be value falls through to the raw date.
+    assertThat(delayUntilDate).isEqualTo(GIVEN_DATE.plusDays(2).withHour(18));
+  }
+
+  @Test
   void shouldCalculateWhenOnlyDelayUntilOriginProvided() {
     String localDateTime = GIVEN_DATE.format(DATE_FORMATTER);
 

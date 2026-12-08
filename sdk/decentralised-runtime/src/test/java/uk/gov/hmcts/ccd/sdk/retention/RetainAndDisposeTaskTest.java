@@ -157,4 +157,21 @@ class RetainAndDisposeTaskTest {
     verify(policy, never()).dispose(anyLong());
     verify(repository, never()).deletePendingDisposalCase(any());
   }
+
+  @Test
+  void liveModeRetainsLocalCaseStillPresentInCcd() {
+    when(properties.getMode()).thenReturn(Mode.LIVE);
+    RetainAndDisposeCase stillPresent = new RetainAndDisposeCase(9L, "JUR", "CASE", "PendingDisposal");
+    when(repository.resolveCandidates(any(), anySet())).thenReturn(List.of());
+    when(repository.findCandidatePopulations(anyList())).thenReturn(List.of());
+    when(repository.findUnconfirmedPendingDisposalCases(anySet())).thenReturn(List.of());
+    when(repository.findExpiredPendingDisposalCases(anySet())).thenReturn(List.of(stillPresent));
+    when(ccdClient.isReadable(stillPresent)).thenReturn(true);
+
+    task.run();
+
+    verify(policy, never()).dispose(anyLong());
+    verify(repository, never()).deletePendingDisposalCase(any());
+    verify(transaction, never()).executeWithoutResult(any());
+  }
 }

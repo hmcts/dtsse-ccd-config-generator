@@ -50,10 +50,32 @@ class ExternalEventAndOutcomeTest {
     assertThat(accepted.status()).isEqualTo(200);
     assertThat(accepted.audit()).isNotNull();
     assertThat(accepted.changes("cases")).hasSize(1);
+    assertThat(accepted.changed("cases", Value.class)).isEqualTo(new Value(1));
     assertThat(accepted.toString()).isEqualTo("accepted");
     assertThat(rejected.toString()).contains("errors");
     assertThat(failed.body()).isEqualTo("boom");
     assertThat(failed.toString()).contains("HTTP 500");
+  }
+
+  @Test
+  void asSwitchesTheDriverActor() throws Exception {
+    var ctor = CcdEventTestSupport.Actor.class.getDeclaredConstructor(String.class, ActorDetails.class);
+    ctor.setAccessible(true);
+    var actor = ctor.newInstance("Bearer actor", ActorDetails.of("Ann", "Other", "caseworker"));
+
+    ExternalEvent<String, String> event = new ExternalEvent<>(
+        "note",
+        driver -> new ExternalEvent.Started<>(
+            driver.actor() == null ? "anon" : driver.actor().authorisation(), List.of()),
+        (driver, payload) -> new ExternalOutcome(200, null, List.of(), null, List::of),
+        ExternalEvent.Driver.DEFAULT
+    );
+
+    assertThat(event.start()).isEqualTo("anon");
+    assertThat(event.as(actor).start()).isEqualTo("Bearer actor");
+  }
+
+  public record Value(int x) {
   }
 
   @Test

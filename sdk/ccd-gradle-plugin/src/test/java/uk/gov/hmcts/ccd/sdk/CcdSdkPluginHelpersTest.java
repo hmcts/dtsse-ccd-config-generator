@@ -2,6 +2,7 @@ package uk.gov.hmcts.ccd.sdk;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
@@ -85,6 +86,71 @@ public class CcdSdkPluginHelpersTest {
 
     assertTrue((Boolean) isCurrentProjectOutput.invoke(null, classesDir, sourceSets));
     assertFalse((Boolean) isCurrentProjectOutput.invoke(null, temp.newFile("external.jar"), sourceSets));
+  }
+
+  @Test
+  public void resolvedRuntimeArtifactsFiltersProjectOutputsAndDeduplicates() throws Exception {
+    Method resolvedRuntimeArtifacts = CcdSdkPlugin.class.getDeclaredMethod(
+        "resolvedRuntimeArtifacts",
+        Project.class,
+        java.util.Collection.class,
+        SourceSetContainer.class);
+    resolvedRuntimeArtifacts.setAccessible(true);
+
+    Project project = ProjectBuilder.builder().withProjectDir(temp.getRoot()).build();
+    project.getPlugins().apply("java");
+    SourceSetContainer sourceSets = project.getExtensions().getByType(SourceSetContainer.class);
+
+    File externalJar = temp.newFile("external-lib.jar");
+    File duplicateJar = temp.newFile("duplicate-lib.jar");
+    project.getDependencies().add("implementation", project.files(externalJar, duplicateJar, externalJar));
+
+    @SuppressWarnings("unchecked")
+    java.util.List<ResolvedArtifactResult> results =
+        (java.util.List<ResolvedArtifactResult>) resolvedRuntimeArtifacts.invoke(
+            null, project, java.util.List.of(sourceSets.getByName("main")), sourceSets);
+
+    assertFalse(results.isEmpty());
+    long externalCount = results.stream()
+        .filter(result -> result.getFile().getName().equals("external-lib.jar"))
+        .count();
+    assertEquals(1, externalCount);
+    assertTrue(results.stream().anyMatch(result -> result.getFile().getName().equals("duplicate-lib.jar")));
+    assertTrue(results.stream().noneMatch(result ->
+        sourceSets.getByName("main").getOutput().getFiles().contains(result.getFile())));
+  }
+
+  @Test
+  public void classpathGuardArtifactProvidersResolveThroughRegisterMethod() throws Exception {
+    // Avoid applying hmcts.ccd.sdk (it adds unresolvable external modules in unit tests).
+    Project project = ProjectBuilder.builder().withProjectDir(temp.newFolder("provider-project")).build();
+    project.getPlugins().apply("java");
+    File lib = temp.newFile("provider-lib.jar");
+    project.getDependencies().add("implementation", project.files(lib));
+
+    SourceSetContainer sourceSets = project.getExtensions().getByType(SourceSetContainer.class);
+    JacksonClasspathGuardExtension extension = project.getExtensions()
+        .create("ccdSdk", JacksonClasspathGuardExtension.class);
+    extension.getJackson2ClasspathGuard().getIgnoredSourceSets().add("test");
+
+    Method register = CcdSdkPlugin.class.getDeclaredMethod(
+        "registerJacksonCompatibilityChecks",
+        Project.class,
+        SourceSetContainer.class,
+        JacksonClasspathGuardExtension.class);
+    register.setAccessible(true);
+    register.invoke(new CcdSdkPlugin(), project, sourceSets, extension);
+
+    JacksonClasspathCompatibilityCheck classpathCheck =
+        (JacksonClasspathCompatibilityCheck) project.getTasks().getByName("jackson2ClasspathGuard");
+
+    assertFalse(classpathCheck.getDependencyArtifacts().getFiles().isEmpty());
+    assertNotNull(classpathCheck.getArtifactMetadata().get());
+    assertNotNull(classpathCheck.getArtifactMetadataByPath().get());
+    assertTrue(classpathCheck.getArtifactMetadataByPath().get().values().stream()
+        .anyMatch(metadata -> metadata.contains("provider-lib.jar") || metadata.contains("OTHER")
+            || metadata.contains("MODULE") || metadata.contains("PROJECT")));
+    assertTrue(classpathCheck.getJavaVersion().get() >= 8);
   }
 
   private static ProjectComponentIdentifier projectIdentifier(String buildTreePath) {

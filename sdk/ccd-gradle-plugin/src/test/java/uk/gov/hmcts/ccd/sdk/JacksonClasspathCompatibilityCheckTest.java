@@ -295,6 +295,207 @@ public class JacksonClasspathCompatibilityCheckTest {
     assertTrue(report.contains("Dependency artifacts scanned: 1"));
   }
 
+  @Test
+  public void multiReleaseVersionedEntryHandlesMalformedPaths() throws IOException {
+    File jar = temporaryFolder.newFile("malformed-mr.jar");
+    Manifest manifest = new Manifest();
+    manifest.getMainAttributes().put(java.util.jar.Attributes.Name.MANIFEST_VERSION, "1.0");
+    manifest.getMainAttributes().put(java.util.jar.Attributes.Name.MULTI_RELEASE, "true");
+    try (JarOutputStream output = new JarOutputStream(new FileOutputStream(jar), manifest)) {
+      putClass(output, "com/example/A.class", classWithField("com/example/A", "Ljava/lang/String;"));
+      putClass(output, "com/example/B.class", classWithField("com/example/B", "Ljava/lang/String;"));
+      // No slash after the version segment -> Integer.MAX_VALUE, skipped for multi-release.
+      putClass(output, "META-INF/versions/21.class",
+          classWithField("com/example/Skipped", "Ljava/lang/String;"));
+      // Non-numeric version segment -> Integer.MAX_VALUE, skipped.
+      putClass(output, "META-INF/versions/abc/com/example/C.class",
+          classWithField("com/example/C", "Ljava/lang/String;"));
+    }
+
+    String absolute = jar.getAbsoluteFile().toPath().normalize().toString();
+    task.getProjectClasses().setFrom();
+    task.getDependencyArtifacts().from(jar);
+    task.getArtifactMetadataByPath().set(Map.of(
+        absolute, "EXTERNAL\tcom.example:malformed:1.0.0\tcom.example\t"
+    ));
+
+    task.verify();
+
+    String report = Files.readString(reportFile.toPath(), StandardCharsets.UTF_8);
+    assertTrue(report.contains("Dependency artifacts scanned: 1"));
+    assertTrue("expected both base classes selected:\n" + report,
+        report.contains("Third-party dependency classes scanned: 2")
+            || report.contains("classes scanned: 2"));
+  }
+
+  @Test
+  public void writesFailureReportWithFindingsWhenLaterArtifactFails() throws IOException {
+    File classesDir = temporaryFolder.newFolder("partial-findings");
+    Files.write(
+        classesDir.toPath().resolve("HasJackson.class"),
+        classWithField("sample/HasJackson", "Ltools/jackson/databind/JsonNode;")
+    );
+    File orphan = temporaryFolder.newFile("missing-meta.jar");
+    try (JarOutputStream output = new JarOutputStream(new FileOutputStream(orphan), new Manifest())) {
+      putClass(output, "Empty.class", classWithField("Empty", "Ljava/lang/Object;"));
+    }
+    task.getProjectClasses().from(classesDir);
+    task.getDependencyArtifacts().from(orphan);
+    task.getArtifactMetadataByPath().set(Map.of());
+
+    try {
+      task.verify();
+      fail("expected GradleException");
+    } catch (GradleException exception) {
+      assertTrue(exception.getMessage().contains("Missing component metadata")
+          || exception.getMessage().contains("could not scan"));
+    }
+
+    String report = Files.readString(reportFile.toPath(), StandardCharsets.UTF_8);
+    assertTrue(report.contains("SCAN FAILURE"));
+    assertTrue(report.contains("ERROR [PROJECT_OUTPUT]") || report.contains("JACKSON3_API_REFERENCE"));
+  }
+
+  @Test
+  public void failsWhenJarEntryBytecodeIsCorrupt() throws IOException {
+    File jar = temporaryFolder.newFile("corrupt-entry.jar");
+    Manifest manifest = new Manifest();
+    manifest.getMainAttributes().put(java.util.jar.Attributes.Name.MANIFEST_VERSION, "1.0");
+    try (JarOutputStream output = new JarOutputStream(new FileOutputStream(jar), manifest)) {
+      output.putNextEntry(new JarEntry("Bad.class"));
+      output.write(new byte[] {0x01, 0x02, 0x03, 0x04});
+      output.closeEntry();
+    }
+    String absolute = jar.getAbsoluteFile().toPath().normalize().toString();
+    task.getProjectClasses().setFrom();
+    task.getDependencyArtifacts().from(jar);
+    task.getArtifactMetadataByPath().set(Map.of(
+        absolute, "EXTERNAL\tcom.example:corrupt:1.0.0\tcom.example\t"
+    ));
+
+    try {
+      task.verify();
+      fail("expected GradleException");
+    } catch (GradleException exception) {
+      assertTrue(exception.getMessage().contains("Cannot scan")
+          || exception.getMessage().contains("could not scan"));
+    }
+  }
+
+  @Test
+  public void failsWhenArtifactIsNotAValidZip() throws IOException {
+    File notJar = temporaryFolder.newFile("not-a-jar.jar");
+    Files.writeString(notJar.toPath(), "this is not a zip", StandardCharsets.UTF_8);
+    String absolute = notJar.getAbsoluteFile().toPath().normalize().toString();
+    task.getProjectClasses().setFrom();
+    task.getDependencyArtifacts().from(notJar);
+    task.getArtifactMetadataByPath().set(Map.of(
+        absolute, "EXTERNAL\tcom.example:notzip:1.0.0\tcom.example\t"
+    ));
+
+    try {
+      task.verify();
+      fail("expected GradleException");
+    } catch (GradleException exception) {
+      assertTrue(exception.getMessage().contains("Cannot read classpath artifact")
+          || exception.getMessage().contains("could not scan"));
+    }
+  }
+
+  @Test
+  public void failsWhenReportParentCannotBeCreated() throws IOException {
+    File blocker = temporaryFolder.newFile("report-parent-blocker");
+    task.getReportFile().set(new File(blocker, "nested/report.txt"));
+    File classesDir = temporaryFolder.newFolder("report-fail-classes");
+    Files.write(classesDir.toPath().resolve("Clean.class"), classWithField("sample/Clean", "Ljava/lang/String;"));
+    task.getProjectClasses().from(classesDir);
+    task.getDependencyArtifacts().setFrom();
+
+    try {
+      task.verify();
+      fail("expected GradleException");
+    } catch (GradleException exception) {
+      assertTrue(exception.getMessage().contains("Cannot write Jackson classpath report")
+          || exception.getCause() instanceof IOException);
+    }
+  }
+
+  @Test
+  public void scansNonDatabindJacksonAnnotationsAndAnnotationDefaults() throws IOException {
+    File classesDir = temporaryFolder.newFolder("annotation-edges");
+    Files.write(classesDir.toPath().resolve("Anno.class"), classWithAnnotationEdges("sample/Anno"));
+    task.getProjectClasses().from(classesDir);
+    task.getDependencyArtifacts().setFrom();
+
+    try {
+      task.verify();
+      fail("expected GradleException");
+    } catch (GradleException exception) {
+      assertTrue(exception.getMessage().contains("findings"));
+    }
+
+    String report = Files.readString(reportFile.toPath(), StandardCharsets.UTF_8);
+    assertTrue("expected non-databind jackson annotation API reference:\n" + report,
+        report.contains("tools.jackson.annotation.JsonProperty")
+            || report.contains("JACKSON3_API_REFERENCE"));
+    assertTrue("expected annotation default context:\n" + report,
+        report.contains("annotation default") || report.contains("JACKSON3"));
+  }
+
+  @Test
+  public void visitorHandlesNullAndInvalidDescriptorsViaReflection() throws Exception {
+    Class<?> visitorClass = Class.forName(
+        "uk.gov.hmcts.ccd.sdk.JacksonClasspathCompatibilityCheck$Jackson3ReferenceVisitor");
+    var constructor = visitorClass.getDeclaredConstructors()[0];
+    constructor.setAccessible(true);
+    java.util.Set<Object> findings = new java.util.TreeSet<>();
+    Object visitor = constructor.newInstance(
+        Enum.valueOf((Class<Enum>) Class.forName(
+            "uk.gov.hmcts.ccd.sdk.JacksonClasspathCompatibilityCheck$Scope"), "PROJECT_OUTPUT"),
+        "component",
+        "entry.class",
+        findings
+    );
+
+    var descriptor = visitorClass.getDeclaredMethod("descriptor", String.class, String.class, String.class);
+    descriptor.setAccessible(true);
+    descriptor.invoke(visitor, null, "member", "ctx");
+
+    try {
+      descriptor.invoke(visitor, "not-a-descriptor", "member", "ctx");
+      fail("expected GradleException for invalid descriptor");
+    } catch (java.lang.reflect.InvocationTargetException exception) {
+      assertTrue(exception.getCause() instanceof GradleException);
+      assertTrue(exception.getCause().getMessage().contains("Invalid descriptor"));
+    }
+
+    var type = visitorClass.getDeclaredMethod("type", String.class, String.class, String.class);
+    type.setAccessible(true);
+    type.invoke(visitor, null, "member", "ctx");
+
+    var methodVisitor = (org.objectweb.asm.MethodVisitor) visitorClass
+        .getMethod("visitMethod", int.class, String.class, String.class, String.class, String[].class)
+        .invoke(visitor, ACC_PUBLIC, "run", "()V", null, null);
+    org.objectweb.asm.Label start = new org.objectweb.asm.Label();
+    org.objectweb.asm.Label end = new org.objectweb.asm.Label();
+    methodVisitor.visitCode();
+    methodVisitor.visitLabel(start);
+    methodVisitor.visitInsn(Opcodes.RETURN);
+    methodVisitor.visitLabel(end);
+    methodVisitor.visitLocalVariable(
+        "jackson",
+        "Ltools/jackson/databind/JsonNode;",
+        "Ltools/jackson/databind/JsonNode;",
+        start,
+        end,
+        1
+    );
+    methodVisitor.visitEnd();
+
+    assertTrue(findings.stream().anyMatch(finding -> finding.toString().contains("JsonNode")
+        || finding.toString().contains("tools.jackson")));
+  }
+
   private static void putClass(JarOutputStream output, String name, byte[] bytecode) throws IOException {
     output.putNextEntry(new JarEntry(name));
     output.write(bytecode);
@@ -312,6 +513,56 @@ public class JacksonClasspathCompatibilityCheckTest {
     constructor.visitInsn(Opcodes.RETURN);
     constructor.visitMaxs(1, 1);
     constructor.visitEnd();
+    writer.visitEnd();
+    return writer.toByteArray();
+  }
+
+  private static byte[] classWithAnnotationEdges(String internalName) {
+    ClassWriter writer = new ClassWriter(0);
+    writer.visit(V11, ACC_PUBLIC | ACC_SUPER, internalName, null, "java/lang/Object", null);
+    // Non-databind tools.jackson annotation -> annotation()'s type() branch.
+    writer.visitAnnotation("Ltools/jackson/annotation/JsonProperty;", false).visitEnd();
+    writer.visitTypeAnnotation(
+        org.objectweb.asm.TypeReference.newSuperTypeReference(-1).getValue(),
+        null,
+        "Ltools/jackson/annotation/JsonIgnore;",
+        true
+    ).visitEnd();
+
+    MethodVisitor constructor = writer.visitMethod(ACC_PUBLIC, "<init>", "()V", null, null);
+    constructor.visitCode();
+    constructor.visitVarInsn(Opcodes.ALOAD, 0);
+    constructor.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false);
+    constructor.visitInsn(Opcodes.RETURN);
+    constructor.visitMaxs(1, 1);
+    constructor.visitEnd();
+
+    // Annotation interface-style method with a default value referencing Jackson 3.
+    MethodVisitor annotated = writer.visitMethod(
+        ACC_PUBLIC,
+        "value",
+        "(Ljava/lang/String;)Ljava/lang/Class;",
+        "(Ljava/lang/String;)Ljava/lang/Class<*>;",
+        null
+    );
+    annotated.visitAnnotation("Ltools/jackson/databind/annotation/JsonSerialize;", false).visitEnd();
+    annotated.visitTypeAnnotation(
+        org.objectweb.asm.TypeReference.newTypeReference(
+            org.objectweb.asm.TypeReference.METHOD_RETURN).getValue(),
+        null,
+        "Ltools/jackson/annotation/JsonFormat;",
+        false
+    ).visitEnd();
+    annotated.visitParameterAnnotation(0, "Ltools/jackson/annotation/JsonAlias;", false).visitEnd();
+    org.objectweb.asm.AnnotationVisitor defaults = annotated.visitAnnotationDefault();
+    defaults.visit(null, org.objectweb.asm.Type.getObjectType("tools/jackson/databind/JsonNode"));
+    defaults.visitEnd();
+    annotated.visitCode();
+    annotated.visitInsn(Opcodes.ACONST_NULL);
+    annotated.visitInsn(Opcodes.ARETURN);
+    annotated.visitMaxs(1, 2);
+    annotated.visitEnd();
+
     writer.visitEnd();
     return writer.toByteArray();
   }

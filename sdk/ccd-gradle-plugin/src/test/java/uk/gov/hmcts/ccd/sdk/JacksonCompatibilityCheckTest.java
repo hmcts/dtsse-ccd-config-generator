@@ -159,6 +159,47 @@ public class JacksonCompatibilityCheckTest {
   }
 
   @Test
+  public void jacksonizedIgnoresLombokConfigThatUsesImport() throws IOException {
+    write("lombok.config", """
+        import lombok.config.ConfigKey
+        lombok.jacksonized.jacksonVersion += 3
+        """);
+    File javaFile = write("src/main/java/Imported.java", """
+        import lombok.extern.jackson.Jacksonized;
+        @Jacksonized
+        class Imported {}
+        """);
+    task.getScanFiles().from(javaFile);
+
+    task.verify();
+
+    String report = Files.readString(reportFile.toPath(), StandardCharsets.UTF_8);
+    assertTrue(report.contains("0 enforced findings"));
+  }
+
+  @Test
+  public void jacksonizedHonoursClearAndVersionRemoval() throws IOException {
+    write("lombok.config", """
+        lombok.jacksonized.jacksonVersion += 3
+        lombok.jacksonized.jacksonVersion -= 3
+        clear lombok.jacksonized.jacksonVersion
+        lombok.jacksonized.jacksonVersion += 2
+        config.stopBubbling = true
+        """);
+    File javaFile = write("src/main/java/Cleared.java", """
+        import lombok.extern.jackson.Jacksonized;
+        @Jacksonized
+        class Cleared {}
+        """);
+    task.getScanFiles().from(javaFile);
+
+    task.verify();
+
+    String report = Files.readString(reportFile.toPath(), StandardCharsets.UTF_8);
+    assertTrue(report.contains("0 enforced findings"));
+  }
+
+  @Test
   public void sourceTreeExcludesBuildAndNodeModules() throws IOException {
     write("src/main/java/Keep.java", "class Keep {}\n");
     write("build/generated/Skip.java", "import tools.jackson.databind.ObjectMapper;\n");
@@ -186,6 +227,41 @@ public class JacksonCompatibilityCheckTest {
 
     assertTrue(flattened.contains("spring.jackson.preferred-json-mapper:"));
     assertTrue(flattened.contains("other: value"));
+  }
+
+  @Test
+  public void flattenYamlHandlesQuotedKeysAndSiblingIndentPop() {
+    String flattened = JacksonCompatibilityCheck.flattenYaml("""
+        parent:
+          'child.key': nested
+          "other-child": value
+        sibling: top
+        """);
+
+    assertTrue(flattened.contains("parent.child.key:"));
+    assertTrue(flattened.contains("parent.other-child:"));
+    assertTrue(flattened.contains("sibling: top"));
+    assertFalse(flattened.contains("parent.sibling:"));
+  }
+
+  @Test
+  public void reportsAbsolutePathWhenFileIsOutsideProjectDirectory() throws IOException {
+    File outside = temporaryFolder.newFolder("outside-root");
+    File javaFile = new File(outside, "External.java");
+    Files.writeString(javaFile.toPath(), "import tools.jackson.databind.JsonNode;\n", StandardCharsets.UTF_8);
+    task.getProjectDirectory().set(new File(projectDir, "does-not-contain-file"));
+    task.getScanFiles().from(javaFile);
+
+    try {
+      task.verify();
+      fail("expected GradleException");
+    } catch (GradleException exception) {
+      assertTrue(exception.getMessage().contains("findings"));
+    }
+
+    String report = Files.readString(reportFile.toPath(), StandardCharsets.UTF_8);
+    assertTrue(report.contains("ERROR "));
+    assertTrue(report.contains("External.java:"));
   }
 
   @Test

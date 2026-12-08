@@ -144,4 +144,18 @@ class DelayUntilDateCalculatorTest {
     LocalDateTime dateValue = delayUntilDateCalculator.calculateDate(delayUntilRequest);
     assertThat(dateValue).isEqualTo(givenDate);
   }
+
+  @Test
+  void should_use_current_time_when_delay_until_is_date_only() {
+    DelayUntilRequest delayUntilRequest = DelayUntilRequest.builder()
+        .delayUntil("2023-04-12")
+        .build();
+
+    LocalDateTime dateValue = delayUntilDateCalculator.calculateDate(delayUntilRequest);
+    java.time.LocalTime now = java.time.LocalTime.now();
+
+    assertThat(dateValue.toLocalDate()).isEqualTo(java.time.LocalDate.of(2023, 4, 12));
+    assertThat(dateValue.getHour()).isEqualTo(now.getHour());
+    assertThat(Math.abs(dateValue.getMinute() - now.getMinute())).isLessThanOrEqualTo(1);
+  }
 }

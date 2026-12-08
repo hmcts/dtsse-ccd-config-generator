@@ -196,6 +196,38 @@ public class PropertyUtilsTest {
         .hasMessageContaining("Unable to resolve property descriptor");
   }
 
+  @Test
+  public void resolvePropertyNameFallsBackWhenDescriptorMissing() throws Exception {
+    var resolvePropertyName = PropertyUtils.class.getDeclaredMethod(
+        "resolvePropertyName", Class.class, TypedPropertyGetter.class, java.beans.PropertyDescriptor.class);
+    resolvePropertyName.setAccessible(true);
+
+    assertThat(resolvePropertyName.invoke(propertyUtils, OddBean.class,
+        (TypedPropertyGetter<OddBean, String>) OddBean::weirdRead, null))
+        .isEqualTo("weirdRead");
+  }
+
+  @Test
+  public void derivePropertyNameKeepsBareGetMethodName() throws Exception {
+    var derive = PropertyUtils.class.getDeclaredMethod("derivePropertyName", java.lang.reflect.Method.class);
+    derive.setAccessible(true);
+    assertThat(derive.invoke(propertyUtils, SampleWithGet.class.getMethod("get"))).isEqualTo("get");
+  }
+
+  @Test
+  public void resolvePropertyDescriptorMatchesReadMethodWhenPrimaryLookupMisses() throws Exception {
+    var resolvePropertyDescriptor = PropertyUtils.class.getDeclaredMethod(
+        "resolvePropertyDescriptor", Class.class, TypedPropertyGetter.class);
+    resolvePropertyDescriptor.setAccessible(true);
+
+    Object descriptor = resolvePropertyDescriptor.invoke(
+        propertyUtils, MismatchedNameBean.class,
+        (TypedPropertyGetter<MismatchedNameBean, String>) MismatchedNameBean::getuRL);
+    assertThat(descriptor).isNotNull();
+    assertThat(((java.beans.PropertyDescriptor) descriptor).getReadMethod().getName())
+        .isEqualTo("getuRL");
+  }
+
   private static TypedPropertyGetter<Sample, String> missingClassGetter() throws Exception {
     return methodGetter(
         "does/not/Exist",
@@ -323,6 +355,28 @@ public class PropertyUtilsTest {
 
     public void setURL(String url) {
       this.url = url;
+    }
+  }
+
+  /**
+   * getuRL derives to "uRL", while JavaBeans Introspector typically exposes the property under a
+   * different name, forcing the read-method scan fallback in resolvePropertyDescriptor.
+   */
+  public static class MismatchedNameBean {
+    private String value;
+
+    public String getuRL() {
+      return value;
+    }
+
+    public void setuRL(String value) {
+      this.value = value;
+    }
+  }
+
+  public static class SampleWithGet {
+    public String get() {
+      return "x";
     }
   }
 }

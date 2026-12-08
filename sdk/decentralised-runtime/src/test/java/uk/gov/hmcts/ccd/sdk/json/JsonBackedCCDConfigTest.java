@@ -2,7 +2,9 @@ package uk.gov.hmcts.ccd.sdk.json;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.collect.ImmutableSet;
@@ -14,6 +16,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.core.io.DefaultResourceLoader;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.ResourceLoader;
 import uk.gov.hmcts.ccd.sdk.ConfigBuilderImpl;
 import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.HasRole;
@@ -109,6 +113,92 @@ class JsonBackedCCDConfigTest {
     assertThatThrownBy(() -> config("TEST").configure(builder))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("No JSON files found");
+  }
+
+  @Test
+  void loadsOptionalStateFromSingleJsonFile() throws IOException {
+    writeCaseType("TEST", "JUR");
+    Files.writeString(definitions.resolve("CaseEvent.json"), """
+        [{"ID": "view", "CaseTypeID": "TEST", "Name": "View"}]
+        """);
+    Files.writeString(definitions.resolve("State.json"), """
+        [{"ID": "OPEN", "CaseTypeID": "TEST", "Name": "Open"}]
+        """);
+
+    ConfigBuilderImpl<TestCase, TestState, TestRole> builder = builder();
+    config("TEST").configure(builder);
+    assertThat(builder.build().labelForState("OPEN")).contains("Open");
+  }
+
+  @Test
+  void ignoresNonJsonFilesWhenReadingDirectory() throws IOException {
+    writeCaseType("TEST", "JUR");
+    Path events = Files.createDirectory(definitions.resolve("CaseEvent"));
+    Files.writeString(events.resolve("notes.txt"), "ignore me");
+    Files.writeString(events.resolve("view.json"), """
+        [{"ID": "view", "CaseTypeID": "TEST", "Name": "View"}]
+        """);
+
+    ConfigBuilderImpl<TestCase, TestState, TestRole> builder = builder();
+    config("TEST").configure(builder);
+    assertThat(builder.build().getEvents()).containsKey("view");
+  }
+
+  @Test
+  void readsFolderPathThatIsItselfAJsonFile() throws IOException {
+    writeCaseType("TEST", "JUR");
+    Files.writeString(definitions.resolve("CaseEvent"), """
+        [{"ID": "view", "CaseTypeID": "TEST", "Name": "View"}]
+        """);
+
+    ConfigBuilderImpl<TestCase, TestState, TestRole> builder = builder();
+    config("TEST").configure(builder);
+    assertThat(builder.build().getEvents()).containsKey("view");
+  }
+
+  @Test
+  void failsWhenFolderResourceCannotBeInspected() throws IOException {
+    ResourceLoader loader = mock(ResourceLoader.class);
+    Resource broken = mock(Resource.class);
+    when(broken.exists()).thenReturn(true);
+    when(broken.isFile()).thenReturn(true);
+    when(broken.getDescription()).thenReturn("broken-folder");
+    when(broken.getFile()).thenThrow(new IOException("nope"));
+    when(loader.getResource(anyString())).thenReturn(broken);
+    support = new JsonCCDConfigSupport(loader, new ObjectMapper(), mock(JsonCallbackBridge.class));
+    jsonRoot = "file:/definitions";
+
+    ConfigBuilderImpl<TestCase, TestState, TestRole> builder = builder();
+    assertThatThrownBy(() -> config("TEST").configure(builder))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("Unable to inspect broken-folder")
+        .hasCauseInstanceOf(IOException.class);
+  }
+
+  @Test
+  void fallsBackToJsonFileWhenFolderResourceIsNotAFile() throws IOException {
+    writeCaseType("TEST", "JUR");
+    Files.writeString(definitions.resolve("CaseEvent.json"), """
+        [{"ID": "view", "CaseTypeID": "TEST", "Name": "View"}]
+        """);
+
+    ResourceLoader loader = mock(ResourceLoader.class);
+    Resource nonFileFolder = mock(Resource.class);
+    when(nonFileFolder.exists()).thenReturn(true);
+    when(nonFileFolder.isFile()).thenReturn(false);
+    DefaultResourceLoader files = new DefaultResourceLoader();
+    when(loader.getResource(anyString())).thenAnswer(invocation -> {
+      String location = invocation.getArgument(0);
+      if (location.endsWith("/CaseEvent") || location.endsWith("CaseEvent")) {
+        return nonFileFolder;
+      }
+      return files.getResource(location);
+    });
+    support = new JsonCCDConfigSupport(loader, new ObjectMapper(), mock(JsonCallbackBridge.class));
+
+    ConfigBuilderImpl<TestCase, TestState, TestRole> builder = builder();
+    config("TEST").configure(builder);
+    assertThat(builder.build().getEvents()).containsKey("view");
   }
 
   @Test
