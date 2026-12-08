@@ -7,6 +7,7 @@ import {
   buildFooterModel,
   buildHeaderModel,
   buildMyWorkModel,
+  buildSearchCasesModel,
   buildWorkbasketFiltersModel
 } from '../dist/index.js';
 import {
@@ -136,6 +137,14 @@ for (const route of SHELL_ROUTES) {
       response.render('my-work.njk', pageLocals(route.path, {
         pageTitle: route.pageTitle,
         myWorkModel: buildMyWorkModel()
+      }));
+      return;
+    }
+
+    if (route.path === '/search') {
+      response.render('search.njk', pageLocals(route.path, {
+        pageTitle: route.pageTitle,
+        searchCasesModel: buildSearchCasesModel()
       }));
       return;
     }
