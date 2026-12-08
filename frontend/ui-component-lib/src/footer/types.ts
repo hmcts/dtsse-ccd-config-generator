@@ -27,5 +27,8 @@ export type FooterModel = {
 };
 
 export type FooterContext = {
+  /** Preferred app base URL (absolute http(s) or site-relative). */
+  baseUrl?: string;
+  /** @deprecated Use {@link FooterContext.baseUrl}. */
   xuiBaseUrl?: string;
 };

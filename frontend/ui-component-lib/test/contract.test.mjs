@@ -61,6 +61,13 @@ function renderHeader(model) {
   );
 }
 
+function renderManageCasesHeader(model) {
+  return nunjucksEnvironment.renderString(
+    '{% from "manage-cases-header/macro.njk" import hmctsManageCasesHeader %}{{ hmctsManageCasesHeader(model) }}',
+    { model }
+  );
+}
+
 function renderFooter(model) {
   return nunjucksEnvironment.renderString(
     '{% from "footer/macro.njk" import hmctsUiFooter %}{{ hmctsUiFooter(model) }}',
@@ -269,7 +276,6 @@ test('resolves XUI links and host-owned paths without losing base paths', () => 
     'https://manage-case.example/xui/work/my-work/list'
   );
   assert.equal(model.accountNav.items[0]?.href, '/logout');
-  assert.equal(model.header.homepageUrl, model.title.href);
   assert.equal(model.serviceNavigation.serviceUrl, model.title.href);
 });
 
@@ -375,8 +381,56 @@ test('maps themes to service names without crest asset paths', () => {
     'Judicial Case Manager'
   );
   assert.equal(
-    buildHeader(['caseworker-divorce-judge']).theme.logo,
+    buildHeader(['caseworker-divorce-judge']).theme.key,
     'judicial'
+  );
+});
+
+test('accepts baseUrl alias and explicit relative root for non-ExUI hosts', () => {
+  const viaBaseUrl = buildHeaderModel({
+    baseUrl: 'https://manage-case.example/xui/',
+    user: { roles: ['caseworker-civil'] }
+  });
+  assert.equal(
+    viaBaseUrl.primaryNav.leftItems[0]?.href,
+    'https://manage-case.example/xui/work/my-work/list'
+  );
+
+  const relative = buildHeaderModel({
+    baseUrl: '/manage-cases',
+    user: { roles: ['caseworker-civil'] }
+  });
+  assert.equal(relative.title.href, '/manage-cases/');
+  assert.equal(
+    relative.primaryNav.leftItems[0]?.href,
+    '/manage-cases/work/my-work/list'
+  );
+  assert.equal(
+    relative.caseReferenceSearch.action,
+    '/manage-cases/cases/case-search'
+  );
+
+  const relativeRoot = buildHeaderModel({
+    baseUrl: '/',
+    user: { roles: ['caseworker-civil'] }
+  });
+  assert.equal(relativeRoot.title.href, '/');
+  assert.equal(
+    relativeRoot.primaryNav.leftItems[0]?.href,
+    '/work/my-work/list'
+  );
+
+  assert.throws(
+    () => buildHeaderModel({ user: { roles: ['caseworker-civil'] } }),
+    /HeaderContext\.baseUrl is required/
+  );
+  assert.throws(
+    () => buildHeaderModel({
+      baseUrl: '',
+      xuiBaseUrl: 'https://manage-case.example/',
+      user: { roles: ['caseworker-civil'] }
+    }),
+    /HeaderContext\.baseUrl is required/
   );
 });
 
@@ -415,7 +469,9 @@ test('rejects non-HTTP XUI base URLs', () => {
 
 test('renders Manage Cases chrome with inverse service navigation and search', () => {
   const html = renderHeader(buildHeader(['pui-case-manager']));
+  const aliased = renderManageCasesHeader(buildHeader(['pui-case-manager']));
 
+  assert.equal(aliased, html);
   assert.doesNotMatch(html, /shadowrootmode/);
   assert.doesNotMatch(html, /class="govuk-header/);
   assert.doesNotMatch(html, /govuk-header__logo|govuk-logotype/);
