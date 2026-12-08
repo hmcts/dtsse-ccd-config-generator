@@ -5,8 +5,9 @@ import { type DocWeaveSnapshot, readSnapshot } from "./snapshot.js";
 
 /**
  * A clause is the unit the reader edits and reverts: a block at the top of
- * the document, other than a list, or an item of a list. Only a numbered
- * list's items are numbered.
+ * the document, other than a list, an item of a list, or the paragraph that
+ * closes an item after its nested list. Only a numbered list's items are
+ * numbered.
  */
 export function isClauseNode(
   node: ProseMirrorNode,
@@ -14,7 +15,8 @@ export function isClauseNode(
   doc: ProseMirrorNode,
 ): boolean {
   return (parent === doc && !isList(node)) ||
-    (parent !== null && isList(parent));
+    (parent !== null && isList(parent)) ||
+    node.type.name === "closing_paragraph";
 }
 
 /** The generated clauses of a document, by their ID. */
@@ -32,12 +34,13 @@ export function clauseNodesById(
 }
 
 /**
- * A clause's own content: a list item's paragraphs, leaving its nested list,
- * whose items are clauses of their own; any other clause is a single block.
+ * A clause's own content: a list item's paragraphs, leaving its nested list and
+ * closing paragraph, which are clauses of their own; any other clause is a
+ * single block.
  */
 export function ownContent(clause: ProseMirrorNode): ProseMirrorNode[] {
   return clause.type.name === "list_item"
-    ? clause.children.filter((child) => !isList(child))
+    ? clause.children.filter((child) => child.type.name === "paragraph")
     : [clause];
 }
 

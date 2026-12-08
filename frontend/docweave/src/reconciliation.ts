@@ -1,6 +1,7 @@
 import { Fragment, type Node as ProseMirrorNode } from "prosemirror-model";
 import { type Transaction } from "prosemirror-state";
 
+import { ownContent } from "./changes.js";
 import { assertValidGeneratedDocumentTransition } from "./invariants.js";
 import {
   createChangePlan,
@@ -191,11 +192,6 @@ function reconcileNestedModifications(
     reconcileModified(transaction, change);
   }
 }
-function directListItemContent(
-  node: ProseMirrorNode,
-): readonly ProseMirrorNode[] {
-  return node.children.filter((child) => !isList(child));
-}
 
 function referenceContentNodeEqual(
   left: ProseMirrorNode,
@@ -223,10 +219,10 @@ function referenceClauseContentEqual(
   target: ProseMirrorNode,
 ): boolean {
   const previousContent = previous.type.name === "list_item"
-    ? directListItemContent(previous)
+    ? ownContent(previous)
     : previous.children;
   const targetContent = target.type.name === "list_item"
-    ? directListItemContent(target)
+    ? ownContent(target)
     : target.children;
 
   return previousContent.length === targetContent.length &&
@@ -241,8 +237,8 @@ function reconcileListItemContent(
   previous: ProseMirrorNode,
   target: ProseMirrorNode,
 ): boolean {
-  const liveContent = directListItemContent(live.node);
-  const targetContent = directListItemContent(target);
+  const liveContent = ownContent(live.node);
+  const targetContent = ownContent(target);
 
   if (referenceClauseContentEqual(previous, target)) return false;
 
@@ -258,8 +254,9 @@ function reconcileListItemContent(
   return true;
 }
 
-function isNestedListChange(change: NodeChange): boolean {
-  return isList(change.kind === "removed" ? change.previous : change.target);
+/** A change to an item's nested list or closing paragraph, not to a fact in its own wording. */
+function isBlockChange(change: NodeChange): boolean {
+  return (change.kind === "removed" ? change.previous : change.target).isBlock;
 }
 
 function reconcileModified(
@@ -280,7 +277,7 @@ function reconcileModified(
 
   if (
     live.node.eq(change.previous) ||
-    (change.target.type.name === "paragraph" &&
+    (change.target.isTextblock &&
       !referenceClauseContentEqual(change.previous, change.target))
   ) {
     transaction.replaceWith(
@@ -314,7 +311,7 @@ function reconcileModified(
       live.position,
       change.previous,
       change.target,
-      replacedListItemContent ? isNestedListChange : undefined,
+      replacedListItemContent ? isBlockChange : undefined,
     );
     return;
   }

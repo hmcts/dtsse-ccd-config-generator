@@ -19,14 +19,23 @@ import {
 } from "prosemirror-state";
 
 import { hasSameManagedStructure } from "./invariants.js";
-import { editorSchema } from "./schema.js";
+import { editorSchema, isList } from "./schema.js";
 
 export const mac = typeof navigator !== "undefined" &&
   /Mac|iP(hone|[oa]d)/.test(navigator.platform);
 
-export const indentListItem = sinkListItem(
-  editorSchema.nodes.list_item!,
-);
+const sinkClause = sinkListItem(editorSchema.nodes.list_item!);
+
+/** Indents a clause beneath the one before it, unless a closing paragraph ends that one. */
+export const indentListItem: Command = (state, dispatch, view) => {
+  const { $from, $to } = state.selection;
+  const range = $from.blockRange($to, (node) => isList(node));
+  const before = range && range.startIndex > 0
+    ? range.parent.child(range.startIndex - 1)
+    : undefined;
+  return before?.lastChild?.type !== editorSchema.nodes.closing_paragraph &&
+    sinkClause(state, dispatch, view);
+};
 
 export const outdentListItem = liftListItem(
   editorSchema.nodes.list_item!,

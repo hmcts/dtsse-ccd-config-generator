@@ -309,8 +309,9 @@ li.docweave-clause--inserted > p {
   background: #cce2d8;
 }
 
+// Not the paragraph that closes it after its nested list, a clause of its own.
 .docweave-clause--modified,
-li.docweave-clause--modified > p {
+li.docweave-clause--modified > p:not(ol ~ p, ul ~ p) {
   border-left: 4px solid #1d70b8;
   background: #d2e2f1;
 }
