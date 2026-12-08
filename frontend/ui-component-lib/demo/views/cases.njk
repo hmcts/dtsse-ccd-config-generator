@@ -35,6 +35,9 @@
       showWrap.hidden = visible;
       hideButton.setAttribute('aria-expanded', visible ? 'true' : 'false');
       showButton.setAttribute('aria-expanded', visible ? 'true' : 'false');
+
+      // Keep keyboard/AT focus on a visible control after the toggle swaps.
+      (visible ? hideButton : showButton).focus();
     }
 
     hideButton?.addEventListener('click', () => setVisible(false));
