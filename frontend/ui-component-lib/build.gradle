@@ -56,28 +56,6 @@ tasks.register('preparePcsConsumer', Sync) {
     into consumerCheckoutDir
     exclude '.git', '.env', 'node_modules/**', 'build/**', 'dist/**',
         'coverage/**', 'test-results/**', 'allure-*/**'
-    // PCS submodule is read-only from this repo; patch the disposable consumer copy so
-    // legal-rep pages load govuk-overrides.css last (Manage Cases header contract).
-    doLast {
-        def template = new File(consumerCheckoutDir, 'src/main/views/stepsTemplate.njk')
-        if (!template.exists()) {
-            throw new GradleException("PCS consumer template missing: ${template}")
-        }
-        def text = template.getText('UTF-8')
-        if (!text.contains('govuk-overrides.css')) {
-            def needle = '<link rel="stylesheet" href="/assets/ui-component-lib/ui-component-lib.css">'
-            if (!text.contains(needle)) {
-                throw new GradleException('PCS stepsTemplate.njk no longer links ui-component-lib.css; update the overrides patch.')
-            }
-            template.write(
-                text.replace(
-                    needle,
-                    needle + '\n    <link rel="stylesheet" href="/assets/ui-component-lib/govuk-overrides.css">'
-                ),
-                'UTF-8'
-            )
-        }
-    }
 }
 
 tasks.register('installPcsConsumerPackage', Exec) { task ->
@@ -139,7 +117,10 @@ if (!html.includes('govuk-phase-banner')) throw new Error('PCS did not render th
 if (!html.includes('govuk-footer')) throw new Error('PCS did not render the GOV.UK footer');
 if (!html.includes('href="/accessibility"')) throw new Error('PCS omitted the Accessibility footer link');
 if (!html.includes('/assets/ui-component-lib/ui-component-lib.css')) throw new Error('PCS omitted the stylesheet');
-if (!html.includes('/assets/ui-component-lib/govuk-overrides.css')) throw new Error('PCS omitted govuk-overrides.css (must load last)');
+const packageCss = '/assets/ui-component-lib/ui-component-lib.css';
+const overridesCss = '/assets/ui-component-lib/govuk-overrides.css';
+if (!html.includes(overridesCss)) throw new Error('PCS omitted govuk-overrides.css');
+if (html.indexOf(overridesCss) < html.indexOf(packageCss)) throw new Error('PCS must load govuk-overrides.css after ui-component-lib.css');
 if (!html.includes('href="/logout"')) throw new Error('PCS omitted the logout link');
 require.resolve('@hmcts-cft/cft-ui-component-lib/styles/ui-component-lib.css');
 require.resolve('@hmcts-cft/cft-ui-component-lib/styles/govuk-overrides.css');
