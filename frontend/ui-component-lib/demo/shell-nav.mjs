@@ -24,7 +24,7 @@ export const SHELL_ROUTES = [
     path: '/cases',
     pageTitle: 'Case list',
     heading: 'Case list',
-    body: 'Placeholder for the ExUI Case list screen. Use Gallery to browse GOV.UK Frontend components.'
+    body: 'Case list with GOV.UK Frontend workbasket Filters panel.'
   },
   {
     path: '/cases/case-filter',

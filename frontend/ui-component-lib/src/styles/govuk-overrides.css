@@ -34,3 +34,33 @@
 .hmcts-xui-header__case-reference-search .govuk-button {
   margin-bottom: 0;
 }
+
+.hmcts-ui-workbasket-filters__toggle {
+  margin-bottom: 15px;
+}
+
+.hmcts-ui-workbasket-filters__panel {
+  border: 1px solid #b1b4b6;
+  padding: 20px;
+}
+
+.hmcts-ui-workbasket-filters__header {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  justify-content: space-between;
+  margin-bottom: 15px;
+}
+
+.hmcts-ui-workbasket-filters__header .govuk-heading-m {
+  margin-bottom: 0;
+}
+
+.hmcts-ui-workbasket-filters__actions {
+  margin-bottom: 0;
+}
+
+.hmcts-ui-workbasket-filters__footer {
+  margin-top: 15px;
+}

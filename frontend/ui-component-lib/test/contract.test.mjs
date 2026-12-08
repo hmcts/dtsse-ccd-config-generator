@@ -20,7 +20,7 @@ const nunjucksEnvironment = nunjucks.configure(
   ],
   { autoescape: true }
 );
-const { buildFooterModel, buildHeaderModel } = packageApi;
+const { buildFooterModel, buildHeaderModel, buildWorkbasketFiltersModel } = packageApi;
 
 function buildHeader(roles, overrides = {}) {
   return buildHeaderModel({
@@ -73,10 +73,31 @@ function renderGovukPhaseBanner(params) {
   );
 }
 
-test('exports only the two model builders at runtime', () => {
+function renderWorkbasketFilters(model) {
+  return nunjucksEnvironment.renderString(
+    '{% from "workbasket-filters/macro.njk" import hmctsUiWorkbasketFilters %}{{ hmctsUiWorkbasketFilters(model) }}',
+    { model }
+  );
+}
+
+function renderGovukSelect(params) {
+  return nunjucksEnvironment.renderString(
+    '{% from "govuk/components/select/macro.njk" import govukSelect %}{{ govukSelect(params) }}',
+    { params }
+  );
+}
+
+function renderGovukRadios(params) {
+  return nunjucksEnvironment.renderString(
+    '{% from "govuk/components/radios/macro.njk" import govukRadios %}{{ govukRadios(params) }}',
+    { params }
+  );
+}
+
+test('exports only the three model builders at runtime', () => {
   assert.deepEqual(
     Object.keys(packageApi).sort(),
-    ['buildFooterModel', 'buildHeaderModel']
+    ['buildFooterModel', 'buildHeaderModel', 'buildWorkbasketFiltersModel']
   );
 });
 
@@ -85,7 +106,7 @@ test('provides the same reduced CommonJS API', () => {
 
   assert.deepEqual(
     Object.keys(commonJsApi).sort(),
-    ['buildFooterModel', 'buildHeaderModel']
+    ['buildFooterModel', 'buildHeaderModel', 'buildWorkbasketFiltersModel']
   );
 });
 
@@ -450,7 +471,105 @@ test('keeps header overrides out of the global package stylesheet', async () => 
   assert.doesNotMatch(globalCss, /\.xui-header/);
   assert.doesNotMatch(globalCss, /phase-banner|case-reference-search/);
   assert.doesNotMatch(globalCss, /ui-component-lib-footer|hmcts-footer/);
+  assert.doesNotMatch(globalCss, /hmcts-ui-workbasket-filters/);
   assert.doesNotMatch(shadowCss, /\.xui-header\s*\{/);
   assert.match(overridesCss, /\.hmcts-xui-header__case-reference-search/);
   assert.match(overridesCss, /\.hmcts-xui-header__end/);
+  assert.match(overridesCss, /\.hmcts-ui-workbasket-filters__panel/);
+});
+
+test('renders workbasket filters from official GOV.UK macros', () => {
+  const model = buildWorkbasketFiltersModel();
+  const html = renderWorkbasketFilters(model);
+
+  assert.match(html, /class="hmcts-ui-workbasket-filters"/);
+  assert.match(html, /id="workbasket-filters"/);
+  assert.match(html, /id="workbasket-filters-heading"/);
+  assert.match(html, />\s*Filters\s*</);
+  assert.match(html, /Hide filter/);
+  assert.match(html, /Show filter/);
+  assert.match(html, />\s*Apply\s*</);
+  assert.match(html, />\s*Reset\s*</);
+  assert.match(html, />\s*Back to top\s*</);
+  assert.match(html, /class="[^"]*govuk-select/);
+  assert.match(html, /class="[^"]*govuk-radios/);
+  assert.match(html, /Application type/);
+  assert.doesNotMatch(html, />applicationType</);
+  assert.match(html, /Sole Application/);
+  assert.match(html, /Joint Application/);
+  assert.match(html, /name="jurisdiction"/);
+  assert.match(html, /name="case-type"/);
+  assert.match(html, /name="state"/);
+  assert.match(html, /name="applicationType"/);
+  assert.match(html, /govuk-button--secondary/);
+  assert.match(html, /aria-controls="workbasket-filters"/);
+  assert.match(html, /aria-expanded="true"/);
+});
+
+test('workbasket select and radios fields match official macros byte-for-byte', () => {
+  const model = buildWorkbasketFiltersModel({
+    fields: [
+      {
+        kind: 'select',
+        id: 'wb-jurisdiction',
+        name: 'jurisdiction',
+        label: 'Jurisdiction',
+        value: 'DIVORCE',
+        items: [
+          { value: 'DIVORCE', text: 'Family Divorce' },
+          { value: 'SSCS', text: 'Social Security and Child Support' }
+        ]
+      },
+      {
+        kind: 'radios',
+        id: 'wb-application-type',
+        name: 'applicationType',
+        label: 'Application type',
+        value: 'soleApplication',
+        items: [
+          { value: 'soleApplication', text: 'Sole Application' },
+          { value: 'jointApplication', text: 'Joint Application' }
+        ]
+      }
+    ]
+  });
+
+  const selectField = model.fields.find((field) => field.kind === 'select');
+  const radiosField = model.fields.find((field) => field.kind === 'radios');
+  assert.ok(selectField?.kind === 'select');
+  assert.ok(radiosField?.kind === 'radios');
+
+  const html = renderWorkbasketFilters(model);
+  assert.ok(html.includes(renderGovukSelect(selectField.select).trim()));
+  assert.ok(html.includes(renderGovukRadios(radiosField.radios).trim()));
+});
+
+test('workbasket filters honour visibility and copy overrides', () => {
+  const model = buildWorkbasketFiltersModel({
+    visible: false,
+    heading: 'Case filters',
+    panelId: 'case-filters',
+    hideButtonText: 'Hide filters',
+    showButtonText: 'Show filters',
+    applyButtonText: 'Search',
+    resetButtonText: 'Clear',
+    backToTopText: 'Top',
+    backToTopHref: '#main',
+    form: { method: 'post', action: '/search' },
+    fields: []
+  });
+  const html = renderWorkbasketFilters(model);
+
+  assert.match(html, /id="case-filters"/);
+  assert.match(html, />\s*Case filters\s*</);
+  assert.match(html, /Hide filters/);
+  assert.match(html, /Show filters/);
+  assert.match(html, />\s*Search\s*</);
+  assert.match(html, />\s*Clear\s*</);
+  assert.match(html, />\s*Top\s*</);
+  assert.match(html, /href="#main"/);
+  assert.match(html, /method="post"/);
+  assert.match(html, /action="\/search"/);
+  assert.match(html, /aria-expanded="false"/);
+  assert.match(html, /id="case-filters"[^>]*hidden/);
 });
