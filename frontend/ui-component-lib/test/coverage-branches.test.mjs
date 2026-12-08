@@ -305,6 +305,77 @@ test('buildFiltersResultsPageModel wraps filters and optional banner', () => {
   assert.equal(fromContext.filters.showBackToTop, false);
 });
 
+test('buildFiltersResultsPageModel clones results table and pagination', () => {
+  const table = {
+    caption: 'Results',
+    captionClasses: 'govuk-table__caption--m',
+    firstCellIsHeader: true,
+    classes: 'app-table',
+    attributes: { 'data-module': 'case-list' },
+    head: [{ text: 'Ref', classes: 'govuk-!-width-one-half' }],
+    rows: [[{ text: '1', html: undefined }]]
+  };
+  const pagination = {
+    landmarkLabel: 'Case pages',
+    classes: 'app-pagination',
+    attributes: { 'data-module': 'pagination' },
+    previous: { href: '/cases?page=1', text: 'Previous' },
+    next: { href: '/cases?page=3', labelText: 'Page 3' },
+    items: [
+      { number: 1, href: '/cases?page=1' },
+      { ellipsis: true },
+      { number: 2, href: '/cases?page=2', current: true }
+    ]
+  };
+
+  const model = buildFiltersResultsPageModel({
+    heading: 'Case list',
+    resultsSummary: 'Showing 1 to 1 of 1 results',
+    resultsTable: table,
+    pagination
+  });
+
+  assert.equal(model.resultsSummary, 'Showing 1 to 1 of 1 results');
+  assert.equal(model.resultsTable?.caption, 'Results');
+  assert.equal(model.resultsTable?.captionClasses, 'govuk-table__caption--m');
+  assert.equal(model.resultsTable?.firstCellIsHeader, true);
+  assert.equal(model.resultsTable?.classes, 'app-table');
+  assert.equal(model.resultsTable?.attributes?.['data-module'], 'case-list');
+  assert.equal(model.resultsTable?.rows[0][0].text, '1');
+  assert.equal(model.pagination?.landmarkLabel, 'Case pages');
+  assert.equal(model.pagination?.previous?.href, '/cases?page=1');
+  assert.equal(model.pagination?.next?.labelText, 'Page 3');
+  assert.equal(model.pagination?.items?.[1].ellipsis, true);
+
+  table.rows[0][0].text = 'mutated';
+  pagination.items[0].number = 99;
+  assert.equal(model.resultsTable?.rows[0][0].text, '1');
+  assert.equal(model.pagination?.items?.[0].number, 1);
+
+  const minimal = buildFiltersResultsPageModel({
+    heading: 'Case list',
+    resultsTable: {
+      head: [{ text: 'A' }],
+      rows: [[{ text: 'B' }]]
+    },
+    pagination: {
+      items: [{ number: 1, href: '/cases', current: true }]
+    }
+  });
+  assert.equal(minimal.resultsTable?.caption, undefined);
+  assert.equal(minimal.pagination?.previous, undefined);
+  assert.equal(minimal.pagination?.next, undefined);
+
+  const nextOnly = buildFiltersResultsPageModel({
+    heading: 'Case list',
+    pagination: {
+      next: { href: '/cases?page=2' }
+    }
+  });
+  assert.equal(nextOnly.pagination?.next?.href, '/cases?page=2');
+  assert.equal(nextOnly.pagination?.items, undefined);
+});
+
 test('mapWorkbasketFilterField keeps explicit selected and checked flags', () => {
   const selectField = mapWorkbasketFilterField({
     kind: 'select',

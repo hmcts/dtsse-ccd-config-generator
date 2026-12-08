@@ -140,11 +140,53 @@ export function buildWorkbasketFiltersModel(
   };
 }
 
+function cloneResultsTable(
+  table: NonNullable<FiltersResultsPageContext['resultsTable']>
+): NonNullable<FiltersResultsPageModel['resultsTable']> {
+  return {
+    ...(table.caption ? { caption: table.caption } : {}),
+    ...(table.captionClasses ? { captionClasses: table.captionClasses } : {}),
+    ...(table.firstCellIsHeader !== undefined
+      ? { firstCellIsHeader: table.firstCellIsHeader }
+      : {}),
+    ...(table.classes ? { classes: table.classes } : {}),
+    ...(table.attributes ? { attributes: { ...table.attributes } } : {}),
+    head: table.head.map((cell) => ({ ...cell })),
+    rows: table.rows.map((row) => row.map((cell) => ({ ...cell })))
+  };
+}
+
+function clonePagination(
+  pagination: NonNullable<FiltersResultsPageContext['pagination']>
+): NonNullable<FiltersResultsPageModel['pagination']> {
+  return {
+    ...(pagination.landmarkLabel
+      ? { landmarkLabel: pagination.landmarkLabel }
+      : {}),
+    ...(pagination.classes ? { classes: pagination.classes } : {}),
+    ...(pagination.attributes
+      ? { attributes: { ...pagination.attributes } }
+      : {}),
+    ...(pagination.previous
+      ? { previous: { ...pagination.previous } }
+      : {}),
+    ...(pagination.next ? { next: { ...pagination.next } } : {}),
+    ...(pagination.items
+      ? {
+          items: pagination.items.map((item) => ({ ...item }))
+        }
+      : {})
+  };
+}
+
 /**
  * Builds a Case list / Find case page model for `hmctsUiFiltersResultsPage`.
  *
  * Layout uses the Design System grid (`govuk-grid-column-one-third` filters +
  * `govuk-grid-column-two-thirds` results) — no custom column widths.
+ *
+ * Prefer `resultsTable` (+ optional `pagination` / `resultsSummary`) when there
+ * are cases to show. Use `notificationBanner` for the empty state.
  */
 export function buildFiltersResultsPageModel(
   context: FiltersResultsPageContext
@@ -154,6 +196,15 @@ export function buildFiltersResultsPageModel(
     filters: context.filters ?? buildWorkbasketFiltersModel(context.filtersContext),
     ...(context.notificationBanner
       ? { notificationBanner: { ...context.notificationBanner } }
+      : {}),
+    ...(context.resultsSummary
+      ? { resultsSummary: context.resultsSummary }
+      : {}),
+    ...(context.resultsTable
+      ? { resultsTable: cloneResultsTable(context.resultsTable) }
+      : {}),
+    ...(context.pagination
+      ? { pagination: clonePagination(context.pagination) }
       : {})
   };
 }

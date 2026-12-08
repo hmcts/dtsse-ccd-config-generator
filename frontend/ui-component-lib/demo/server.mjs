@@ -12,7 +12,9 @@ import {
   buildWorkbasketFiltersModel
 } from '../dist/index.js';
 import {
-  DEFAULT_CASE_LIST_EMPTY_BANNER,
+  DEFAULT_CASE_LIST_PAGINATION,
+  DEFAULT_CASE_LIST_RESULTS_SUMMARY,
+  DEFAULT_CASE_LIST_RESULTS_TABLE,
   DEFAULT_FIND_CASE_FILTER_FIELDS
 } from '../dist/filters/defaults.js';
 import {
@@ -136,7 +138,9 @@ for (const route of SHELL_ROUTES) {
         pageModel: buildFiltersResultsPageModel({
           heading: 'Case list',
           filters: buildWorkbasketFiltersModel(),
-          notificationBanner: DEFAULT_CASE_LIST_EMPTY_BANNER
+          resultsSummary: DEFAULT_CASE_LIST_RESULTS_SUMMARY,
+          resultsTable: DEFAULT_CASE_LIST_RESULTS_TABLE,
+          pagination: DEFAULT_CASE_LIST_PAGINATION
         })
       }));
       return;

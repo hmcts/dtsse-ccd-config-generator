@@ -95,6 +95,20 @@ function renderGovukNotificationBanner(params) {
   );
 }
 
+function renderGovukTable(params) {
+  return nunjucksEnvironment.renderString(
+    '{% from "govuk/components/table/macro.njk" import govukTable %}{{ govukTable(params) }}',
+    { params }
+  );
+}
+
+function renderGovukPagination(params) {
+  return nunjucksEnvironment.renderString(
+    '{% from "govuk/components/pagination/macro.njk" import govukPagination %}{{ govukPagination(params) }}',
+    { params }
+  );
+}
+
 function renderMyWork(model) {
   return nunjucksEnvironment.renderString(
     '{% from "my-work/macro.njk" import hmctsUiMyWork %}{{ hmctsUiMyWork(model) }}',
@@ -722,6 +736,83 @@ test('filters results page uses Design System one-third / two-thirds grid', () =
   assert.ok(
     html.includes(renderGovukNotificationBanner(model.notificationBanner).trim())
   );
+});
+
+test('filters results page renders govukTable and govukPagination for case rows', () => {
+  const model = buildFiltersResultsPageModel({
+    heading: 'Case list',
+    notificationBanner: {
+      titleText: 'No cases found',
+      text: 'Try using different filters.'
+    },
+    resultsSummary: 'Showing 1 to 2 of 2 results',
+    resultsTable: {
+      caption: 'Case list results',
+      captionClasses: 'govuk-table__caption--m',
+      firstCellIsHeader: true,
+      head: [
+        { text: 'Case reference' },
+        { text: 'State' }
+      ],
+      rows: [
+        [
+          {
+            html: '<a class="govuk-link" href="/cases/1">1662-0175-4350-0259</a>'
+          },
+          { text: 'Submitted' }
+        ],
+        [
+          {
+            html: '<a class="govuk-link" href="/cases/2">1662-0175-4350-0260</a>'
+          },
+          { text: 'Draft' }
+        ]
+      ]
+    },
+    pagination: {
+      next: { href: '/cases?page=2' },
+      items: [
+        { number: 1, href: '/cases?page=1', current: true },
+        { number: 2, href: '/cases?page=2' }
+      ]
+    }
+  });
+  const html = renderFiltersResultsPage(model);
+
+  assert.match(html, /Showing 1 to 2 of 2 results/);
+  assert.match(html, /class="govuk-table"/);
+  assert.match(html, /Case list results/);
+  assert.match(html, /Case reference/);
+  assert.match(html, /1662-0175-4350-0259/);
+  assert.match(html, /Submitted/);
+  assert.match(html, /class="govuk-pagination"/);
+  assert.match(html, /href="\/cases\?page=2"/);
+  assert.doesNotMatch(html, /govuk-notification-banner/);
+  assert.ok(html.includes(renderGovukTable(model.resultsTable).trim()));
+  assert.ok(html.includes(renderGovukPagination(model.pagination).trim()));
+});
+
+test('filters results page keeps empty banner when results table has no rows', () => {
+  const model = buildFiltersResultsPageModel({
+    heading: 'Case list',
+    notificationBanner: {
+      titleText: 'No cases found',
+      text: 'Try using different filters.'
+    },
+    resultsTable: {
+      caption: 'Case list results',
+      head: [{ text: 'Case reference' }],
+      rows: []
+    },
+    pagination: {
+      items: [{ number: 1, href: '/cases?page=1', current: true }]
+    }
+  });
+  const html = renderFiltersResultsPage(model);
+
+  assert.match(html, /data-module="govuk-notification-banner"/);
+  assert.doesNotMatch(html, /class="govuk-table"/);
+  assert.doesNotMatch(html, /class="govuk-pagination"/);
 });
 
 test('Find case page model reuses filters without State or Back to top', () => {

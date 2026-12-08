@@ -114,3 +114,71 @@ export const DEFAULT_CASE_LIST_EMPTY_BANNER = {
   titleText: 'No cases found',
   text: 'Try using different filters.'
 };
+
+/** Sample Case list results summary matching ExUI workbasket copy shape. */
+export const DEFAULT_CASE_LIST_RESULTS_SUMMARY =
+  'Showing 1 to 3 of 3 results';
+
+/**
+ * Sample Case list table (ExUI workbasket columns) for the SSR demo stub.
+ * Hosts replace rows with CCD search results.
+ */
+export const DEFAULT_CASE_LIST_RESULTS_TABLE = {
+  caption: 'Case list results',
+  captionClasses: 'govuk-table__caption--m',
+  firstCellIsHeader: true,
+  head: [
+    { text: 'Case reference' },
+    { text: 'Parties' },
+    { text: 'Type' },
+    { text: 'State' },
+    { text: 'Created date' }
+  ],
+  rows: [
+    [
+      {
+        html: '<a class="govuk-link" href="/cases/case-details/1662-0175-4350-0259">1662-0175-4350-0259</a>'
+      },
+      { text: 'Applicant vs Respondent' },
+      { text: 'New Law Case' },
+      { text: 'Submitted' },
+      { text: '8 Dec 2026' }
+    ],
+    [
+      {
+        html: '<a class="govuk-link" href="/cases/case-details/1662-0175-4350-0260">1662-0175-4350-0260</a>'
+      },
+      { text: 'Alex Example vs Jordan Example' },
+      { text: 'New Law Case' },
+      { text: 'Draft' },
+      { text: '7 Dec 2026' }
+    ],
+    [
+      {
+        html: '<a class="govuk-link" href="/cases/case-details/1662-0175-4350-0261">1662-0175-4350-0261</a>'
+      },
+      { text: 'Sam Example vs Taylor Example' },
+      { text: 'New Law Case' },
+      { text: 'Submitted' },
+      { text: '6 Dec 2026' }
+    ]
+  ]
+};
+
+/** Sample pagination for the Case list demo (current page + next). */
+export const DEFAULT_CASE_LIST_PAGINATION = {
+  next: {
+    href: '/cases?page=2'
+  },
+  items: [
+    {
+      number: 1,
+      href: '/cases?page=1',
+      current: true
+    },
+    {
+      number: 2,
+      href: '/cases?page=2'
+    }
+  ]
+};

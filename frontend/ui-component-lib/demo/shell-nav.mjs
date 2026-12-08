@@ -24,7 +24,7 @@ export const SHELL_ROUTES = [
     path: '/cases',
     pageTitle: 'Case list',
     heading: 'Case list',
-    body: 'Case list with Design System one-third filters and two-thirds results.'
+    body: 'Case list with filters, results table, and pagination in a Design System grid.'
   },
   {
     path: '/cases/case-filter',
