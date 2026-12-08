@@ -20,7 +20,7 @@ dependencies {
     // Renders HtmlPage sources in-process; built on the same PDFBox version.
     implementation 'io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.2.4'
     // Parses HtmlPage bodies, which need not be well-formed XHTML.
-    implementation 'org.jsoup:jsoup:1.21.2'
+    implementation 'org.jsoup:jsoup:1.24.1'
 
     testImplementation project(':ccd-sdk-test-support')
     testImplementation platform('org.springframework.cloud:spring-cloud-dependencies:2025.1.3')
