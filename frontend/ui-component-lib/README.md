@@ -70,7 +70,8 @@ import {
 } from '@hmcts-cft/cft-ui-component-lib';
 
 const headerModel = buildHeaderModel({
-  baseUrl: process.env.XUI_BASE_URL, // or omit / use a site-relative path for non-ExUI hosts
+  // Absolute XUI origin, or an explicit site-relative root such as '/'.
+  baseUrl: process.env.XUI_BASE_URL || '/',
   environment: process.env.NODE_ENV === 'production' ? 'prod' : 'aat',
   feedbackUrl: process.env.FEEDBACK_URL, // optional; defaults to /feedback
   user: { roles: ['caseworker-civil'] },
@@ -134,8 +135,8 @@ hosts still resolve that path.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `baseUrl` | `string` | no | Preferred app root: absolute `http(s)` or site-relative path (`/`, `/manage-cases/`). Omitted → `/` |
-| `xuiBaseUrl` | `string` | no | **Deprecated** alias for `baseUrl` |
+| `baseUrl` | `string` | yes* | Preferred app root: absolute `http(s)` or site-relative path (`/`, `/manage-cases/`). Blank/omitted throws — pass `'/'` explicitly for a relative root |
+| `xuiBaseUrl` | `string` | yes* | **Deprecated** alias for `baseUrl` (*one of `baseUrl` / `xuiBaseUrl` is required) |
 | `environment` | `'prod' \| 'aat'` | no | Selects production or non-production navigation rules; omitted uses the legacy AAT overlay |
 | `feedbackUrl` | `string` | no | Phase banner feedback link; defaults to `/feedback` |
 | `user.roles` | `string[]` | yes | User roles, drives theme and menu filtering |

@@ -6,17 +6,26 @@ const ABSOLUTE_URL_PATTERN = /^[a-zA-Z][a-zA-Z\d+.-]*:\/\//;
  * Accepts:
  * - absolute `http:` / `https:` URLs (trailing slash ensured)
  * - site-relative paths such as `/` or `/manage-cases/` (trailing slash ensured)
- * - `undefined` / blank → `/` (relative root), so non-ExUI hosts need not invent an absolute XUI URL
+ *
+ * Missing or blank values throw — hosts that want a relative root must pass
+ * `baseUrl: '/'` explicitly.
  */
 export function normaliseBaseUrl(
   value: string | undefined,
   fieldName: string
 ): string {
   if (value === undefined || value.trim().length === 0) {
-    return '/';
+    throw new Error(`${fieldName} is required.`);
   }
 
   const trimmed = value.trim();
+
+  // Protocol-relative hosts (`//other.example`) look site-relative but are not.
+  if (trimmed.startsWith('//')) {
+    throw new Error(
+      `${fieldName} must be an absolute http(s) URL or a site-relative path.`
+    );
+  }
 
   if (trimmed.startsWith('/')) {
     return trimmed.endsWith('/') ? trimmed : `${trimmed}/`;
@@ -45,10 +54,6 @@ export function normaliseBaseUrl(
  * blank input still throws. Absolute http(s) and site-relative paths are accepted.
  */
 export function normaliseRequiredBaseUrl(value: string, fieldName: string): string {
-  if (!value || value.trim().length === 0) {
-    throw new Error(`${fieldName} is required.`);
-  }
-
   return normaliseBaseUrl(value, fieldName);
 }
 
@@ -81,5 +86,5 @@ export function resolveContextBaseUrl(
     return normaliseBaseUrl(context.xuiBaseUrl, legacyFieldName);
   }
 
-  return normaliseBaseUrl(undefined, preferredFieldName);
+  throw new Error(`${preferredFieldName} is required.`);
 }

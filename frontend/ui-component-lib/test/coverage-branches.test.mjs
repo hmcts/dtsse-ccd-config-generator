@@ -57,14 +57,25 @@ test('normaliseRequiredBaseUrl appends a trailing slash when missing', () => {
   );
 });
 
-test('normaliseBaseUrl accepts omitted, relative, and absolute bases', () => {
-  assert.equal(normaliseBaseUrl(undefined, 'HeaderContext.baseUrl'), '/');
-  assert.equal(normaliseBaseUrl('  ', 'HeaderContext.baseUrl'), '/');
+test('normaliseBaseUrl accepts relative and absolute bases and rejects blank or protocol-relative', () => {
+  assert.equal(normaliseBaseUrl('/', 'HeaderContext.baseUrl'), '/');
   assert.equal(normaliseBaseUrl('/manage-cases', 'HeaderContext.baseUrl'), '/manage-cases/');
   assert.equal(normaliseBaseUrl('/manage-cases/', 'HeaderContext.baseUrl'), '/manage-cases/');
   assert.equal(
     normaliseBaseUrl('https://manage-case.example/xui', 'HeaderContext.baseUrl'),
     'https://manage-case.example/xui/'
+  );
+  assert.throws(
+    () => normaliseBaseUrl(undefined, 'HeaderContext.baseUrl'),
+    /HeaderContext\.baseUrl is required/
+  );
+  assert.throws(
+    () => normaliseBaseUrl('  ', 'HeaderContext.baseUrl'),
+    /HeaderContext\.baseUrl is required/
+  );
+  assert.throws(
+    () => normaliseBaseUrl('//other.example', 'HeaderContext.baseUrl'),
+    /absolute http\(s\) URL or a site-relative path/
   );
   assert.throws(
     () => normaliseBaseUrl('not a url', 'HeaderContext.baseUrl'),
@@ -93,9 +104,17 @@ test('resolveContextBaseUrl prefers baseUrl over xuiBaseUrl', () => {
     ),
     'https://manage-case.example/xui/'
   );
-  assert.equal(
-    resolveContextBaseUrl({}, 'HeaderContext.baseUrl', 'HeaderContext.xuiBaseUrl'),
-    '/'
+  assert.throws(
+    () => resolveContextBaseUrl(
+      { baseUrl: '', xuiBaseUrl: 'https://manage-case.example/' },
+      'HeaderContext.baseUrl',
+      'HeaderContext.xuiBaseUrl'
+    ),
+    /HeaderContext\.baseUrl is required/
+  );
+  assert.throws(
+    () => resolveContextBaseUrl({}, 'HeaderContext.baseUrl', 'HeaderContext.xuiBaseUrl'),
+    /HeaderContext\.baseUrl is required/
   );
 });
 
@@ -270,12 +289,21 @@ test('resolveFooterMetaItems keeps items without attributes', () => {
   );
 });
 
-test('buildFooterModel treats blank baseUrl as relative root', () => {
-  const model = buildFooterModel({ xuiBaseUrl: '' });
-  assert.equal(model.meta.items[0]?.href, '/accessibility');
+test('buildFooterModel resolves optional baseUrl and rejects blank values', () => {
+  const relative = buildFooterModel();
+  assert.equal(relative.meta.items[0]?.href, '/accessibility');
 
   const viaBaseUrl = buildFooterModel({ baseUrl: '/manage-cases' });
   assert.equal(viaBaseUrl.meta.items[0]?.href, '/manage-cases/accessibility');
+
+  assert.throws(
+    () => buildFooterModel({ xuiBaseUrl: '' }),
+    /FooterContext\.xuiBaseUrl is required/
+  );
+  assert.throws(
+    () => buildFooterModel({ baseUrl: '  ' }),
+    /FooterContext\.baseUrl is required/
+  );
 });
 
 test('buildHeaderModel still builds when production menu config is selected', () => {

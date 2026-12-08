@@ -380,7 +380,7 @@ test('maps themes to service names without crest asset paths', () => {
   );
 });
 
-test('accepts baseUrl alias and relative or omitted base for non-ExUI hosts', () => {
+test('accepts baseUrl alias and explicit relative root for non-ExUI hosts', () => {
   const viaBaseUrl = buildHeaderModel({
     baseUrl: 'https://manage-case.example/xui/',
     user: { roles: ['caseworker-civil'] }
@@ -404,13 +404,27 @@ test('accepts baseUrl alias and relative or omitted base for non-ExUI hosts', ()
     '/manage-cases/cases/case-search'
   );
 
-  const omitted = buildHeaderModel({
+  const relativeRoot = buildHeaderModel({
+    baseUrl: '/',
     user: { roles: ['caseworker-civil'] }
   });
-  assert.equal(omitted.title.href, '/');
+  assert.equal(relativeRoot.title.href, '/');
   assert.equal(
-    omitted.primaryNav.leftItems[0]?.href,
+    relativeRoot.primaryNav.leftItems[0]?.href,
     '/work/my-work/list'
+  );
+
+  assert.throws(
+    () => buildHeaderModel({ user: { roles: ['caseworker-civil'] } }),
+    /HeaderContext\.baseUrl is required/
+  );
+  assert.throws(
+    () => buildHeaderModel({
+      baseUrl: '',
+      xuiBaseUrl: 'https://manage-case.example/',
+      user: { roles: ['caseworker-civil'] }
+    }),
+    /HeaderContext\.baseUrl is required/
   );
 });
 
