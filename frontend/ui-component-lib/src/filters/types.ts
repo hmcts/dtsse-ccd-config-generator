@@ -119,14 +119,72 @@ export type FiltersResultsNotificationBanner = {
   attributes?: Record<string, string>;
 };
 
+/** Params shaped for the official `govukTable` macro. */
+export type FiltersResultsTableHeadCell = {
+  text: string;
+  classes?: string;
+  format?: string;
+  attributes?: Record<string, string>;
+};
+
+export type FiltersResultsTableBodyCell = {
+  text?: string;
+  html?: string;
+  classes?: string;
+  format?: string;
+  attributes?: Record<string, string>;
+};
+
+export type FiltersResultsTable = {
+  caption?: string;
+  captionClasses?: string;
+  firstCellIsHeader?: boolean;
+  classes?: string;
+  attributes?: Record<string, string>;
+  head: FiltersResultsTableHeadCell[];
+  rows: FiltersResultsTableBodyCell[][];
+};
+
+/** Params shaped for the official `govukPagination` macro. */
+export type FiltersResultsPaginationItem = {
+  number?: string | number;
+  href?: string;
+  current?: boolean;
+  ellipsis?: boolean;
+  visuallyHiddenText?: string;
+  attributes?: Record<string, string>;
+};
+
+export type FiltersResultsPaginationLink = {
+  href: string;
+  text?: string;
+  labelText?: string;
+  attributes?: Record<string, string>;
+};
+
+export type FiltersResultsPagination = {
+  items?: FiltersResultsPaginationItem[];
+  previous?: FiltersResultsPaginationLink;
+  next?: FiltersResultsPaginationLink;
+  landmarkLabel?: string;
+  classes?: string;
+  attributes?: Record<string, string>;
+};
+
 /**
  * Options for `hmctsUiFiltersResultsPage`: Design System one-third / two-thirds
  * grid with workbasket filters in the left column and results on the right.
+ *
+ * Empty state uses `notificationBanner`. When `resultsTable` has rows, the
+ * table (and optional summary / pagination) is rendered instead of the banner.
  */
 export type FiltersResultsPageModel = {
   heading: string;
   filters: WorkbasketFiltersModel;
   notificationBanner?: FiltersResultsNotificationBanner;
+  resultsSummary?: string;
+  resultsTable?: FiltersResultsTable;
+  pagination?: FiltersResultsPagination;
 };
 
 export type FiltersResultsPageContext = {
@@ -134,4 +192,7 @@ export type FiltersResultsPageContext = {
   filters?: WorkbasketFiltersModel;
   filtersContext?: WorkbasketFiltersContext;
   notificationBanner?: FiltersResultsNotificationBanner;
+  resultsSummary?: string;
+  resultsTable?: FiltersResultsTable;
+  pagination?: FiltersResultsPagination;
 };

@@ -233,11 +233,23 @@ No custom fixed-width column CSS is required; column widths come from GOV.UK Fro
 | `heading` | `string` | yes | Page heading (`Case list` or `Search`) |
 | `filters` | `WorkbasketFiltersModel` | no | Pre-built filters model; otherwise built from `filtersContext` |
 | `filtersContext` | `WorkbasketFiltersContext` | no | Passed to `buildWorkbasketFiltersModel` when `filters` is omitted |
-| `notificationBanner` | `FiltersResultsNotificationBanner` | no | Official notification banner params for the results column |
+| `notificationBanner` | `FiltersResultsNotificationBanner` | no | Empty-state banner when there are no result rows |
+| `resultsSummary` | `string` | no | Optional “Showing x to y of z results” copy above the table |
+| `resultsTable` | `FiltersResultsTable` | no | Official `govukTable` params; when `rows` is non-empty, replaces the banner |
+| `pagination` | `FiltersResultsPagination` | no | Official `govukPagination` params shown under the results table |
+
+When `resultsTable.rows` has entries, the results column renders the summary (if
+set), [`govukTable`](https://design-system.service.gov.uk/components/table/), and
+optional [`govukPagination`](https://design-system.service.gov.uk/components/pagination/).
+Otherwise the empty-state `notificationBanner` is shown when hosts pass no rows.
+
+Demo stubs share one results sample (`DEFAULT_CASE_RESULTS_SUMMARY`,
+`DEFAULT_CASE_RESULTS_TABLE`, `buildCaseResultsPagination(basePath)`) so Case
+list and Find case stay DRY — only filters and the pagination base path differ.
 
 ![Case list filters results layout](docs/screenshots/case-list.png)
 
-![Find case / Search filters layout](docs/screenshots/find-case.png)
+![Find case / Search filters results layout](docs/screenshots/find-case.png)
 
 ## My work
 
@@ -360,14 +372,16 @@ My work → Case list → Create case → Find case → Search → **Gallery**
 - Gallery: `http://localhost:3001/components`
 
 Stub routes stand in for ExUI screens. **Case list** and **Find case** both
-render `hmctsUiFiltersResultsPage` (Design System one-third / two-thirds grid
-around the shared workbasket filters). **My work** renders `hmctsUiMyWork`.
-**Create Case** renders `hmctsUiCreateCase`. **Search** renders
-`hmctsUiSearchCases`. **Gallery** renders every non-hidden fixture through the
-official GOV.UK Frontend Nunjucks macros, loads `govuk-frontend` JavaScript
-(`initAll`), and namespaces fixture `id`s so interactive components (accordion,
-character count, etc.) work on one page. The shell nav (including Gallery) is
-demo-only — it is not part of the shared production menu config.
+render `hmctsUiFiltersResultsPage` with the same shared sample `govukTable`
+results and `govukPagination` (`DEFAULT_CASE_RESULTS_*` /
+`buildCaseResultsPagination(basePath)`), differing only in filter fields and
+form action. **My work** renders `hmctsUiMyWork`. **Create Case** renders
+`hmctsUiCreateCase`. **Search** renders `hmctsUiSearchCases`. **Gallery**
+renders every non-hidden fixture through the official GOV.UK Frontend Nunjucks
+macros, loads `govuk-frontend` JavaScript (`initAll`), and namespaces fixture
+`id`s so interactive components (accordion, character count, etc.) work on one
+page. The shell nav (including Gallery) is demo-only — it is not part of the
+shared production menu config.
 
 Parity tests discover `node_modules/govuk-frontend/dist/govuk/components/*/fixtures.json`
 and assert that rendering each fixture’s `options` produces HTML identical to
