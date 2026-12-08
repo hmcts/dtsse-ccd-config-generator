@@ -10,7 +10,7 @@ dependencies {
     implementation 'org.springframework:spring-jdbc'
     // The job outbox's stored requests and results.
     implementation 'com.fasterxml.jackson.core:jackson-databind'
-    compileOnly 'io.github.openfeign:feign-core:13.18'
+    compileOnly 'io.github.openfeign:feign-core:13.19'
     compileOnly 'org.springframework.boot:spring-boot-autoconfigure'
 
     api 'org.slf4j:slf4j-api'
