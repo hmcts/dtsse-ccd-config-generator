@@ -18,10 +18,10 @@
       "enabled": false
     },
     {
-      "matchPackagePrefixes": [
-        "org.springframework.boot"
-      ],
-      "enabled": false
+      "enabled": false,
+      "matchPackageNames": [
+        "org.springframework.boot{/,}**"
+      ]
     },
     {
       "description": "Spring Cloud 2025.1.x targets Spring Boot 4; keep this repo on the Boot 3 compatible 2025.0.x line.",
