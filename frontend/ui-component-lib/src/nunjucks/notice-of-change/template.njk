@@ -1,0 +1,20 @@
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/input/macro.njk" import govukInput %}
+
+<div class="hmcts-ui-notice-of-change govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    <h1 class="govuk-heading-xl">{{ params.heading }}</h1>
+    <p class="govuk-body">{{ params.introText }}</p>
+
+    <form
+      class="hmcts-ui-notice-of-change__form"
+      method="{{ params.form.method }}"
+      action="{{ params.form.action }}"
+    >
+      {{ govukInput(params.caseReferenceInput) }}
+      {{ govukButton({
+        text: params.continueButton.text
+      }) }}
+    </form>
+  </div>
+</div>

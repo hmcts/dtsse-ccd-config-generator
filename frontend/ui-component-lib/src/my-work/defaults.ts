@@ -1,8 +1,38 @@
-import type { MyWorkTab } from './types.js';
+import type { MyWorkFilter, MyWorkTab } from './types.js';
 
 export const DEFAULT_MY_WORK_HEADING = 'My work';
 
 export const DEFAULT_SHOW_WORK_FILTER_TEXT = 'Show work filter';
+
+export const DEFAULT_WORK_FILTER: MyWorkFilter = {
+  detailsSummaryText: 'Work filter',
+  form: {
+    action: '/work/my-work/list',
+    method: 'get'
+  },
+  locationSelect: {
+    id: 'work-filter-location',
+    name: 'location',
+    label: {
+      text: 'Location',
+      classes: 'govuk-label--s'
+    },
+    // Hosts/demo supply real location options; keep only the empty “all” choice here.
+    items: [
+      { value: '', text: 'All locations', selected: true }
+    ]
+  },
+  applyButton: {
+    text: 'Apply',
+    type: 'submit'
+  },
+  resetButton: {
+    text: 'Reset',
+    classes: 'govuk-button--secondary',
+    // Link clears query filters by navigating to the unfiltered form action.
+    href: '/work/my-work/list'
+  }
+};
 
 function sortableHead(text: string, sort: 'none' | 'ascending' | 'descending' = 'none') {
   return {

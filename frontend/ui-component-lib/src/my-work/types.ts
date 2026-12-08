@@ -27,7 +27,29 @@ export type MyWorkButton = {
   text: string;
   classes?: string;
   type?: string;
+  /** When set, renders as a GOV.UK link button (preferred for Reset). */
+  href?: string;
   attributes?: Record<string, string>;
+};
+
+/** Location filter shown in `govukDetails` (progressive enhancement). */
+export type MyWorkFilter = {
+  detailsSummaryText: string;
+  form: {
+    action: string;
+    method: 'get';
+  };
+  locationSelect: {
+    id: string;
+    name: string;
+    label: {
+      text: string;
+      classes: string;
+    };
+    items: Array<{ value: string; text: string; selected?: boolean }>;
+  };
+  applyButton: MyWorkButton;
+  resetButton: MyWorkButton;
 };
 
 /**
@@ -36,7 +58,11 @@ export type MyWorkButton = {
  */
 export type MyWorkModel = {
   heading: string;
-  showFilterButton: MyWorkButton;
+  /** When false, the work filter details panel is omitted. */
+  showWorkFilter: boolean;
+  workFilter?: MyWorkFilter;
+  /** @deprecated Prefer `workFilter` details panel; kept empty when filter is shown. */
+  showFilterButton?: MyWorkButton;
   tabs: {
     items: Array<{
       id: string;
@@ -50,8 +76,29 @@ export type MyWorkModel = {
   sections: MyWorkTab[];
 };
 
+export type MyWorkFilterOverride = {
+  detailsSummaryText?: string;
+  form?: Partial<MyWorkFilter['form']>;
+  locationSelect?: {
+    id?: string;
+    name?: string;
+    label?: Partial<MyWorkFilter['locationSelect']['label']>;
+    items?: MyWorkFilter['locationSelect']['items'];
+  };
+  applyButton?: Partial<MyWorkButton>;
+  resetButton?: Partial<MyWorkButton>;
+  /** Convenience override for `locationSelect.items`. */
+  locationItems?: MyWorkFilter['locationSelect']['items'];
+};
+
 export type MyWorkContext = {
   heading?: string;
+  /**
+   * Maps to `workFilter.detailsSummaryText` when that override is omitted
+   * (legacy name from the old toggle button).
+   */
   showFilterButtonText?: string;
+  showWorkFilter?: boolean;
+  workFilter?: MyWorkFilterOverride;
   sections?: MyWorkTab[];
 };
