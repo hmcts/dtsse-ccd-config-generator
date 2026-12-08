@@ -117,6 +117,10 @@ if (!html.includes('govuk-phase-banner')) throw new Error('PCS did not render th
 if (!html.includes('govuk-footer')) throw new Error('PCS did not render the GOV.UK footer');
 if (!html.includes('href="/accessibility"')) throw new Error('PCS omitted the Accessibility footer link');
 if (!html.includes('/assets/ui-component-lib/ui-component-lib.css')) throw new Error('PCS omitted the stylesheet');
+const packageCss = '/assets/ui-component-lib/ui-component-lib.css';
+const overridesCss = '/assets/ui-component-lib/govuk-overrides.css';
+if (!html.includes(overridesCss)) throw new Error('PCS omitted govuk-overrides.css');
+if (html.indexOf(overridesCss) < html.indexOf(packageCss)) throw new Error('PCS must load govuk-overrides.css after ui-component-lib.css');
 if (!html.includes('href="/logout"')) throw new Error('PCS omitted the logout link');
 require.resolve('@hmcts-cft/cft-ui-component-lib/styles/ui-component-lib.css');
 require.resolve('@hmcts-cft/cft-ui-component-lib/styles/govuk-overrides.css');

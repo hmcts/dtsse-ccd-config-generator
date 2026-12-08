@@ -26,8 +26,8 @@
 	branch = decentralisation-poc
 [submodule "test-projects/pcs-frontend"]
 	path = test-projects/pcs-frontend
-	url = https://github.com/hmcts/pcs-frontend.git
-	branch = master
+	url = https://github.com/Nooshu/pcs-frontend.git
+	branch = feat/govuk-overrides-css-last-on-pin
 [submodule "test-projects/ia-case-api"]
 	path = test-projects/ia-case-api
 	url = git@github.com:hmcts/ia-case-api.git

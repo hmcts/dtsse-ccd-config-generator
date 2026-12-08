@@ -47,7 +47,10 @@ SCSS: `examples/court-order/application.scss` uses `@use "govuk-frontend/dist/go
 | Piece | Implementation today | Preferred practice |
 |-------|----------------------|--------------------|
 | Footer | Thin `hmctsUiFooter` wrapper around official `govukFooter`; hosts supply peer `govuk-frontend` CSS | Keep peer macro + host-owned GOV.UK CSS; do not reintroduce forked footer styles |
-| Header | Composes `govukSkipLink`, `govukHeader`, `govukServiceNavigation`, `govukPhaseBanner`, `govukInput`, `govukButton` in light DOM (`xui-header/template.njk`) | Keep official macros; put layout tweaks in `govuk-overrides.css` loaded last |
+| Header | Composes `govukSkipLink`, inverse `govukServiceNavigation`, `govukPhaseBanner`, `govukInput`, `govukButton` in light DOM (`xui-header/template.njk`) — **no** `govukHeader` crown | Keep official macros; put ExUI two-row layout tweaks in `govuk-overrides.css` loaded last |
+| Filters / results | `hmctsUiWorkbasketFilters` + `hmctsUiFiltersResultsPage` (Design System one-third / two-thirds; optional `govukTable` + `govukPagination` or empty banner) | Compose official macros only; no custom column-width CSS |
+| My work / Search / Create case | `hmctsUiMyWork` (tabs + MoJ sortable table), `hmctsUiSearchCases`, `hmctsUiCreateCase` | Keep ExUI-shaped SSR stubs on official macros |
+| Host CSS order | `govuk-frontend` → package `ui-component-lib.css` → `govuk-overrides.css` last | Enforce in every host; PCS consumer fixture asserts the cascade order |
 | Fonts | Self-hosted GDS Transport in `ui-component-lib.css` with `font-display: fallback` | Keep self-hosting; do not hotlink fonts |
 | Demo CSS | `demo/application.scss` compiles `@use "govuk-frontend/dist/govuk/index"` via `sass-embedded` (`npm run build:demo-styles`) | Prefer Sass over linking release `govuk-frontend.min.css`; hosts may later import only the components they use |
 

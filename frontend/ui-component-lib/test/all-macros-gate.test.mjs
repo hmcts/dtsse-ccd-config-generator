@@ -33,7 +33,16 @@ const PUBLISHED_MACROS = [
     name: 'hmctsXuiHeader',
     importPath: 'xui-header/macro.njk',
     build: () => packageApi.buildHeaderModel({
-      xuiBaseUrl: 'https://manage-case.example/',
+      baseUrl: 'https://manage-case.example/',
+      user: { roles: ['caseworker-civil'] }
+    }),
+    mustMatch: [/govuk-service-navigation--inverse/, /hmcts-xui-header/]
+  },
+  {
+    name: 'hmctsManageCasesHeader',
+    importPath: 'manage-cases-header/macro.njk',
+    build: () => packageApi.buildHeaderModel({
+      baseUrl: 'https://manage-case.example/',
       user: { roles: ['caseworker-civil'] }
     }),
     mustMatch: [/govuk-service-navigation--inverse/, /hmcts-xui-header/]
