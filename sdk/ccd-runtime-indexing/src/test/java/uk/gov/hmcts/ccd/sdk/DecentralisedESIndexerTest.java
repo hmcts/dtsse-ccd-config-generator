@@ -4,11 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sun.net.httpserver.HttpServer;
+import java.io.File;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Path;
 import java.sql.Connection;
+import java.util.ArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
@@ -99,6 +104,25 @@ class DecentralisedESIndexerTest {
           .contains("ConnectException");
     } finally {
       indexer.destroy();
+    }
+  }
+
+  @Test
+  void refusesToStartWithIncompatibleElasticsearchClient() throws Exception {
+    var classpath = new ArrayList<URL>();
+    classpath.add(Path.of(System.getProperty("incompatible.elasticsearch.client")).toUri().toURL());
+    for (String entry : System.getProperty("java.class.path").split(File.pathSeparator)) {
+      classpath.add(Path.of(entry).toUri().toURL());
+    }
+
+    // The incompatible client comes first, so it is loaded in place of the one the indexer was compiled against.
+    try (var classLoader = new URLClassLoader(classpath.toArray(URL[]::new), ClassLoader.getPlatformClassLoader())) {
+      var constructor = classLoader.loadClass(DecentralisedESIndexer.class.getName()).getConstructors()[0];
+      constructor.setAccessible(true);
+
+      assertThatThrownBy(() -> constructor.newInstance(
+          null, null, null, "http://localhost:9200", 1_000, 1_000, 30, 25, 100, 10_000, "1m"))
+          .hasCauseInstanceOf(NoSuchMethodError.class);
     }
   }
 
