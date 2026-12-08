@@ -131,6 +131,15 @@ Do not treat current code as best practice solely because it ships. Documented g
 | Docweave editing | Requires JavaScript by design (judicial users on court devices) | Keep scoped JS editor for court-staff authoring; **no no-JS expectation** for the editor or its hosts | Product/a11y only if introducing a no-JS path (not expected) |
 | Content design | Shared footer link labels are fixed in `footer/defaults.ts` | Follow [GOV.UK content style](https://www.gov.uk/guidance/content-design/writing-for-gov-uk); coordinate copy changes with XUI/content designers | Yes for user-facing copy |
 
+## Pull request summaries (UI evidence)
+
+When a PR **adds new UI** or **changes existing UI** under `frontend/`, include visual evidence in the PR summary:
+
+- **New UI** — at least one screenshot of the new surface (demo, consumer, or host page as rendered).
+- **Changed UI** — before and after screenshots of the same view, so reviewers can compare layout and content without checking out the branch.
+
+Attach images in the PR body (or link to committed screenshots under the package `docs/` tree). Purely non-visual changes (docs-only, test-only, dependency bumps with no markup/CSS impact) do not need screenshots; say so briefly in the PR if that applies.
+
 ## Verification checklist (every frontend change)
 
 - [ ] Named audience: internal vs external, then court staff / solicitors / citizens as needed; for solicitors, named **surface** (professional UI vs public-facing)
@@ -144,6 +153,7 @@ Do not treat current code as best practice solely because it ships. Documented g
 - [ ] Any GOV.UK / host CSS overrides are in a `govuk-overrides` CSS/SCSS file loaded last
 - [ ] Package tests green (`:ui-component-lib:check` and/or `:docweave:check`)
 - [ ] Manual checks listed in [agents/testing/SKILL.md](agents/testing/SKILL.md) completed or explicitly deferred with reason
+- [ ] PR summary includes UI screenshot(s): new UI, or before/after for changed UI (or an explicit note that the change is non-visual)
 
 ## Authoritative references (start here)
 
