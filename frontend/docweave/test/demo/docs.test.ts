@@ -141,16 +141,6 @@ describe("interactive documentation scripts", () => {
     );
     const window = dom.window;
     polyfillBrowserApis(window);
-    Object.defineProperty(window.Range.prototype, "getClientRects", {
-      configurable: true,
-      value: () => [new window.DOMRect()],
-    });
-    for (const prototype of [window.Range.prototype, window.Text.prototype]) {
-      Object.defineProperty(prototype, "getBoundingClientRect", {
-        configurable: true,
-        value: () => new window.DOMRect(),
-      });
-    }
     const testGlobals: Record<(typeof globalNames)[number], unknown> = {
       window,
       document: window.document,
