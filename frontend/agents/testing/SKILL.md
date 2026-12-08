@@ -18,7 +18,8 @@ Root `docs/testing-strategy.md` emphasises behaviour over mocks for the CCD SDK.
 | ui-component-lib unit/contract | `./gradlew :ui-component-lib:check` → `npm test` → `test/*.test.mjs` | Model policy + Nunjucks HTML contracts |
 | ui-component-lib GOV.UK fixture parity | same `npm test` → `test/govuk-parity.test.mjs` | **100%** byte-for-byte HTML match for every non-hidden `govuk-frontend` fixture |
 | ui-component-lib coverage | same `npm test` via **c8 --all** (`--statements/lines/branches/functions 100`) on published `src/**/*.ts` | Fail the build if library TypeScript coverage drops below 100% on any metric, including files no test imported |
-| PCS consumer render | same Gradle check (`pcsConsumerCheck`) | Real host template still renders header/footer |
+| PCS consumer render | same Gradle check (`pcsConsumerCheck`) | Real host template still renders header/footer and links `govuk-overrides.css` last (disposable copy patched in `preparePcsConsumer`) |
+| All published macros | `test/all-macros-gate.test.mjs` (via `npm test`) | Every `package.json` `./nunjucks/*/macro.njk` export (and each `{% macro %}` it declares) renders with its default model builder |
 | Docweave lint + tests | `./gradlew :docweave:check` → `npm run test:built` (Oxlint + typecheck + tests) | Editor behaviour, a11y unit coverage, package smoke |
 | Docweave coverage | follow-up (not gated yet) | Same c8 100% pattern planned for `frontend/docweave/src` |
 | CI | `ui-component-consumer-check.yml`, `docweave-check.yml` | Path-filtered PR protection |

@@ -64,7 +64,8 @@ const footerModel = buildFooterModel();
 ```
 
 2. Host copies `src/styles` and `src/nunjucks` into its asset/view trees at build time (see package `README.md`).
-3. Templates import macros and render models — no client hydration step.
+3. Host CSS cascade: `govuk-frontend` → `ui-component-lib.css` → `govuk-overrides.css` last (hard contract).
+4. Templates import macros and render models — no client hydration step. `test/all-macros-gate.test.mjs` must stay green when adding macros.
 
 Evidence: `frontend/ui-component-lib/README.md`, consumer check in `frontend/ui-component-lib/build.gradle` (`pcsConsumerCheck`).
 

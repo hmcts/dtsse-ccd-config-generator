@@ -37,6 +37,21 @@ its Nunjucks macros**, not reinvent markup. Even so, upgrades can break:
 Do **not** “fix” a failed parity test by inventing lookalike HTML. Fix the
 macro usage, options, or Nunjucks environment so output matches the fixture.
 
+After a successful parity run, also keep `test/all-macros-gate.test.mjs` green —
+it renders every published `ui-component-lib` macro with its default model
+builder so page shells do not silently break during upgrades.
+
+### Host CSS cascade (do not reorder)
+
+Hosts consuming Manage Cases chrome must load styles in this order:
+
+1. `govuk-frontend` CSS (prefer Sass compile of the **same** peer pin as this package)
+2. Package `ui-component-lib.css` (plus MoJ sortable-table CSS when needed)
+3. Package `govuk-overrides.css` **last**
+
+Selective component Sass imports are a later host optimisation once you no
+longer need the full Design System surface.
+
 ## Current pins in this repository
 
 | Package | Role of `govuk-frontend` | Where version is declared |

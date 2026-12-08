@@ -45,6 +45,14 @@ These apply to all new frontend work unless a documented exception already exist
 10. **No `!important` in CSS** — it is a code smell. Resolve clashes with standard CSS specificity (and, where needed, more specific selectors), not by escalating with `!important`.
 11. **GOV.UK / host CSS overrides live in a dedicated `govuk-overrides` CSS or SCSS file** (for example `govuk-overrides.css` / `govuk-overrides.scss`). Do not scatter override rules across component stylesheets. That overrides file must be loaded **last** in the CSS cascade so it wins over GOV.UK Frontend and other package styles when intentional clashes need resolving.
 
+**Host CSS cascade (hard contract for Manage Cases chrome):**
+
+1. `govuk-frontend` CSS (prefer host Sass compile of the peer pin over mismatched release `govuk-frontend.min.css`)
+2. Package `ui-component-lib.css` (and MoJ sortable-table CSS when using My work / All work)
+3. Package `govuk-overrides.css` **last**
+
+Upgrade `govuk-frontend` only with 100% fixture parity (`test/govuk-parity.test.mjs`) per [agents/govuk-frontend-upgrade/SKILL.md](agents/govuk-frontend-upgrade/SKILL.md). Page macros are also covered by `test/all-macros-gate.test.mjs`.
+
 Accessibility, web performance, and (for citizen surfaces) SSR / progressive enhancement take priority over visual polish or developer convenience.
 
 ## Architectural principles (package-specific)
