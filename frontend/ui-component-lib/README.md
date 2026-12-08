@@ -255,11 +255,11 @@ list and Find case stay DRY — only filters and the pagination base path differ
 
 `buildMyWorkModel(context)` returns a model for `hmctsUiMyWork`, which composes:
 
-1. [`govukButton`](https://design-system.service.gov.uk/components/button/) — Show work filter (secondary)
+1. [`govukDetails`](https://design-system.service.gov.uk/components/details/) — Work filter (location `govukSelect` + Apply / Reset)
 2. [`govukTabs`](https://design-system.service.gov.uk/components/tabs/) — My tasks / Available tasks / My cases / My access
 3. [`govukTable`](https://design-system.service.gov.uk/components/table/) with MoJ [`sortable table`](https://design-patterns.service.justice.gov.uk/components/sortable-table/) (`data-module="moj-sortable-table"`)
 
-Without JavaScript, GOV.UK tabs show every panel; each panel includes an `h2` section heading so tables remain labelled. With JS enabled, those headings are hidden via `govuk-overrides.css` because the tab list provides the labels.
+Without JavaScript, GOV.UK tabs show every panel; each panel includes an `h2` section heading so tables remain labelled. With JS enabled, those headings are hidden via `govuk-overrides.css` because the tab list provides the labels. The work filter uses `govukDetails` so it works without a dead toggle button.
 
 MoJ styles are **not** the full Design System — compile only
 [`src/styles/moj-sortable-table.scss`](src/styles/moj-sortable-table.scss)
@@ -273,10 +273,27 @@ installed. Initialise only `SortableTable` from MoJ’s per-component bundle
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `heading` | `string` | no | Page heading; defaults to `My work` |
-| `showFilterButtonText` | `string` | no | Filter toggle label; defaults to `Show work filter` |
+| `showWorkFilter` | `boolean` | no | When `false`, omits the work filter details panel |
+| `workFilter` | object | no | Overrides for details summary, form action, location items |
 | `sections` | `MyWorkTab[]` | no | Tab/table definitions; defaults to ExUI-shaped empty/sample sections |
 
-![My work tabs and MoJ sortable table](docs/screenshots/my-work.png)
+![My work with work filter details](docs/screenshots/my-work-filter.png)
+
+## All work
+
+`buildAllWorkModel(context)` returns a model for `hmctsUiAllWork` — same template
+shape as My work with Tasks / Cases defaults and form action
+`/work/all-work/tasks`.
+
+![All work Tasks tab](docs/screenshots/all-work.png)
+
+## Notice of change
+
+`buildNoticeOfChangeModel(context)` returns a shallow start page for
+`hmctsUiNoticeOfChange`: intro copy, case reference [`govukInput`](https://design-system.service.gov.uk/components/text-input/), and Continue
+[`govukButton`](https://design-system.service.gov.uk/components/button/). Full NoC journeys stay host-owned.
+
+![Notice of change start page](docs/screenshots/notice-of-change.png)
 
 ## Search cases
 
@@ -315,9 +332,11 @@ composes:
 
 The default mock cascade mirrors the ExUI Create case filter: Case type stays
 disabled until a jurisdiction is chosen; Event stays disabled until a case type
-is chosen. The model also embeds JSON cascade maps so hosts (or the local demo)
-can refresh dependent options in the browser without changing header/footer
-chrome.
+is chosen. The model also embeds JSON cascade maps so hosts can refresh
+dependent options in the browser. Load the packaged progressive-enhancement
+module (`src/create-case/create-case-cascade.mjs`, export
+`./create-case/create-case-cascade.mjs`) after the form markup — the demo does
+this via `/assets/create-case-cascade.mjs`.
 
 ### `CreateCaseContext` input
 

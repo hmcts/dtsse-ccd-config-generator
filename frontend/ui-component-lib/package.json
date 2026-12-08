@@ -13,6 +13,7 @@
     "dist",
     "src/nunjucks",
     "src/styles",
+    "src/create-case/create-case-cascade.mjs",
     "README.md"
   ],
   "scripts": {
@@ -52,6 +53,11 @@
       "import": "./dist/my-work/index.js",
       "require": "./dist/cjs/my-work/index.js"
     },
+    "./all-work": {
+      "types": "./dist/all-work/index.d.ts",
+      "import": "./dist/all-work/index.js",
+      "require": "./dist/cjs/all-work/index.js"
+    },
     "./search-cases": {
       "types": "./dist/search-cases/index.d.ts",
       "import": "./dist/search-cases/index.js",
@@ -62,13 +68,21 @@
       "import": "./dist/create-case/index.js",
       "require": "./dist/cjs/create-case/index.js"
     },
+    "./notice-of-change": {
+      "types": "./dist/notice-of-change/index.d.ts",
+      "import": "./dist/notice-of-change/index.js",
+      "require": "./dist/cjs/notice-of-change/index.js"
+    },
+    "./create-case/create-case-cascade.mjs": "./src/create-case/create-case-cascade.mjs",
     "./nunjucks/xui-header/macro.njk": "./src/nunjucks/xui-header/macro.njk",
     "./nunjucks/footer/macro.njk": "./src/nunjucks/footer/macro.njk",
     "./nunjucks/workbasket-filters/macro.njk": "./src/nunjucks/workbasket-filters/macro.njk",
     "./nunjucks/filters-results-page/macro.njk": "./src/nunjucks/filters-results-page/macro.njk",
     "./nunjucks/my-work/macro.njk": "./src/nunjucks/my-work/macro.njk",
+    "./nunjucks/all-work/macro.njk": "./src/nunjucks/all-work/macro.njk",
     "./nunjucks/search-cases/macro.njk": "./src/nunjucks/search-cases/macro.njk",
     "./nunjucks/create-case/macro.njk": "./src/nunjucks/create-case/macro.njk",
+    "./nunjucks/notice-of-change/macro.njk": "./src/nunjucks/notice-of-change/macro.njk",
     "./styles/ui-component-lib.css": "./src/styles/ui-component-lib.css",
     "./styles/govuk-overrides.css": "./src/styles/govuk-overrides.css",
     "./styles/xui-header.css": "./src/styles/xui-header-shadow.css",

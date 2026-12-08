@@ -30,13 +30,37 @@ export type MyWorkButton = {
   attributes?: Record<string, string>;
 };
 
+/** Location filter shown in `govukDetails` (progressive enhancement). */
+export type MyWorkFilter = {
+  detailsSummaryText: string;
+  form: {
+    action: string;
+    method: 'get';
+  };
+  locationSelect: {
+    id: string;
+    name: string;
+    label: {
+      text: string;
+      classes: string;
+    };
+    items: Array<{ value: string; text: string; selected?: boolean }>;
+  };
+  applyButton: MyWorkButton;
+  resetButton: MyWorkButton;
+};
+
 /**
  * Options for `hmctsUiMyWork`. Nested `tabs` / `table` shapes map to
  * `govukTabs` and `govukTable` (with MoJ `data-module="moj-sortable-table"`).
  */
 export type MyWorkModel = {
   heading: string;
-  showFilterButton: MyWorkButton;
+  /** When false, the work filter details panel is omitted. */
+  showWorkFilter: boolean;
+  workFilter?: MyWorkFilter;
+  /** @deprecated Prefer `workFilter` details panel; kept empty when filter is shown. */
+  showFilterButton?: MyWorkButton;
   tabs: {
     items: Array<{
       id: string;
@@ -52,6 +76,11 @@ export type MyWorkModel = {
 
 export type MyWorkContext = {
   heading?: string;
+  /** @deprecated Ignored when `workFilter` / `showWorkFilter` are used. */
   showFilterButtonText?: string;
+  showWorkFilter?: boolean;
+  workFilter?: Partial<MyWorkFilter> & {
+    locationItems?: Array<{ value: string; text: string; selected?: boolean }>;
+  };
   sections?: MyWorkTab[];
 };

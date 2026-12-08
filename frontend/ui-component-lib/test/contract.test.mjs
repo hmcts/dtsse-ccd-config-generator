@@ -27,11 +27,13 @@ const nunjucksEnvironment = nunjucks.configure(
   { autoescape: true }
 );
 const {
+  buildAllWorkModel,
   buildCreateCaseModel,
   buildFiltersResultsPageModel,
   buildFooterModel,
   buildHeaderModel,
   buildMyWorkModel,
+  buildNoticeOfChangeModel,
   buildSearchCasesModel,
   buildWorkbasketFiltersModel
 } = packageApi;
@@ -171,15 +173,17 @@ function renderGovukRadios(params) {
   );
 }
 
-test('exports only the seven model builders at runtime', () => {
+test('exports only the published model builders at runtime', () => {
   assert.deepEqual(
     Object.keys(packageApi).sort(),
     [
+      'buildAllWorkModel',
       'buildCreateCaseModel',
       'buildFiltersResultsPageModel',
       'buildFooterModel',
       'buildHeaderModel',
       'buildMyWorkModel',
+      'buildNoticeOfChangeModel',
       'buildSearchCasesModel',
       'buildWorkbasketFiltersModel'
     ]
@@ -192,11 +196,13 @@ test('provides the same reduced CommonJS API', () => {
   assert.deepEqual(
     Object.keys(commonJsApi).sort(),
     [
+      'buildAllWorkModel',
       'buildCreateCaseModel',
       'buildFiltersResultsPageModel',
       'buildFooterModel',
       'buildHeaderModel',
       'buildMyWorkModel',
+      'buildNoticeOfChangeModel',
       'buildSearchCasesModel',
       'buildWorkbasketFiltersModel'
     ]
@@ -573,7 +579,9 @@ test('renders My work with GOV.UK tabs and MoJ sortable tables', () => {
 
   assert.match(html, /class="hmcts-ui-my-work"/);
   assert.match(html, />\s*My work\s*</);
-  assert.match(html, /Show work filter/);
+  assert.match(html, /Work filter/);
+  assert.match(html, /govuk-details/);
+  assert.match(html, /id="work-filter-location"/);
   assert.match(html, /data-module="govuk-tabs"/);
   assert.match(html, /My tasks/);
   assert.match(html, /Available tasks/);
@@ -601,7 +609,7 @@ test('My work progressive enhancement keeps section headings for no-JS', () => {
 test('My work honours heading and section overrides', () => {
   const model = buildMyWorkModel({
     heading: 'Work queue',
-    showFilterButtonText: 'Show filters',
+    workFilter: { detailsSummaryText: 'Location filter' },
     sections: [
       {
         id: 'only-tab',
@@ -618,10 +626,37 @@ test('My work honours heading and section overrides', () => {
   const html = renderMyWork(model);
 
   assert.match(html, />\s*Work queue\s*</);
-  assert.match(html, /Show filters/);
+  assert.match(html, /Location filter/);
   assert.match(html, /Only tab/);
   assert.match(html, />\s*Alpha\s*</);
   assert.doesNotMatch(html, /My tasks/);
+});
+
+test('renders All work with Tasks and Cases tabs', () => {
+  const html = nunjucksEnvironment.renderString(
+    '{% from "all-work/macro.njk" import hmctsUiAllWork %}{{ hmctsUiAllWork(model) }}',
+    { model: buildAllWorkModel() }
+  );
+
+  assert.match(html, />\s*All work\s*</);
+  assert.match(html, /Tasks/);
+  assert.match(html, /Cases/);
+  assert.match(html, /Williams/);
+  assert.match(html, /action="\/work\/all-work\/tasks"/);
+});
+
+test('renders Notice of change from official GOV.UK macros', () => {
+  const html = nunjucksEnvironment.renderString(
+    '{% from "notice-of-change/macro.njk" import hmctsUiNoticeOfChange %}{{ hmctsUiNoticeOfChange(model) }}',
+    { model: buildNoticeOfChangeModel({ caseReferenceValue: '1111222233334444' }) }
+  );
+
+  assert.match(html, /class="hmcts-ui-notice-of-change"/);
+  assert.match(html, />\s*Notice of change\s*</);
+  assert.match(html, /id="noc-case-reference"/);
+  assert.match(html, /value="1111222233334444"/);
+  assert.match(html, />\s*Continue\s*</);
+  assert.match(html, /action="\/noc"/);
 });
 
 test('renders workbasket filters from official GOV.UK macros', () => {

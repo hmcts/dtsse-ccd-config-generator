@@ -4,11 +4,13 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import nunjucks from 'nunjucks';
 import {
+  buildAllWorkModel,
   buildCreateCaseModel,
   buildFiltersResultsPageModel,
   buildFooterModel,
   buildHeaderModel,
   buildMyWorkModel,
+  buildNoticeOfChangeModel,
   buildSearchCasesModel,
   buildWorkbasketFiltersModel
 } from '../dist/index.js';
@@ -101,6 +103,12 @@ app.use(
     path.join(mojPackageRoot, 'moj', 'components', 'sortable-table')
   )
 );
+app.get('/assets/create-case-cascade.mjs', (_request, response) => {
+  response.type('text/javascript');
+  response.sendFile(
+    path.join(packageRoot, 'src', 'create-case', 'create-case-cascade.mjs')
+  );
+});
 
 function buildShellHeaderModel(currentPath) {
   const headerModel = buildHeaderModel({
@@ -173,6 +181,14 @@ for (const route of SHELL_ROUTES) {
       return;
     }
 
+    if (route.path === '/work/all-work/tasks') {
+      response.render('all-work.njk', pageLocals(route.path, {
+        pageTitle: route.pageTitle,
+        allWorkModel: buildAllWorkModel()
+      }));
+      return;
+    }
+
     if (route.path === '/search') {
       response.render('search.njk', pageLocals(route.path, {
         pageTitle: route.pageTitle,
@@ -188,6 +204,14 @@ for (const route of SHELL_ROUTES) {
           // Match the ExUI Create case screenshot: jurisdiction chosen first.
           jurisdictionValue: 'DIVORCE'
         })
+      }));
+      return;
+    }
+
+    if (route.path === '/noc') {
+      response.render('notice-of-change.njk', pageLocals(route.path, {
+        pageTitle: route.pageTitle,
+        noticeOfChangeModel: buildNoticeOfChangeModel()
       }));
       return;
     }

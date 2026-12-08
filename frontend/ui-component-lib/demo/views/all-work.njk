@@ -1,0 +1,7 @@
+{% extends "layout.njk" %}
+
+{% from "all-work/macro.njk" import hmctsUiAllWork %}
+
+{% block content %}
+  {{ hmctsUiAllWork(allWorkModel) }}
+{% endblock %}

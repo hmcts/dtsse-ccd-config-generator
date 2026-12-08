@@ -1,8 +1,39 @@
-import type { MyWorkTab } from './types.js';
+import type { MyWorkFilter, MyWorkTab } from './types.js';
 
 export const DEFAULT_MY_WORK_HEADING = 'My work';
 
 export const DEFAULT_SHOW_WORK_FILTER_TEXT = 'Show work filter';
+
+export const DEFAULT_WORK_FILTER: MyWorkFilter = {
+  detailsSummaryText: 'Work filter',
+  form: {
+    action: '/work/my-work/list',
+    method: 'get'
+  },
+  locationSelect: {
+    id: 'work-filter-location',
+    name: 'location',
+    label: {
+      text: 'Location',
+      classes: 'govuk-label--s'
+    },
+    items: [
+      { value: '', text: 'All locations', selected: true },
+      { value: 'london', text: 'London' },
+      { value: 'manchester', text: 'Manchester' },
+      { value: 'birmingham', text: 'Birmingham' }
+    ]
+  },
+  applyButton: {
+    text: 'Apply',
+    type: 'submit'
+  },
+  resetButton: {
+    text: 'Reset',
+    classes: 'govuk-button--secondary',
+    type: 'reset'
+  }
+};
 
 function sortableHead(text: string, sort: 'none' | 'ascending' | 'descending' = 'none') {
   return {

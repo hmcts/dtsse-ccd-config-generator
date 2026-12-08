@@ -34,8 +34,10 @@ import {
   buildCaseResultsPagination
 } from '../dist/filters/defaults.js';
 import { buildMyWorkModel } from '../dist/my-work/model.js';
+import { buildAllWorkModel } from '../dist/all-work/model.js';
 import { buildSearchCasesModel } from '../dist/search-cases/model.js';
 import { buildCreateCaseModel } from '../dist/create-case/model.js';
+import { buildNoticeOfChangeModel } from '../dist/notice-of-change/model.js';
 
 test('normaliseRequiredBaseUrl rejects empty and whitespace values', () => {
   assert.throws(
@@ -457,7 +459,9 @@ test('buildMyWorkModel clones defaults and optional section metadata', () => {
   const model = buildMyWorkModel();
 
   assert.equal(model.heading, 'My work');
-  assert.equal(model.showFilterButton.text, 'Show work filter');
+  assert.equal(model.showWorkFilter, true);
+  assert.equal(model.workFilter?.detailsSummaryText, 'Work filter');
+  assert.equal(model.workFilter?.locationSelect.items.length, 4);
   assert.equal(model.sections.length, 4);
   assert.equal(model.tabs.items.length, 4);
   assert.equal(model.sections[0].table.rows.length, 3);
@@ -466,7 +470,7 @@ test('buildMyWorkModel clones defaults and optional section metadata', () => {
 
   const overridden = buildMyWorkModel({
     heading: 'Queue',
-    showFilterButtonText: 'Filters',
+    showWorkFilter: false,
     sections: [
       {
         id: 'a',
@@ -482,10 +486,85 @@ test('buildMyWorkModel clones defaults and optional section metadata', () => {
   });
 
   assert.equal(overridden.heading, 'Queue');
-  assert.equal(overridden.showFilterButton.text, 'Filters');
+  assert.equal(overridden.showWorkFilter, false);
+  assert.equal(overridden.workFilter, undefined);
   assert.equal(overridden.sections.length, 1);
   assert.equal(overridden.sections[0].table.emptyMessage, undefined);
   assert.equal(overridden.sections[0].table.summaryHtml, undefined);
+
+  const customFilter = buildMyWorkModel({
+    workFilter: {
+      detailsSummaryText: 'Filter tasks',
+      form: { action: '/custom', method: 'get' },
+      locationSelect: {
+        id: 'loc',
+        name: 'loc',
+        label: { text: 'Loc', classes: 'govuk-label--s' },
+        items: [{ value: 'x', text: 'X', selected: true }]
+      },
+      applyButton: { text: 'Go' },
+      resetButton: { text: 'Clear', classes: 'govuk-button--secondary', type: 'reset' }
+    }
+  });
+  assert.equal(customFilter.workFilter?.detailsSummaryText, 'Filter tasks');
+  assert.equal(customFilter.workFilter?.form.action, '/custom');
+  assert.equal(customFilter.workFilter?.locationSelect.id, 'loc');
+  assert.equal(customFilter.workFilter?.locationSelect.label.classes, 'govuk-label--s');
+  assert.equal(customFilter.workFilter?.locationSelect.items[0]?.text, 'X');
+  assert.equal(customFilter.workFilter?.applyButton.text, 'Go');
+  assert.equal(customFilter.workFilter?.resetButton.text, 'Clear');
+
+  const locationItemsOnly = buildMyWorkModel({
+    workFilter: {
+      locationItems: [{ value: 'y', text: 'Y' }],
+      locationSelect: {
+        id: 'from-items',
+        name: 'from-items',
+        label: { text: 'From items' }
+      }
+    }
+  });
+  assert.equal(locationItemsOnly.workFilter?.locationSelect.items[0]?.value, 'y');
+  assert.equal(locationItemsOnly.workFilter?.locationSelect.label.text, 'From items');
+});
+
+test('buildAllWorkModel and buildNoticeOfChangeModel apply defaults', () => {
+  const allWork = buildAllWorkModel();
+  assert.equal(allWork.heading, 'All work');
+  assert.equal(allWork.sections.length, 2);
+  assert.equal(allWork.workFilter?.form.action, '/work/all-work/tasks');
+
+  const allWorkOverrides = buildAllWorkModel({
+    showFilterButtonText: 'legacy',
+    showWorkFilter: false,
+    sections: [
+      {
+        id: 'x',
+        label: 'X',
+        table: {
+          caption: 'X',
+          attributes: { 'data-module': 'moj-sortable-table' },
+          head: [{ text: 'Col' }],
+          rows: []
+        }
+      }
+    ]
+  });
+  assert.equal(allWorkOverrides.showWorkFilter, false);
+  assert.equal(allWorkOverrides.sections.length, 1);
+
+  const noc = buildNoticeOfChangeModel({
+    heading: 'NoC',
+    introText: 'Intro',
+    formAction: '/custom-noc',
+    formMethod: 'post',
+    continueButtonText: 'Next'
+  });
+  assert.equal(noc.heading, 'NoC');
+  assert.equal(noc.introText, 'Intro');
+  assert.equal(noc.form.action, '/custom-noc');
+  assert.equal(noc.form.method, 'post');
+  assert.equal(noc.continueButton.text, 'Next');
 });
 
 test('buildSearchCasesModel applies defaults and value overrides', () => {
