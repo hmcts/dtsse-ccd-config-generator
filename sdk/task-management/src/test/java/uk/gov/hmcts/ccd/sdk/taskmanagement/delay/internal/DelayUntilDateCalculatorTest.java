@@ -1,10 +1,14 @@
 package uk.gov.hmcts.ccd.sdk.taskmanagement.delay.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static uk.gov.hmcts.ccd.sdk.taskmanagement.delay.internal.DelayUntilCalculator.DATE_FORMATTER;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -152,10 +156,10 @@ class DelayUntilDateCalculatorTest {
         .build();
 
     LocalDateTime dateValue = delayUntilDateCalculator.calculateDate(delayUntilRequest);
-    java.time.LocalTime now = java.time.LocalTime.now();
+    LocalDateTime expected = LocalDate.of(2023, 4, 12).atTime(LocalTime.now()).withSecond(0).withNano(0);
 
-    assertThat(dateValue.toLocalDate()).isEqualTo(java.time.LocalDate.of(2023, 4, 12));
-    assertThat(dateValue.getHour()).isEqualTo(now.getHour());
-    assertThat(Math.abs(dateValue.getMinute() - now.getMinute())).isLessThanOrEqualTo(1);
+    assertThat(dateValue.toLocalDate()).isEqualTo(LocalDate.of(2023, 4, 12));
+    // Date-only stamps LocalTime.now() hour/minute; within(1 minute) absorbs a clock-tick boundary.
+    assertThat(dateValue).isCloseTo(expected, within(1, ChronoUnit.MINUTES));
   }
 }
