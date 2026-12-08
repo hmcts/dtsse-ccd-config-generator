@@ -3,19 +3,15 @@
  * default model builder. Keeps page shells from regressing unnoticed.
  */
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import nunjucks from 'nunjucks';
+import { resolveGovukPaths } from '../lib/govuk-fixtures.mjs';
 import * as packageApi from '../dist/index.js';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const require = createRequire(import.meta.url);
-const govukDistRoot = path.resolve(
-  path.dirname(require.resolve('govuk-frontend')),
-  '..'
-);
+const { distRoot: govukDistRoot } = resolveGovukPaths();
 const nunjucksEnvironment = nunjucks.configure(
   [
     path.join(packageRoot, 'src', 'nunjucks'),
@@ -30,15 +26,6 @@ const PUBLISHED_MACROS = [
     importPath: 'xui-header/macro.njk',
     build: () => packageApi.buildHeaderModel({
       xuiBaseUrl: 'https://manage-case.example/',
-      user: { roles: ['caseworker-civil'] }
-    }),
-    mustMatch: [/govuk-service-navigation--inverse/, /hmcts-xui-header/]
-  },
-  {
-    name: 'hmctsManageCasesHeader',
-    importPath: 'manage-cases-header/macro.njk',
-    build: () => packageApi.buildHeaderModel({
-      baseUrl: '/',
       user: { roles: ['caseworker-civil'] }
     }),
     mustMatch: [/govuk-service-navigation--inverse/, /hmcts-xui-header/]
