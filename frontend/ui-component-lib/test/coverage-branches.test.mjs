@@ -22,6 +22,10 @@ import {
   resolveUrl
 } from '../dist/urls.js';
 import { buildHeaderModel } from '../dist/policy/model.js';
+import {
+  buildWorkbasketFiltersModel,
+  mapWorkbasketFilterField
+} from '../dist/filters/model.js';
 
 test('normaliseRequiredBaseUrl rejects empty and whitespace values', () => {
   assert.throws(
@@ -229,4 +233,79 @@ test('buildHeaderModel still builds when production menu config is selected', ()
     true
   );
   assert.equal(resolveMenuConfig('prod')['.+']?.[0]?.text, 'My work');
+});
+
+test('buildWorkbasketFiltersModel uses defaults and maps selected values', () => {
+  const model = buildWorkbasketFiltersModel();
+
+  assert.equal(model.heading, 'Filters');
+  assert.equal(model.panelId, 'workbasket-filters');
+  assert.equal(model.visible, true);
+  assert.equal(model.form.method, 'get');
+  assert.equal(model.form.action, '/cases');
+  assert.equal(model.fields.length, 4);
+
+  const jurisdiction = model.fields[0];
+  assert.equal(jurisdiction.kind, 'select');
+  assert.equal(
+    jurisdiction.select.items.find((item) => item.value === 'DIVORCE')?.selected,
+    true
+  );
+  assert.equal(
+    jurisdiction.select.items.find((item) => item.value === 'SSCS')?.selected,
+    undefined
+  );
+});
+
+test('mapWorkbasketFilterField keeps explicit selected and checked flags', () => {
+  const selectField = mapWorkbasketFilterField({
+    kind: 'select',
+    id: 'state',
+    name: 'state',
+    label: 'State',
+    items: [
+      { value: '', text: 'Any', selected: true },
+      { value: 'Draft', text: 'Draft' }
+    ]
+  });
+  assert.equal(selectField.kind, 'select');
+  assert.equal(selectField.select.items[0].selected, true);
+  assert.equal(selectField.select.items[1].selected, undefined);
+
+  const radiosField = mapWorkbasketFilterField({
+    kind: 'radios',
+    id: 'application-type',
+    name: 'applicationType',
+    label: 'Application type',
+    items: [
+      { value: 'soleApplication', text: 'Sole Application' },
+      { value: 'jointApplication', text: 'Joint Application', checked: true }
+    ]
+  });
+  assert.equal(radiosField.kind, 'radios');
+  assert.equal(radiosField.radios.items[0].checked, undefined);
+  assert.equal(radiosField.radios.items[1].checked, true);
+});
+
+test('buildWorkbasketFiltersModel applies value overrides on radios', () => {
+  const model = buildWorkbasketFiltersModel({
+    fields: [
+      {
+        kind: 'radios',
+        id: 'application-type',
+        name: 'applicationType',
+        label: 'Application type',
+        value: 'jointApplication',
+        items: [
+          { value: 'soleApplication', text: 'Sole Application', checked: true },
+          { value: 'jointApplication', text: 'Joint Application' }
+        ]
+      }
+    ]
+  });
+
+  const radiosField = model.fields[0];
+  assert.equal(radiosField.kind, 'radios');
+  assert.equal(radiosField.radios.items[0].checked, undefined);
+  assert.equal(radiosField.radios.items[1].checked, true);
 });

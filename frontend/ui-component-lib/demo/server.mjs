@@ -5,7 +5,8 @@ import express from 'express';
 import nunjucks from 'nunjucks';
 import {
   buildFooterModel,
-  buildHeaderModel
+  buildHeaderModel,
+  buildWorkbasketFiltersModel
 } from '../dist/index.js';
 import {
   createGovukNunjucksEnvironment,
@@ -113,6 +114,14 @@ app.get('/', (_request, response) => {
 
 for (const route of SHELL_ROUTES) {
   app.get(route.path, (_request, response) => {
+    if (route.path === '/cases') {
+      response.render('cases.njk', pageLocals(route.path, {
+        pageTitle: route.pageTitle,
+        filtersModel: buildWorkbasketFiltersModel()
+      }));
+      return;
+    }
+
     response.render('shell.njk', pageLocals(route.path, {
       pageTitle: route.pageTitle,
       heading: route.heading,

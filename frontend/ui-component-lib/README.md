@@ -1,7 +1,7 @@
 # UI Component Library
 
-`@hmcts-cft/cft-ui-component-lib` provides shared HMCTS header and footer
-components as server-rendered Nunjucks macros. The header and footer compose
+`@hmcts-cft/cft-ui-component-lib` provides shared HMCTS header, footer, and
+workbasket Filters components as server-rendered Nunjucks macros. They compose
 official [GOV.UK Frontend](https://frontend.design-system.service.gov.uk/)
 macros (`govuk-frontend@6.6.0` peer dependency).
 
@@ -59,7 +59,11 @@ in the host, then load package overrides **last**:
 ### 3. Build the models
 
 ```ts
-import { buildHeaderModel, buildFooterModel } from '@hmcts-cft/cft-ui-component-lib';
+import {
+  buildHeaderModel,
+  buildFooterModel,
+  buildWorkbasketFiltersModel,
+} from '@hmcts-cft/cft-ui-component-lib';
 
 const headerModel = buildHeaderModel({
   xuiBaseUrl: process.env.XUI_BASE_URL,
@@ -69,6 +73,7 @@ const headerModel = buildHeaderModel({
 });
 
 const footerModel = buildFooterModel();
+const filtersModel = buildWorkbasketFiltersModel();
 ```
 
 ### 4. Render in templates
@@ -76,8 +81,10 @@ const footerModel = buildFooterModel();
 ```njk
 {% from "ui-component-lib/xui-header/macro.njk" import hmctsXuiHeader %}
 {% from "ui-component-lib/footer/macro.njk" import hmctsUiFooter %}
+{% from "ui-component-lib/workbasket-filters/macro.njk" import hmctsUiWorkbasketFilters %}
 
 {{ hmctsXuiHeader(headerModel) }}
+{{ hmctsUiWorkbasketFilters(filtersModel) }}
 {{ hmctsUiFooter(footerModel) }}
 ```
 
@@ -149,6 +156,35 @@ XUI version with the `/sitemap` page from
 
 ![Standard footer](docs/screenshots/footer.png)
 
+## Workbasket Filters
+
+`buildWorkbasketFiltersModel(context)` returns a model for
+`hmctsUiWorkbasketFilters`, which composes:
+
+1. [`govukButton`](https://design-system.service.gov.uk/components/button/) — Hide filter / Show filter (secondary), Apply, Reset (secondary), Back to top
+2. [`govukSelect`](https://design-system.service.gov.uk/components/select/) — Jurisdiction, Case type, State (and any host-supplied selects)
+3. [`govukRadios`](https://design-system.service.gov.uk/components/radios/) — for example Application type (Sole / Joint)
+
+The default field set mirrors the ExUI Case list workbasket shape. Hosts pass
+`fields` to supply their own select/radios definitions. Labels use sentence case
+(for example `Application type`, not `applicationType`). Layout chrome lives in
+`govuk-overrides.css` under `.hmcts-ui-workbasket-filters`; load that stylesheet
+last. Hide/show is progressive: the macro renders both toggle buttons with
+`aria-controls` / `aria-expanded`; hosts (or the local demo) wire a small
+script to toggle the panel `hidden` attribute.
+
+### `WorkbasketFiltersContext` input
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `form.method` / `form.action` | `string` | no | Filter form method/action; defaults to `get` `/cases` |
+| `heading` | `string` | no | Panel heading; defaults to `Filters` |
+| `panelId` | `string` | no | Panel element id for `aria-controls`; defaults to `workbasket-filters` |
+| `visible` | `boolean` | no | Initial panel visibility; defaults to `true` |
+| `fields` | `WorkbasketFilterField[]` | no | Ordered select/radios fields; defaults to NFD-like sample fields |
+| `hideButtonText` / `showButtonText` / `applyButtonText` / `resetButtonText` / `backToTopText` | `string` | no | Button label overrides |
+| `backToTopHref` | `string` | no | Back to top href; defaults to `#content` |
+
 ## GOV.UK Frontend migration shell and fixture gallery
 
 This package pins `govuk-frontend@6.6.0` as a development dependency and uses
@@ -180,10 +216,11 @@ primary nav:
 
 My work → Case list → Create case → Find case → Search → **Gallery**
 
-- Shell home: `http://localhost:3001/cases`
+- Shell home / Case list Filters: `http://localhost:3001/cases`
 - Gallery: `http://localhost:3001/components`
 
-Stub routes stand in for ExUI screens. **Gallery** renders every non-hidden
+Stub routes stand in for ExUI screens. **Case list** renders
+`hmctsUiWorkbasketFilters`. **Gallery** renders every non-hidden
 fixture through the official GOV.UK Frontend Nunjucks macros, loads
 `govuk-frontend` JavaScript (`initAll`), and namespaces fixture `id`s so
 interactive components (accordion, character count, etc.) work on one page.

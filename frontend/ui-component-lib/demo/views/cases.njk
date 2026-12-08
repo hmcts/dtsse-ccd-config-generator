@@ -1,12 +1,43 @@
 {% extends "layout.njk" %}
 
+{% from "workbasket-filters/macro.njk" import hmctsUiWorkbasketFilters %}
+
 {% block content %}
   <h1 class="govuk-heading-xl">Case list</h1>
   <p class="govuk-body">
-    Placeholder Manage Cases screen for verifying the shared library footer.
-    The footer below is rendered through
-    <code class="govuk-!-font-size-16">hmctsUiFooter(buildFooterModel(...))</code>,
-    which delegates to GOV.UK Frontend’s
-    <code class="govuk-!-font-size-16">govukFooter</code> macro.
+    Case list Filters panel composed from official GOV.UK Frontend Nunjucks macros
+    (<code class="govuk-!-font-size-16">govukButton</code>,
+    <code class="govuk-!-font-size-16">govukSelect</code>,
+    <code class="govuk-!-font-size-16">govukRadios</code>).
   </p>
+
+  {{ hmctsUiWorkbasketFilters(filtersModel) }}
+
+  <script type="module">
+    const root = document.querySelector('.hmcts-ui-workbasket-filters');
+    if (!root) {
+      throw new Error('Workbasket filters root not found');
+    }
+
+    const panel = root.querySelector('.hmcts-ui-workbasket-filters__panel');
+    const hideWrap = root.querySelector('.hmcts-ui-workbasket-filters__hide');
+    const showWrap = root.querySelector('.hmcts-ui-workbasket-filters__show');
+    const hideButton = hideWrap?.querySelector('button');
+    const showButton = showWrap?.querySelector('button');
+
+    function setVisible(visible) {
+      if (!panel || !hideWrap || !showWrap || !hideButton || !showButton) {
+        return;
+      }
+
+      panel.hidden = !visible;
+      hideWrap.hidden = !visible;
+      showWrap.hidden = visible;
+      hideButton.setAttribute('aria-expanded', visible ? 'true' : 'false');
+      showButton.setAttribute('aria-expanded', visible ? 'true' : 'false');
+    }
+
+    hideButton?.addEventListener('click', () => setVisible(false));
+    showButton?.addEventListener('click', () => setVisible(true));
+  </script>
 {% endblock %}
