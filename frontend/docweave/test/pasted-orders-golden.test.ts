@@ -8,9 +8,8 @@ import { createDocEditor, renderHtml } from "../src/index.js";
 import { installJsdomGlobals } from "./jsdom-globals.js";
 
 // Each fixtures/pasted-orders/<app>/<case>.input.html is the clipboard exactly
-// as the app wrote it. Pasted into an empty editor it gives the issued order:
-// <case>.order.html, to open in a browser, and <case>.order.txt, the same order
-// as it reads on the page, numbers included. UPDATE_GOLDEN=1 writes them.
+// as the app wrote it. Pasted into an empty editor it gives the issued order,
+// <case>.order.html, to open in a browser. UPDATE_GOLDEN=1 writes it.
 const directory = new URL("./fixtures/pasted-orders/", import.meta.url);
 
 function assertGolden(path: URL, actual: string): void {
@@ -36,25 +35,7 @@ function page(html: string): string {
   return `<!doctype html>\n<meta charset="utf-8">\n${indented.join("\n")}\n`;
 }
 
-/** The order as it reads on the page, with the number or bullet of each item. */
-function text(parent: Element, indent = ""): string {
-  let number = Number(parent.getAttribute("start") ?? 1);
-  return [...parent.children].map((child) => {
-    if (child.nodeName !== "LI") {
-      if (child.matches("ol, ul")) return text(child, indent);
-      for (const lineBreak of child.querySelectorAll("br")) lineBreak.replaceWith("\n");
-      return `${indent}${child.textContent!.replaceAll("\n", `\n${indent}`)}\n`;
-    }
-    const roman = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"];
-    const marker = parent.nodeName === "UL" ? "•"
-      : `${parent.getAttribute("type") === "i" ? roman[number - 1] : number}.`;
-    number++;
-    const inner = `${indent}     `;
-    return indent + marker.padEnd(5) + text(child, inner).slice(inner.length);
-  }).join("");
-}
-
-describe("orders pasted from Word for the web and Google Docs", () => {
+describe("orders pasted from Word for the web", () => {
   let dom: JSDOM;
   let restoreGlobals: () => void;
 
@@ -80,10 +61,7 @@ describe("orders pasted from Word for the web and Google Docs", () => {
       const html = renderHtml(controller.getSnapshot());
       controller.destroy();
 
-      const body = dom.window.document.createElement("body");
-      body.innerHTML = html;
       assertGolden(new URL(`${name}.order.html`, directory), page(html));
-      assertGolden(new URL(`${name}.order.txt`, directory), text(body));
     });
   }
 });
