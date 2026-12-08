@@ -17,16 +17,10 @@
 
     {% from "xui-header/macro.njk" import hmctsXuiHeader %}
     {% from "footer/macro.njk" import hmctsUiFooter %}
-    {% from "govuk/components/phase-banner/macro.njk" import govukPhaseBanner %}
 
     {{ hmctsXuiHeader(headerModel) }}
 
     <div class="govuk-width-container">
-      {{ govukPhaseBanner({
-        tag: { text: "Beta" },
-        html: 'This is a new service – your <a class="govuk-link" href="#">feedback</a> will help us to improve it.'
-      }) }}
-
       <main class="govuk-main-wrapper{% if fixtureGallery %} fixture-gallery{% endif %}" id="content" role="main">
         {% block content %}{% endblock %}
       </main>
