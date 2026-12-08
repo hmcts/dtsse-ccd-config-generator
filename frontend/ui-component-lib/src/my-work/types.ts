@@ -27,6 +27,8 @@ export type MyWorkButton = {
   text: string;
   classes?: string;
   type?: string;
+  /** When set, renders as a GOV.UK link button (preferred for Reset). */
+  href?: string;
   attributes?: Record<string, string>;
 };
 
@@ -74,13 +76,29 @@ export type MyWorkModel = {
   sections: MyWorkTab[];
 };
 
+export type MyWorkFilterOverride = {
+  detailsSummaryText?: string;
+  form?: Partial<MyWorkFilter['form']>;
+  locationSelect?: {
+    id?: string;
+    name?: string;
+    label?: Partial<MyWorkFilter['locationSelect']['label']>;
+    items?: MyWorkFilter['locationSelect']['items'];
+  };
+  applyButton?: Partial<MyWorkButton>;
+  resetButton?: Partial<MyWorkButton>;
+  /** Convenience override for `locationSelect.items`. */
+  locationItems?: MyWorkFilter['locationSelect']['items'];
+};
+
 export type MyWorkContext = {
   heading?: string;
-  /** @deprecated Ignored when `workFilter` / `showWorkFilter` are used. */
+  /**
+   * Maps to `workFilter.detailsSummaryText` when that override is omitted
+   * (legacy name from the old toggle button).
+   */
   showFilterButtonText?: string;
   showWorkFilter?: boolean;
-  workFilter?: Partial<MyWorkFilter> & {
-    locationItems?: Array<{ value: string; text: string; selected?: boolean }>;
-  };
+  workFilter?: MyWorkFilterOverride;
   sections?: MyWorkTab[];
 };

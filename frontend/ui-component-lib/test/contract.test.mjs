@@ -582,6 +582,32 @@ test('renders My work with GOV.UK tabs and MoJ sortable tables', () => {
   assert.match(html, /Work filter/);
   assert.match(html, /govuk-details/);
   assert.match(html, /id="work-filter-location"/);
+  assert.match(html, /All locations/);
+  assert.match(html, /href="\/work\/my-work\/list"/);
+  assert.doesNotMatch(html, /type="reset"/);
+
+  const customButtons = nunjucksEnvironment.renderString(
+    '{% from "my-work/macro.njk" import hmctsUiMyWork %}{{ hmctsUiMyWork(model) }}',
+    {
+      model: buildMyWorkModel({
+        workFilter: {
+          applyButton: {
+            text: 'Go',
+            classes: 'govuk-button--warning',
+            attributes: { 'data-apply': '1' }
+          },
+          resetButton: {
+            text: 'Clear',
+            href: '/cleared',
+            attributes: { 'data-reset': '1' }
+          }
+        }
+      })
+    }
+  );
+  assert.match(customButtons, /data-apply="1"/);
+  assert.match(customButtons, /data-reset="1"/);
+  assert.match(customButtons, /govuk-button--warning/);
   assert.match(html, /data-module="govuk-tabs"/);
   assert.match(html, /My tasks/);
   assert.match(html, /Available tasks/);
@@ -635,7 +661,33 @@ test('My work honours heading and section overrides', () => {
 test('renders All work with Tasks and Cases tabs', () => {
   const html = nunjucksEnvironment.renderString(
     '{% from "all-work/macro.njk" import hmctsUiAllWork %}{{ hmctsUiAllWork(model) }}',
-    { model: buildAllWorkModel() }
+    {
+      model: buildAllWorkModel({
+        sections: [
+          {
+            id: 'all-tasks',
+            label: 'Tasks',
+            table: {
+              caption: 'Tasks',
+              attributes: { 'data-module': 'moj-sortable-table' },
+              head: [{ text: 'Case name' }],
+              rows: [[{ text: 'Williams' }]]
+            }
+          },
+          {
+            id: 'all-cases',
+            label: 'Cases',
+            table: {
+              caption: 'Cases',
+              attributes: { 'data-module': 'moj-sortable-table' },
+              head: [{ text: 'Case name' }],
+              rows: [],
+              emptyMessage: 'There are no cases matching your filters.'
+            }
+          }
+        ]
+      })
+    }
   );
 
   assert.match(html, />\s*All work\s*</);
@@ -643,6 +695,7 @@ test('renders All work with Tasks and Cases tabs', () => {
   assert.match(html, /Cases/);
   assert.match(html, /Williams/);
   assert.match(html, /action="\/work\/all-work\/tasks"/);
+  assert.match(html, /href="\/work\/all-work\/tasks"/);
 });
 
 test('renders Notice of change from official GOV.UK macros', () => {
@@ -651,12 +704,13 @@ test('renders Notice of change from official GOV.UK macros', () => {
     { model: buildNoticeOfChangeModel({ caseReferenceValue: '1111222233334444' }) }
   );
 
-  assert.match(html, /class="hmcts-ui-notice-of-change"/);
+  assert.match(html, /class="[^"]*hmcts-ui-notice-of-change/);
   assert.match(html, />\s*Notice of change\s*</);
   assert.match(html, /id="noc-case-reference"/);
   assert.match(html, /value="1111222233334444"/);
   assert.match(html, />\s*Continue\s*</);
   assert.match(html, /action="\/noc"/);
+  assert.match(html, /method="post"/);
 });
 
 test('renders workbasket filters from official GOV.UK macros', () => {

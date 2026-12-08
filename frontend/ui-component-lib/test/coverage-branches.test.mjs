@@ -461,12 +461,20 @@ test('buildMyWorkModel clones defaults and optional section metadata', () => {
   assert.equal(model.heading, 'My work');
   assert.equal(model.showWorkFilter, true);
   assert.equal(model.workFilter?.detailsSummaryText, 'Work filter');
-  assert.equal(model.workFilter?.locationSelect.items.length, 4);
+  assert.equal(model.workFilter?.locationSelect.items.length, 1);
+  assert.equal(model.workFilter?.resetButton.href, '/work/my-work/list');
+  assert.equal(model.showFilterButton?.text, 'Work filter');
+  assert.equal(model.showFilterButton?.type, 'button');
   assert.equal(model.sections.length, 4);
   assert.equal(model.tabs.items.length, 4);
   assert.equal(model.sections[0].table.rows.length, 3);
   assert.equal(model.sections[1].table.emptyMessage?.includes('available tasks'), true);
   assert.equal(model.sections[2].table.summaryHtml?.includes('0'), true);
+
+  const legacySummary = buildMyWorkModel({
+    showFilterButtonText: 'Legacy filter label'
+  });
+  assert.equal(legacySummary.workFilter?.detailsSummaryText, 'Legacy filter label');
 
   const overridden = buildMyWorkModel({
     heading: 'Queue',
@@ -502,8 +510,18 @@ test('buildMyWorkModel clones defaults and optional section metadata', () => {
         label: { text: 'Loc', classes: 'govuk-label--s' },
         items: [{ value: 'x', text: 'X', selected: true }]
       },
-      applyButton: { text: 'Go' },
-      resetButton: { text: 'Clear', classes: 'govuk-button--secondary', type: 'reset' }
+      applyButton: {
+        text: 'Go',
+        classes: 'govuk-button--warning',
+        attributes: { 'data-apply': '1' }
+      },
+      resetButton: {
+        text: 'Clear',
+        classes: 'govuk-button--secondary',
+        href: '/cleared',
+        type: 'button',
+        attributes: { 'data-reset': '1' }
+      }
     }
   });
   assert.equal(customFilter.workFilter?.detailsSummaryText, 'Filter tasks');
@@ -512,7 +530,13 @@ test('buildMyWorkModel clones defaults and optional section metadata', () => {
   assert.equal(customFilter.workFilter?.locationSelect.label.classes, 'govuk-label--s');
   assert.equal(customFilter.workFilter?.locationSelect.items[0]?.text, 'X');
   assert.equal(customFilter.workFilter?.applyButton.text, 'Go');
+  assert.equal(customFilter.workFilter?.applyButton.classes, 'govuk-button--warning');
+  assert.equal(customFilter.workFilter?.applyButton.attributes?.['data-apply'], '1');
   assert.equal(customFilter.workFilter?.resetButton.text, 'Clear');
+  assert.equal(customFilter.workFilter?.resetButton.href, '/cleared');
+  assert.equal(customFilter.workFilter?.resetButton.type, 'button');
+  assert.equal(customFilter.workFilter?.resetButton.attributes?.['data-reset'], '1');
+  assert.equal(customFilter.showFilterButton?.text, 'Filter tasks');
 
   const locationItemsOnly = buildMyWorkModel({
     workFilter: {
@@ -532,7 +556,12 @@ test('buildAllWorkModel and buildNoticeOfChangeModel apply defaults', () => {
   const allWork = buildAllWorkModel();
   assert.equal(allWork.heading, 'All work');
   assert.equal(allWork.sections.length, 2);
+  assert.equal(allWork.sections[0].table.rows.length, 0);
   assert.equal(allWork.workFilter?.form.action, '/work/all-work/tasks');
+  assert.equal(allWork.workFilter?.resetButton.href, '/work/all-work/tasks');
+
+  const defaultNoc = buildNoticeOfChangeModel();
+  assert.equal(defaultNoc.form.method, 'post');
 
   const allWorkOverrides = buildAllWorkModel({
     showFilterButtonText: 'legacy',

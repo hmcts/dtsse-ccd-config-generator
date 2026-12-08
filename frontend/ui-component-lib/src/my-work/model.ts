@@ -4,8 +4,10 @@ import {
   DEFAULT_WORK_FILTER
 } from './defaults.js';
 import type {
+  MyWorkButton,
   MyWorkContext,
   MyWorkFilter,
+  MyWorkFilterOverride,
   MyWorkModel,
   MyWorkTab
 } from './types.js';
@@ -38,17 +40,22 @@ function cloneSections(sections: MyWorkTab[]): MyWorkTab[] {
 }
 
 function buildWorkFilter(
-  override: MyWorkContext['workFilter']
+  override: MyWorkFilterOverride | undefined,
+  legacyDetailsSummaryText?: string
 ): MyWorkFilter {
   const locationItems = override?.locationItems
     ?? override?.locationSelect?.items
     ?? DEFAULT_WORK_FILTER.locationSelect.items;
 
+  const formAction = override?.form?.action ?? DEFAULT_WORK_FILTER.form.action;
+
   return {
     detailsSummaryText:
-      override?.detailsSummaryText ?? DEFAULT_WORK_FILTER.detailsSummaryText,
+      override?.detailsSummaryText
+      ?? legacyDetailsSummaryText
+      ?? DEFAULT_WORK_FILTER.detailsSummaryText,
     form: {
-      action: override?.form?.action ?? DEFAULT_WORK_FILTER.form.action,
+      action: formAction,
       method: override?.form?.method ?? DEFAULT_WORK_FILTER.form.method
     },
     locationSelect: {
@@ -68,10 +75,41 @@ function buildWorkFilter(
       ...DEFAULT_WORK_FILTER.applyButton,
       ...override?.applyButton
     },
-    resetButton: {
-      ...DEFAULT_WORK_FILTER.resetButton,
-      ...override?.resetButton
-    }
+    resetButton: buildResetButton(override?.resetButton, formAction)
+  };
+}
+
+function buildResetButton(
+  override: Partial<MyWorkButton> | undefined,
+  formAction: string
+): MyWorkButton {
+  const defaults = DEFAULT_WORK_FILTER.resetButton;
+  const button: MyWorkButton = {
+    text: override?.text ?? defaults.text,
+    href: override?.href ?? formAction
+  };
+
+  const classes = override?.classes ?? defaults.classes;
+  if (classes !== undefined) {
+    button.classes = classes;
+  }
+
+  if (override?.type !== undefined) {
+    button.type = override.type;
+  }
+
+  if (override?.attributes !== undefined) {
+    button.attributes = { ...override.attributes };
+  }
+
+  return button;
+}
+
+function buildLegacyShowFilterButton(workFilter: MyWorkFilter): MyWorkButton {
+  return {
+    text: workFilter.detailsSummaryText,
+    type: 'button',
+    classes: 'govuk-button--secondary'
   };
 }
 
@@ -85,12 +123,20 @@ function buildWorkFilter(
 export function buildMyWorkModel(context: MyWorkContext = {}): MyWorkModel {
   const sections = cloneSections(context.sections ?? DEFAULT_MY_WORK_SECTIONS);
   const showWorkFilter = context.showWorkFilter !== false;
-  const workFilter = showWorkFilter ? buildWorkFilter(context.workFilter) : undefined;
+  const workFilter = showWorkFilter
+    ? buildWorkFilter(context.workFilter, context.showFilterButtonText)
+    : undefined;
 
   return {
     heading: context.heading ?? DEFAULT_MY_WORK_HEADING,
     showWorkFilter,
-    ...(workFilter ? { workFilter } : {}),
+    ...(workFilter
+      ? {
+          workFilter,
+          // Deprecated: kept for hosts that still read `model.showFilterButton`.
+          showFilterButton: buildLegacyShowFilterButton(workFilter)
+        }
+      : {}),
     tabs: {
       items: sections.map((section) => ({
         id: section.id,

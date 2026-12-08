@@ -18,12 +18,15 @@
         <div class="govuk-button-group">
           {{ govukButton({
             text: params.workFilter.applyButton.text,
-            type: params.workFilter.applyButton.type
+            type: params.workFilter.applyButton.type,
+            classes: params.workFilter.applyButton.classes,
+            attributes: params.workFilter.applyButton.attributes
           }) }}
           {{ govukButton({
             text: params.workFilter.resetButton.text,
             classes: params.workFilter.resetButton.classes,
-            type: params.workFilter.resetButton.type
+            href: params.workFilter.resetButton.href,
+            attributes: params.workFilter.resetButton.attributes
           }) }}
         </div>
       </form>

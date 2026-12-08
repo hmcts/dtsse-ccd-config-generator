@@ -33,6 +33,10 @@ import {
   SHELL_ROUTES,
   withCurrentNav
 } from './shell-nav.mjs';
+import {
+  DEMO_ALL_WORK_SECTIONS,
+  DEMO_WORK_FILTER_LOCATIONS
+} from './sample-data.mjs';
 
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -176,7 +180,9 @@ for (const route of SHELL_ROUTES) {
     if (route.path === '/work/my-work/list') {
       response.render('my-work.njk', pageLocals(route.path, {
         pageTitle: route.pageTitle,
-        myWorkModel: buildMyWorkModel()
+        myWorkModel: buildMyWorkModel({
+          workFilter: { locationItems: DEMO_WORK_FILTER_LOCATIONS }
+        })
       }));
       return;
     }
@@ -184,7 +190,10 @@ for (const route of SHELL_ROUTES) {
     if (route.path === '/work/all-work/tasks') {
       response.render('all-work.njk', pageLocals(route.path, {
         pageTitle: route.pageTitle,
-        allWorkModel: buildAllWorkModel()
+        allWorkModel: buildAllWorkModel({
+          sections: DEMO_ALL_WORK_SECTIONS,
+          workFilter: { locationItems: DEMO_WORK_FILTER_LOCATIONS }
+        })
       }));
       return;
     }

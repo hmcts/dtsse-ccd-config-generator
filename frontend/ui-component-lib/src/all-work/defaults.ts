@@ -15,7 +15,7 @@ function plainHead(text: string) {
   return { text };
 }
 
-/** Empty ExUI-shaped All work tabs (Tasks / Cases). */
+/** Empty ExUI-shaped All work tabs (Tasks / Cases). Sample rows live in the demo. */
 export const DEFAULT_ALL_WORK_SECTIONS: MyWorkTab[] = [
   {
     id: 'all-tasks',
@@ -34,17 +34,8 @@ export const DEFAULT_ALL_WORK_SECTIONS: MyWorkTab[] = [
         sortableHead('Due date'),
         plainHead('Priority')
       ],
-      rows: [
-        [
-          { text: 'Williams' },
-          { text: 'Divorce' },
-          { text: 'London' },
-          { text: 'Review application' },
-          { text: 'A. Caseworker' },
-          { text: '18 Dec 2026', attributes: { 'data-sort-value': '2026-12-18' } },
-          { text: 'High' }
-        ]
-      ]
+      rows: [],
+      emptyMessage: 'There are no tasks matching your filters.'
     }
   },
   {

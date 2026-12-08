@@ -9,11 +9,24 @@
  * Hosts can copy this module or load it from the package path
  * `src/create-case/create-case-cascade.mjs`.
  *
- * @param {ParentNode} [root=document]
+ * @param {ParentNode} [root]
+ * @param {{ document?: Document }} [options]
  */
-export function initCreateCaseCascade(root = document) {
+export function initCreateCaseCascade(
+  root = typeof document !== 'undefined' ? document : undefined,
+  options = {}
+) {
+  if (!root) {
+    return;
+  }
+
+  const doc = resolveDocument(root, options);
+  if (!doc) {
+    return;
+  }
+
   const moduleRoot = root.querySelector?.('[data-module="hmcts-ui-create-case"]')
-    ?? (root instanceof Element && root.matches?.('[data-module="hmcts-ui-create-case"]')
+    ?? (isElement(root) && root.matches?.('[data-module="hmcts-ui-create-case"]')
       ? root
       : null);
 
@@ -34,16 +47,16 @@ export function initCreateCaseCascade(root = document) {
   const caseType = moduleRoot.querySelector('[data-create-case-field="case-type"]');
   const event = moduleRoot.querySelector('[data-create-case-field="event"]');
 
-  if (!(jurisdiction instanceof HTMLSelectElement)
-    || !(caseType instanceof HTMLSelectElement)
-    || !(event instanceof HTMLSelectElement)) {
+  if (!isSelectElement(jurisdiction)
+    || !isSelectElement(caseType)
+    || !isSelectElement(event)) {
     throw new Error('Create case selects not found');
   }
 
   function setOptions(select, items, selectedValue = '') {
     select.replaceChildren();
 
-    const placeholder = document.createElement('option');
+    const placeholder = doc.createElement('option');
     placeholder.value = '';
     placeholder.textContent = placeholderText;
     if (!selectedValue) {
@@ -52,7 +65,7 @@ export function initCreateCaseCascade(root = document) {
     select.append(placeholder);
 
     for (const item of items) {
-      const option = document.createElement('option');
+      const option = doc.createElement('option');
       option.value = item.value;
       option.textContent = item.text;
       if (item.value === selectedValue) {
@@ -85,6 +98,39 @@ export function initCreateCaseCascade(root = document) {
 
   jurisdiction.addEventListener('change', refreshCaseType);
   caseType.addEventListener('change', refreshEvent);
+}
+
+function resolveDocument(root, options = {}) {
+  if (options.document) {
+    return options.document;
+  }
+
+  if (root.ownerDocument) {
+    return root.ownerDocument;
+  }
+
+  if (typeof Document !== 'undefined' && root instanceof Document) {
+    return root;
+  }
+
+  if (typeof document !== 'undefined') {
+    return document;
+  }
+
+  return undefined;
+}
+
+function isElement(node) {
+  return Boolean(
+    node
+    && typeof node === 'object'
+    && typeof node.matches === 'function'
+    && typeof node.querySelector === 'function'
+  );
+}
+
+function isSelectElement(el) {
+  return Boolean(el && String(el.tagName).toUpperCase() === 'SELECT');
 }
 
 if (typeof document !== 'undefined') {

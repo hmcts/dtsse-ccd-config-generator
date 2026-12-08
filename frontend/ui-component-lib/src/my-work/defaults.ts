@@ -17,11 +17,9 @@ export const DEFAULT_WORK_FILTER: MyWorkFilter = {
       text: 'Location',
       classes: 'govuk-label--s'
     },
+    // Hosts/demo supply real location options; keep only the empty “all” choice here.
     items: [
-      { value: '', text: 'All locations', selected: true },
-      { value: 'london', text: 'London' },
-      { value: 'manchester', text: 'Manchester' },
-      { value: 'birmingham', text: 'Birmingham' }
+      { value: '', text: 'All locations', selected: true }
     ]
   },
   applyButton: {
@@ -31,7 +29,8 @@ export const DEFAULT_WORK_FILTER: MyWorkFilter = {
   resetButton: {
     text: 'Reset',
     classes: 'govuk-button--secondary',
-    type: 'reset'
+    // Link clears query filters by navigating to the unfiltered form action.
+    href: '/work/my-work/list'
   }
 };
 

@@ -19,7 +19,7 @@ export function buildNoticeOfChangeModel(
     introText: context.introText ?? DEFAULT_NOC_INTRO,
     form: {
       action: context.formAction ?? DEFAULT_NOC_FORM_ACTION,
-      method: context.formMethod ?? 'get'
+      method: context.formMethod ?? 'post'
     },
     caseReferenceInput: {
       id: DEFAULT_NOC_CASE_REFERENCE.id,
