@@ -6,12 +6,12 @@
  */
 .hmcts-xui-header.govuk-service-navigation--inverse {
   background-color: #0b0c0c;
-  /* Space between case-reference search and the Beta phase banner below. */
-  padding-bottom: 20px;
 }
 
+/* White bottom edge flush with the Beta banner (no extra nav padding). */
 .hmcts-xui-header.govuk-service-navigation--inverse .govuk-width-container {
-  border-color: #0b0c0c;
+  border-top-color: #0b0c0c;
+  border-bottom-color: #ffffff;
 }
 
 .hmcts-xui-header .govuk-service-navigation__inlining-container {
