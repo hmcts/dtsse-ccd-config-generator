@@ -53,7 +53,7 @@ Accessibility, web performance, and (for citizen surfaces) SSR / progressive enh
 
 - Models are built in TypeScript (`buildHeaderModel`, `buildFooterModel`); markup is Nunjucks macros under `src/nunjucks/`.
 - Hosts copy styles and templates at build time; the package does not ship a runtime UI framework.
-- The XUI header composes official GOV.UK Frontend Nunjucks macros in the light DOM (`govukHeader`, `govukServiceNavigation`, `govukPhaseBanner`, `govukInput`, `govukButton`). Hosts must load `govuk-frontend` CSS and put package `govuk-overrides.css` last.
+- The XUI header composes official GOV.UK Frontend Nunjucks macros in the light DOM (`govukServiceNavigation` inverse, `govukPhaseBanner`, `govukInput`, `govukButton` — no `govukHeader` crown). Hosts must load `govuk-frontend` CSS and put package `govuk-overrides.css` last.
 - Role → theme (service name) and role → navigation policy is owned by this package. Hosts must not fork that policy in templates.
 - Footer already wraps `govukFooter`. Keep chrome on official macros rather than parallel CSS. See [Known gaps](#known-gaps-and-human-decisions).
 
@@ -127,7 +127,7 @@ Do not treat current code as best practice solely because it ships. Documented g
 | Area | Current state | Preferred direction | Needs human approval? |
 |------|---------------|---------------------|------------------------|
 | Footer markup | Thin wrapper around official `govukFooter`; hosts must load peer GOV.UK Frontend CSS | Keep peer macro; prefer host Sass compile over release dist CSS; selective component imports later | Yes — consumer upgrade & visual regression across services |
-| Header | Stock GOV.UK macros in light DOM (`govukHeader`, `govukServiceNavigation`, phase banner, case-ref search). Former Shadow DOM / HMCTS crest themes removed | Keep official macros; use `govuk-overrides.css` for end-slot layout only; coordinate visual change with XUI hosts | Yes for any public markup/API change |
+| Header | Inverse `govukServiceNavigation` (Manage Cases black bar, no crown), phase banner, case-ref search + Sign out in end slot. Former Shadow DOM / `govukHeader` crown removed | Keep official service navigation macros; use `govuk-overrides.css` for ExUI two-row layout; coordinate visual change with XUI hosts | Yes for any public markup/API change |
 | Docweave editing | Requires JavaScript by design (judicial users on court devices) | Keep scoped JS editor for court-staff authoring; **no no-JS expectation** for the editor or its hosts | Product/a11y only if introducing a no-JS path (not expected) |
 | Content design | Shared footer link labels are fixed in `footer/defaults.ts` | Follow [GOV.UK content style](https://www.gov.uk/guidance/content-design/writing-for-gov-uk); coordinate copy changes with XUI/content designers | Yes for user-facing copy |
 
@@ -138,7 +138,17 @@ When a PR **adds new UI** or **changes existing UI** under `frontend/`, include 
 - **New UI** — at least one screenshot of the new surface (demo, consumer, or host page as rendered).
 - **Changed UI** — before and after screenshots of the same view, so reviewers can compare layout and content without checking out the branch.
 
-Attach images in the PR body (or link to committed screenshots under the package `docs/` tree). Purely non-visual changes (docs-only, test-only, dependency bumps with no markup/CSS impact) do not need screenshots; say so briefly in the PR if that applies.
+**How to embed screenshots in the PR body (required):** GitHub issue/PR markdown does **not** resolve relative repository paths. A link like `![alt](frontend/.../docs/screenshots/foo.png)` shows as a broken image in the PR summary even when the file is committed on the branch.
+
+Use one of these instead:
+
+1. **Preferred for committed package screenshots** — absolute `raw.githubusercontent.com` URL pinned to the commit SHA that contains the file (not `master`/`main`, and not a relative path):
+
+   `![My work](https://raw.githubusercontent.com/hmcts/dtsse-ccd-config-generator/<full-sha>/frontend/ui-component-lib/docs/screenshots/my-work.png)`
+
+2. **Preferred for ad-hoc / private-only captures** — upload via the GitHub PR UI (drag-and-drop or paste into the description) so GitHub hosts it on `user-images.githubusercontent.com` / `github.com/user-attachments/...`, then leave that CDN URL in the body.
+
+Still commit durable screenshots under the package `docs/screenshots/` (or equivalent) for the docs tree and future PRs; the PR body must reference them with a working absolute URL as above. Purely non-visual changes (docs-only, test-only, dependency bumps with no markup/CSS impact) do not need screenshots; say so briefly in the PR if that applies.
 
 ## Verification checklist (every frontend change)
 
@@ -153,7 +163,7 @@ Attach images in the PR body (or link to committed screenshots under the package
 - [ ] Any GOV.UK / host CSS overrides are in a `govuk-overrides` CSS/SCSS file loaded last
 - [ ] Package tests green (`:ui-component-lib:check` and/or `:docweave:check`)
 - [ ] Manual checks listed in [agents/testing/SKILL.md](agents/testing/SKILL.md) completed or explicitly deferred with reason
-- [ ] PR summary includes UI screenshot(s): new UI, or before/after for changed UI (or an explicit note that the change is non-visual)
+- [ ] PR summary includes UI screenshot(s): new UI, or before/after for changed UI (or an explicit note that the change is non-visual); image markdown uses an absolute `raw.githubusercontent.com` (commit SHA) or GitHub upload CDN URL — never a relative repo path
 
 ## Authoritative references (start here)
 

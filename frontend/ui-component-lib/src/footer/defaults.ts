@@ -7,7 +7,8 @@ export const FOOTER_NEW_TAB_ATTRIBUTES = {
 } as const;
 
 /**
- * GDS link text suffix when a link opens in a new tab.
+ * Accessible new-tab suffix. Rendered visually hidden in the footer template
+ * when many meta links open in a new tab (GDS “lots of links” pattern).
  * @see https://design-system.service.gov.uk/styles/links/#opening-links-in-a-new-tab
  */
 export const FOOTER_OPENS_IN_NEW_TAB_SUFFIX = ' (opens in new tab)';

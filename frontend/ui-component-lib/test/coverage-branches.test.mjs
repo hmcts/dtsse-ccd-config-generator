@@ -26,6 +26,7 @@ import {
   buildWorkbasketFiltersModel,
   mapWorkbasketFilterField
 } from '../dist/filters/model.js';
+import { buildMyWorkModel } from '../dist/my-work/model.js';
 
 test('normaliseRequiredBaseUrl rejects empty and whitespace values', () => {
   assert.throws(
@@ -174,22 +175,17 @@ test('resolveTheme falls back when no roles match a theme pattern', () => {
   assert.equal(resolveTheme({ user: { roles: [] } }).key, 'default');
 });
 
-test('linkTextForNewTab covers non-blank, already-suffixed, and append paths', () => {
+test('linkTextForNewTab keeps visible labels without appending the new-tab suffix', () => {
   assert.equal(linkTextForNewTab('Cookies'), 'Cookies');
   assert.equal(
     linkTextForNewTab('Cookies', { target: '_self' }),
     'Cookies'
   );
   assert.equal(
-    linkTextForNewTab(`Cookies${FOOTER_OPENS_IN_NEW_TAB_SUFFIX}`, {
-      target: '_blank'
-    }),
-    `Cookies${FOOTER_OPENS_IN_NEW_TAB_SUFFIX}`
-  );
-  assert.equal(
     linkTextForNewTab('Cookies', { target: '_blank' }),
-    `Cookies${FOOTER_OPENS_IN_NEW_TAB_SUFFIX}`
+    'Cookies'
   );
+  assert.equal(FOOTER_OPENS_IN_NEW_TAB_SUFFIX, ' (opens in new tab)');
 });
 
 test('resolveFooterMetaItems keeps items without attributes', () => {
@@ -205,7 +201,7 @@ test('resolveFooterMetaItems keeps items without attributes', () => {
     [
       { text: 'Plain', href: 'https://manage-case.example/xui/plain' },
       {
-        text: `Blank${FOOTER_OPENS_IN_NEW_TAB_SUFFIX}`,
+        text: 'Blank',
         href: 'https://example.com/blank',
         attributes: { target: '_blank', rel: 'noreferrer noopener' }
       }
@@ -308,4 +304,39 @@ test('buildWorkbasketFiltersModel applies value overrides on radios', () => {
   assert.equal(radiosField.kind, 'radios');
   assert.equal(radiosField.radios.items[0].checked, undefined);
   assert.equal(radiosField.radios.items[1].checked, true);
+});
+
+test('buildMyWorkModel clones defaults and optional section metadata', () => {
+  const model = buildMyWorkModel();
+
+  assert.equal(model.heading, 'My work');
+  assert.equal(model.showFilterButton.text, 'Show work filter');
+  assert.equal(model.sections.length, 4);
+  assert.equal(model.tabs.items.length, 4);
+  assert.equal(model.sections[0].table.rows.length, 3);
+  assert.equal(model.sections[1].table.emptyMessage?.includes('available tasks'), true);
+  assert.equal(model.sections[2].table.summaryHtml?.includes('0'), true);
+
+  const overridden = buildMyWorkModel({
+    heading: 'Queue',
+    showFilterButtonText: 'Filters',
+    sections: [
+      {
+        id: 'a',
+        label: 'A',
+        table: {
+          caption: 'A',
+          attributes: { 'data-module': 'moj-sortable-table' },
+          head: [{ text: 'Col' }],
+          rows: []
+        }
+      }
+    ]
+  });
+
+  assert.equal(overridden.heading, 'Queue');
+  assert.equal(overridden.showFilterButton.text, 'Filters');
+  assert.equal(overridden.sections.length, 1);
+  assert.equal(overridden.sections[0].table.emptyMessage, undefined);
+  assert.equal(overridden.sections[0].table.summaryHtml, undefined);
 });

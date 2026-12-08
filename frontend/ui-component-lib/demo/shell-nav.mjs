@@ -18,7 +18,7 @@ export const SHELL_ROUTES = [
     path: '/work/my-work/list',
     pageTitle: 'My work',
     heading: 'My work',
-    body: 'Placeholder for the ExUI My work screen, rendered in the GOV.UK Frontend shell.'
+    body: 'My work with GOV.UK tabs and MoJ sortable tables.'
   },
   {
     path: '/cases',

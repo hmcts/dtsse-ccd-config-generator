@@ -1,5 +1,4 @@
 {% from "govuk/components/skip-link/macro.njk" import govukSkipLink %}
-{% from "govuk/components/header/macro.njk" import govukHeader %}
 {% from "govuk/components/service-navigation/macro.njk" import govukServiceNavigation %}
 {% from "govuk/components/phase-banner/macro.njk" import govukPhaseBanner %}
 {% from "govuk/components/input/macro.njk" import govukInput %}
@@ -8,10 +7,6 @@
 {{ govukSkipLink({
   text: params.skipLink.text,
   href: params.skipLink.href
-}) }}
-
-{{ govukHeader({
-  homepageUrl: params.header.homepageUrl
 }) }}
 
 {% set caseReferenceSearchHtml %}
@@ -41,7 +36,7 @@
       <ul class="hmcts-xui-header__account-list">
         {% for item in params.accountNav.items %}
           <li class="hmcts-xui-header__account-item">
-            <a class="govuk-link hmcts-xui-header__account-link" href="{{ item.href }}">
+            <a class="govuk-link govuk-link--inverse hmcts-xui-header__account-link" href="{{ item.href }}">
               {{ item.text }}
             </a>
           </li>
@@ -58,8 +53,14 @@
   </div>
 {% endset %}
 
-{# Flatten primaryNav at render time so hosts can set `current` on left/right items. #}
+{#
+  Manage Cases-style chrome: service navigation only (no govukHeader / crown).
+  Inverse + overrides provide the black bar; end slot keeps Sign out (top-right)
+  and case-reference search (bottom-right) matching ExUI.
+  @see https://design-system.service.gov.uk/components/service-navigation/
+#}
 {{ govukServiceNavigation({
+  classes: "govuk-service-navigation--inverse hmcts-xui-header",
   serviceName: params.serviceNavigation.serviceName,
   serviceUrl: params.serviceNavigation.serviceUrl,
   navigation: params.primaryNav.leftItems.concat(params.primaryNav.rightItems),

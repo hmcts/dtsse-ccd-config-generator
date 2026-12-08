@@ -1,0 +1,46 @@
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/tabs/macro.njk" import govukTabs %}
+{% from "govuk/components/table/macro.njk" import govukTable %}
+
+<div class="hmcts-ui-my-work">
+  <h1 class="govuk-heading-xl">{{ params.heading }}</h1>
+
+  {{ govukButton({
+    text: params.showFilterButton.text,
+    classes: params.showFilterButton.classes,
+    type: params.showFilterButton.type,
+    attributes: params.showFilterButton.attributes
+  }) }}
+
+  {% set tabItems = [] %}
+  {% for section in params.sections %}
+    {% set tableHtml %}
+      {# Visible without JS so each table has a heading; hidden when tabs JS runs. #}
+      <h2 class="govuk-heading-l hmcts-ui-my-work__section-heading">{{ section.label }}</h2>
+      {% if section.table.summaryHtml %}
+        <p class="govuk-body hmcts-ui-my-work__summary">{{ section.table.summaryHtml | safe }}</p>
+      {% endif %}
+      {{ govukTable({
+        caption: section.table.caption,
+        captionClasses: "govuk-visually-hidden",
+        attributes: section.table.attributes,
+        head: section.table.head,
+        rows: section.table.rows
+      }) }}
+      {% if section.table.rows.length == 0 and section.table.emptyMessage %}
+        <p class="govuk-body hmcts-ui-my-work__empty">{{ section.table.emptyMessage }}</p>
+      {% endif %}
+    {% endset %}
+    {% set tabItems = tabItems.concat([{
+      id: section.id,
+      label: section.label,
+      panel: {
+        html: tableHtml
+      }
+    }]) %}
+  {% endfor %}
+
+  {{ govukTabs({
+    items: tabItems
+  }) }}
+</div>

@@ -63,6 +63,7 @@ import {
   buildHeaderModel,
   buildFooterModel,
   buildWorkbasketFiltersModel,
+  buildMyWorkModel,
 } from '@hmcts-cft/cft-ui-component-lib';
 
 const headerModel = buildHeaderModel({
@@ -74,6 +75,7 @@ const headerModel = buildHeaderModel({
 
 const footerModel = buildFooterModel();
 const filtersModel = buildWorkbasketFiltersModel();
+const myWorkModel = buildMyWorkModel();
 ```
 
 ### 4. Render in templates
@@ -82,8 +84,10 @@ const filtersModel = buildWorkbasketFiltersModel();
 {% from "ui-component-lib/xui-header/macro.njk" import hmctsXuiHeader %}
 {% from "ui-component-lib/footer/macro.njk" import hmctsUiFooter %}
 {% from "ui-component-lib/workbasket-filters/macro.njk" import hmctsUiWorkbasketFilters %}
+{% from "ui-component-lib/my-work/macro.njk" import hmctsUiMyWork %}
 
 {{ hmctsXuiHeader(headerModel) }}
+{{ hmctsUiMyWork(myWorkModel) }}
 {{ hmctsUiWorkbasketFilters(filtersModel) }}
 {{ hmctsUiFooter(footerModel) }}
 ```
@@ -93,16 +97,16 @@ const filtersModel = buildWorkbasketFiltersModel();
 `buildHeaderModel(context)` returns a model for `hmctsXuiHeader`, which composes:
 
 1. [`govukSkipLink`](https://design-system.service.gov.uk/components/skip-link/)
-2. [`govukHeader`](https://design-system.service.gov.uk/components/header/)
-3. [`govukServiceNavigation`](https://design-system.service.gov.uk/components/service-navigation/) (role-filtered XUI links, Sign out, 16-digit case reference search via `govukInput` + `govukButton`)
-4. [`govukPhaseBanner`](https://design-system.service.gov.uk/components/phase-banner/) (Beta + feedback link)
+2. [`govukServiceNavigation`](https://design-system.service.gov.uk/components/service-navigation/) (inverse / Manage Cases black bar — **no** `govukHeader` crown). Role-filtered XUI links, with Sign out and 16-digit case reference search (`govukInput` + `govukButton`) in the inline end slot
+3. [`govukPhaseBanner`](https://design-system.service.gov.uk/components/phase-banner/) (Beta + feedback link)
 
 The package owns role-to-theme and role-to-XUI-link policy. Themes only change
-the service name (`Manage Cases` vs `Judicial Case Manager`); branding uses the
-stock GOV.UK crown header. Hosts supply the XUI URL, deployment environment,
-optional feedback URL, and user roles. Logout remains `/logout`. Hosts mark the
-active nav item by setting `current: true` on a `HeaderNavItem` in
-`primaryNav` before rendering (`aria-current="page"`).
+the service name (`Manage Cases` vs `Judicial Case Manager`). Hosts supply the
+XUI URL, deployment environment, optional feedback URL, and user roles. Logout
+remains `/logout`. Hosts mark the active nav item by setting `current: true` on
+a `HeaderNavItem` in `primaryNav` before rendering (`aria-current="page"`).
+Layout chrome for the two-row ExUI arrangement (service name / Sign out, then
+nav / search) lives in `govuk-overrides.css` under `.hmcts-xui-header`.
 
 ### `HeaderContext` input
 
@@ -128,24 +132,28 @@ Themes still resolve from roles for service naming:
 (shape matching the published **with only meta links** fixture:
 `meta.items` plus `contentLicence: null`).
 
-`hmctsUiFooter` is a thin Nunjucks wrapper around that official macro, so hosts
-get byte-identical HTML to calling `govukFooter` directly. Hosts must resolve
-`govuk/components/...` on their Nunjucks search path and load GOV.UK Frontend
-CSS (peer dependency `govuk-frontend@6.6.0`). Prefer compiling that CSS from
-Sass (`@use "govuk-frontend/dist/govuk/index"` or `@use "govuk-frontend"` with
-a bundler that resolves package exports) rather than linking the release
-`govuk-frontend.min.css` — see the local demo SCSS entry and the PCS consumer
-Webpack Sass build. Selective component imports are a later host optimisation
-once you no longer need the full Design System surface.
+`hmctsUiFooter` wraps the official `govukFooter` macro for crown/copyright
+chrome, and supplies meta support links via custom `meta.html` (shared
+new-tab notice plus visually hidden “(opens in new tab)” text). Hosts must
+resolve `govuk/components/...` on their Nunjucks search path and load GOV.UK
+Frontend CSS (peer dependency `govuk-frontend@6.6.0`). Prefer compiling that
+CSS from Sass (`@use "govuk-frontend/dist/govuk/index"` or
+`@use "govuk-frontend"` with a bundler that resolves package exports) rather
+than linking the release `govuk-frontend.min.css` — see the local demo SCSS
+entry and the PCS consumer Webpack Sass build. Selective component imports
+are a later host optimisation once you no longer need the full Design System
+surface.
 
 Pass an XUI base URL when the links should resolve directly to XUI. The meta
 links are Accessibility, Terms and conditions, Cookies, Privacy policy,
 Get help, then Site map (`/sitemap`). Each opens in a new tab with
-`target="_blank"` / `rel="noreferrer noopener"` and includes
-`(opens in new tab)` in the link text per
+`target="_blank"` / `rel="noreferrer noopener"`. Per
 [GOV.UK Design System link guidance](https://design-system.service.gov.uk/styles/links/#opening-links-in-a-new-tab)
-(avoid “new window” wording). Before upgrading consuming services, deploy an
-XUI version with the `/sitemap` page from
+for lots of new-tab links, the footer shows a shared notice (“The following
+links open in a new tab”) and keeps `(opens in new tab)` in each link’s
+accessible name via `govuk-visually-hidden` (not an ARIA-only label, and not
+repeated as visible text on every link). Before upgrading consuming services,
+deploy an XUI version with the `/sitemap` page from
 [EXUI-5193](https://github.com/hmcts/rpx-xui-webapp/pull/5483).
 
 ### `FooterContext` input
@@ -185,6 +193,33 @@ script to toggle the panel `hidden` attribute.
 | `hideButtonText` / `showButtonText` / `applyButtonText` / `resetButtonText` / `backToTopText` | `string` | no | Button label overrides |
 | `backToTopHref` | `string` | no | Back to top href; defaults to `#content` |
 
+## My work
+
+`buildMyWorkModel(context)` returns a model for `hmctsUiMyWork`, which composes:
+
+1. [`govukButton`](https://design-system.service.gov.uk/components/button/) — Show work filter (secondary)
+2. [`govukTabs`](https://design-system.service.gov.uk/components/tabs/) — My tasks / Available tasks / My cases / My access
+3. [`govukTable`](https://design-system.service.gov.uk/components/table/) with MoJ [`sortable table`](https://design-patterns.service.justice.gov.uk/components/sortable-table/) (`data-module="moj-sortable-table"`)
+
+Without JavaScript, GOV.UK tabs show every panel; each panel includes an `h2` section heading so tables remain labelled. With JS enabled, those headings are hidden via `govuk-overrides.css` because the tab list provides the labels.
+
+MoJ styles are **not** the full Design System — compile only
+[`src/styles/moj-sortable-table.scss`](src/styles/moj-sortable-table.scss)
+(demo: `demo/moj.scss` → `demo/public/moj.css`). Hosts that compile that
+entry need peer dependencies `@ministryofjustice/frontend` and `moment`
+installed. Initialise only `SortableTable` from MoJ’s per-component bundle
+(see the demo layout).
+
+### `MyWorkContext` input
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `heading` | `string` | no | Page heading; defaults to `My work` |
+| `showFilterButtonText` | `string` | no | Filter toggle label; defaults to `Show work filter` |
+| `sections` | `MyWorkTab[]` | no | Tab/table definitions; defaults to ExUI-shaped empty/sample sections |
+
+![My work tabs and MoJ sortable table](docs/screenshots/my-work.png)
+
 ## GOV.UK Frontend migration shell and fixture gallery
 
 This package pins `govuk-frontend@6.6.0` as a development dependency and uses
@@ -217,10 +252,11 @@ primary nav:
 My work → Case list → Create case → Find case → Search → **Gallery**
 
 - Shell home / Case list Filters: `http://localhost:3001/cases`
+- My work (tabs + MoJ sortable tables): `http://localhost:3001/work/my-work/list`
 - Gallery: `http://localhost:3001/components`
 
 Stub routes stand in for ExUI screens. **Case list** renders
-`hmctsUiWorkbasketFilters`. **Gallery** renders every non-hidden
+`hmctsUiWorkbasketFilters`. **My work** renders `hmctsUiMyWork`. **Gallery** renders every non-hidden
 fixture through the official GOV.UK Frontend Nunjucks macros, loads
 `govuk-frontend` JavaScript (`initAll`), and namespaces fixture `id`s so
 interactive components (accordion, character count, etc.) work on one page.

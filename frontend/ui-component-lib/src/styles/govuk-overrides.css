@@ -1,12 +1,58 @@
 /* Hosts must load this file after GOV.UK Frontend CSS. */
 
-.hmcts-xui-header__end {
-  align-items: flex-end;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 15px;
-  justify-content: flex-end;
-  margin-left: auto;
+/*
+ * Manage Cases header: black service navigation (not the blue inverse brand),
+ * two-row ExUI layout — service name + Sign out on row 1, nav + search on row 2.
+ */
+.hmcts-xui-header.govuk-service-navigation--inverse {
+  background-color: #0b0c0c;
+}
+
+/* White bottom edge sits flush on the Beta banner. */
+.hmcts-xui-header.govuk-service-navigation--inverse .govuk-width-container {
+  border-top-color: #0b0c0c;
+  border-bottom-color: #ffffff;
+}
+
+.hmcts-xui-header .govuk-service-navigation__inlining-container {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 15px;
+  align-items: center;
+}
+
+.hmcts-xui-header .govuk-service-navigation__container {
+  display: contents;
+}
+
+.hmcts-xui-header .govuk-service-navigation__service-name {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+}
+
+.hmcts-xui-header .govuk-service-navigation__wrapper {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: end;
+}
+
+.hmcts-xui-header .hmcts-xui-header__end {
+  display: contents;
+}
+
+.hmcts-xui-header .hmcts-xui-header__account {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  align-self: center;
+}
+
+.hmcts-xui-header .hmcts-xui-header__case-reference-search {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
+  align-self: end;
 }
 
 .hmcts-xui-header__account-list {
@@ -20,15 +66,35 @@
   margin: 0;
 }
 
+/* Prefer govuk-link--inverse; reinforce against default blue link styles. */
+.hmcts-xui-header__account-link:link,
+.hmcts-xui-header__account-link:visited,
+.hmcts-xui-header__account-link:hover {
+  color: #ffffff;
+}
+
+.hmcts-xui-header__account-link:focus {
+  color: #0b0c0c;
+}
+
+/*
+ * Pad only under the search/Find controls. Nav stays align-self:end on the
+ * same grid row so its active underline sits on the white bottom border.
+ */
 .hmcts-xui-header__case-reference-search {
   align-items: flex-end;
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+  padding-bottom: 15px;
 }
 
 .hmcts-xui-header__case-reference-search .govuk-form-group {
   margin-bottom: 0;
+}
+
+.hmcts-xui-header__case-reference-search .govuk-label {
+  color: #ffffff;
 }
 
 .hmcts-xui-header__case-reference-search .govuk-button {
@@ -63,4 +129,17 @@
 
 .hmcts-ui-workbasket-filters__footer {
   margin-top: 15px;
+}
+
+.hmcts-ui-my-work__summary {
+  margin-bottom: 15px;
+}
+
+.hmcts-ui-my-work__empty {
+  margin-top: 15px;
+}
+
+/* Tab labels replace these headings when GOV.UK tabs JS is active. */
+.js-enabled .hmcts-ui-my-work__section-heading {
+  display: none;
 }

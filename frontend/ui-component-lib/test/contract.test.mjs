@@ -20,7 +20,12 @@ const nunjucksEnvironment = nunjucks.configure(
   ],
   { autoescape: true }
 );
-const { buildFooterModel, buildHeaderModel, buildWorkbasketFiltersModel } = packageApi;
+const {
+  buildFooterModel,
+  buildHeaderModel,
+  buildMyWorkModel,
+  buildWorkbasketFiltersModel
+} = packageApi;
 
 function buildHeader(roles, overrides = {}) {
   return buildHeaderModel({
@@ -59,13 +64,6 @@ function renderGovukFooter(model) {
   );
 }
 
-function renderGovukHeader(params) {
-  return nunjucksEnvironment.renderString(
-    '{% from "govuk/components/header/macro.njk" import govukHeader %}{{ govukHeader(params) }}',
-    { params }
-  );
-}
-
 function renderGovukPhaseBanner(params) {
   return nunjucksEnvironment.renderString(
     '{% from "govuk/components/phase-banner/macro.njk" import govukPhaseBanner %}{{ govukPhaseBanner(params) }}',
@@ -76,6 +74,13 @@ function renderGovukPhaseBanner(params) {
 function renderWorkbasketFilters(model) {
   return nunjucksEnvironment.renderString(
     '{% from "workbasket-filters/macro.njk" import hmctsUiWorkbasketFilters %}{{ hmctsUiWorkbasketFilters(model) }}',
+    { model }
+  );
+}
+
+function renderMyWork(model) {
+  return nunjucksEnvironment.renderString(
+    '{% from "my-work/macro.njk" import hmctsUiMyWork %}{{ hmctsUiMyWork(model) }}',
     { model }
   );
 }
@@ -94,10 +99,15 @@ function renderGovukRadios(params) {
   );
 }
 
-test('exports only the three model builders at runtime', () => {
+test('exports only the four model builders at runtime', () => {
   assert.deepEqual(
     Object.keys(packageApi).sort(),
-    ['buildFooterModel', 'buildHeaderModel', 'buildWorkbasketFiltersModel']
+    [
+      'buildFooterModel',
+      'buildHeaderModel',
+      'buildMyWorkModel',
+      'buildWorkbasketFiltersModel'
+    ]
   );
 });
 
@@ -106,7 +116,12 @@ test('provides the same reduced CommonJS API', () => {
 
   assert.deepEqual(
     Object.keys(commonJsApi).sort(),
-    ['buildFooterModel', 'buildHeaderModel', 'buildWorkbasketFiltersModel']
+    [
+      'buildFooterModel',
+      'buildHeaderModel',
+      'buildMyWorkModel',
+      'buildWorkbasketFiltersModel'
+    ]
   );
 });
 
@@ -314,15 +329,18 @@ test('rejects non-HTTP XUI base URLs', () => {
   );
 });
 
-test('renders GOV.UK header chrome with service navigation and search', () => {
+test('renders Manage Cases chrome with inverse service navigation and search', () => {
   const html = renderHeader(buildHeader(['pui-case-manager']));
 
   assert.doesNotMatch(html, /shadowrootmode/);
+  assert.doesNotMatch(html, /class="govuk-header/);
+  assert.doesNotMatch(html, /govuk-header__logo|govuk-logotype/);
   assert.match(html, /class="govuk-skip-link"/);
-  assert.match(html, /class="govuk-header/);
-  assert.match(html, /govuk-service-navigation/);
+  assert.match(html, /govuk-service-navigation--inverse/);
+  assert.match(html, /hmcts-xui-header/);
   assert.match(html, /govuk-phase-banner/);
   assert.match(html, /hmcts-xui-header__case-reference-search/);
+  assert.match(html, /hmcts-xui-header__account/);
   assert.match(html, /class="[^"]*govuk-input/);
   assert.match(html, /class="[^"]*govuk-button/);
   assert.match(html, />\s*Find\s*</);
@@ -330,11 +348,6 @@ test('renders GOV.UK header chrome with service navigation and search', () => {
   assert.doesNotMatch(html, /href="#"/);
   assert.equal(
     (html.match(/aria-label="Menu"|govuk-service-navigation__wrapper/g) ?? []).length > 0,
-    true
-  );
-  assert.equal(
-    (html.match(/<nav\b[^>]*govuk-service-navigation/g) ?? []).length
-      + (html.match(/govuk-service-navigation__wrapper/g) ?? []).length > 0,
     true
   );
 });
@@ -382,7 +395,8 @@ test('omits sign out for signed-out users but keeps chrome', () => {
   const html = renderHeader(buildHeader([]));
 
   assert.doesNotMatch(html, /href="\/logout"/);
-  assert.match(html, /govuk-header/);
+  assert.doesNotMatch(html, /hmcts-xui-header__account/);
+  assert.match(html, /govuk-service-navigation--inverse/);
   assert.match(html, /govuk-phase-banner/);
   assert.match(html, /hmcts-xui-header__case-reference-search/);
 });
@@ -403,15 +417,6 @@ test('marks the host-selected primary nav item as the current page', () => {
   assert.doesNotMatch(html, /href="\/cases"[^>]*aria-current/);
 });
 
-test('govukHeader params render byte-identical to official macro', () => {
-  const model = buildHeader(['caseworker-civil']);
-  const composed = renderHeader(model);
-  const official = renderGovukHeader(model.header);
-
-  assert.equal(composed.includes(official.trim()), true);
-  assert.equal(official, renderGovukHeader({ homepageUrl: model.header.homepageUrl }));
-});
-
 test('phase banner params render byte-identical to official macro', () => {
   const model = buildHeader(['caseworker-civil']);
   const composed = renderHeader(model);
@@ -420,12 +425,15 @@ test('phase banner params render byte-identical to official macro', () => {
   assert.equal(composed.includes(official.trim()), true);
 });
 
-test('footer HTML is byte-identical to official govukFooter output', () => {
+test('footer uses official govukFooter chrome with GDS new-tab link pattern', () => {
   const model = buildFooterModel({
     xuiBaseUrl: 'https://manage-case.example'
   });
+  const html = renderFooter(model);
 
-  assert.equal(renderFooter(model), renderGovukFooter(model));
+  assert.match(html, /class="govuk-footer"/);
+  assert.match(html, /govuk-footer__crown|govuk-footer__copyright-logo/);
+  assert.notEqual(html, renderGovukFooter(model));
 });
 
 test('renders no client-side language action in the footer', () => {
@@ -437,12 +445,14 @@ test('renders no client-side language action in the footer', () => {
   assert.match(html, /class="govuk-footer"/);
   assert.match(html, /href="https:\/\/manage-case\.example\/accessibility"/);
   assert.match(html, /target="_blank" rel="noreferrer noopener"/);
+  assert.match(html, /The following links open in a new tab/);
   assert.match(
     html,
-    /Accessibility \(opens in new tab\)/
+    /Accessibility<span class="govuk-visually-hidden"> \(opens in new tab\)<\/span>/
   );
   assert.doesNotMatch(html, /Open Government Licence/);
   assert.doesNotMatch(html, /Opens in a new window/i);
+  assert.doesNotMatch(html, /Accessibility \(opens in new tab\)(?!<span)/);
 });
 
 test('renders Site map after Get help with a GDS new-tab warning', () => {
@@ -455,9 +465,9 @@ test('renders Site map after Get help with a GDS new-tab warning', () => {
     const siteMapIndex = links.findIndex((link) => link.includes(`href="${href}"`));
 
     assert.ok(siteMapIndex > 0);
-    assert.match(links[siteMapIndex - 1], /Get help \(opens in new tab\)/);
+    assert.match(links[siteMapIndex - 1], /Get help<span class="govuk-visually-hidden"> \(opens in new tab\)<\/span>/);
     assert.match(links[siteMapIndex], /target="_blank" rel="noreferrer noopener"/);
-    assert.match(links[siteMapIndex], /Site map \(opens in new tab\)/);
+    assert.match(links[siteMapIndex], /Site map<span class="govuk-visually-hidden"> \(opens in new tab\)<\/span>/);
   }
 });
 
@@ -474,8 +484,66 @@ test('keeps header overrides out of the global package stylesheet', async () => 
   assert.doesNotMatch(globalCss, /hmcts-ui-workbasket-filters/);
   assert.doesNotMatch(shadowCss, /\.xui-header\s*\{/);
   assert.match(overridesCss, /\.hmcts-xui-header__case-reference-search/);
-  assert.match(overridesCss, /\.hmcts-xui-header__end/);
+  assert.match(overridesCss, /\.hmcts-xui-header\.govuk-service-navigation--inverse/);
   assert.match(overridesCss, /\.hmcts-ui-workbasket-filters__panel/);
+  assert.match(overridesCss, /\.hmcts-ui-my-work__section-heading/);
+});
+
+test('renders My work with GOV.UK tabs and MoJ sortable tables', () => {
+  const model = buildMyWorkModel();
+  const html = renderMyWork(model);
+
+  assert.match(html, /class="hmcts-ui-my-work"/);
+  assert.match(html, />\s*My work\s*</);
+  assert.match(html, /Show work filter/);
+  assert.match(html, /data-module="govuk-tabs"/);
+  assert.match(html, /My tasks/);
+  assert.match(html, /Available tasks/);
+  assert.match(html, /My cases/);
+  assert.match(html, /My access/);
+  assert.match(html, /hmcts-ui-my-work__section-heading/);
+  assert.match(html, /data-module="moj-sortable-table"/);
+  assert.match(html, /aria-sort="none"/);
+  assert.match(html, /class="[^"]*govuk-table/);
+  assert.match(html, /You have no assigned cases/);
+  assert.match(html, /Cases you have been granted access to are displayed here/);
+  assert.match(html, /There are no available tasks/);
+  assert.match(html, /Smith &amp; Jones|Smith & Jones/);
+});
+
+test('My work progressive enhancement keeps section headings for no-JS', () => {
+  const html = renderMyWork(buildMyWorkModel());
+
+  assert.match(html, /class="govuk-heading-l hmcts-ui-my-work__section-heading">My tasks</);
+  assert.match(html, /class="govuk-heading-l hmcts-ui-my-work__section-heading">Available tasks</);
+  assert.match(html, /class="govuk-heading-l hmcts-ui-my-work__section-heading">My cases</);
+  assert.match(html, /class="govuk-heading-l hmcts-ui-my-work__section-heading">My access</);
+});
+
+test('My work honours heading and section overrides', () => {
+  const model = buildMyWorkModel({
+    heading: 'Work queue',
+    showFilterButtonText: 'Show filters',
+    sections: [
+      {
+        id: 'only-tab',
+        label: 'Only tab',
+        table: {
+          caption: 'Only tab',
+          attributes: { 'data-module': 'moj-sortable-table' },
+          head: [{ text: 'Name', attributes: { 'aria-sort': 'none' } }],
+          rows: [[{ text: 'Alpha' }]]
+        }
+      }
+    ]
+  });
+  const html = renderMyWork(model);
+
+  assert.match(html, />\s*Work queue\s*</);
+  assert.match(html, /Show filters/);
+  assert.match(html, /Only tab/);
+  assert.match(html, />\s*Alpha\s*</);
+  assert.doesNotMatch(html, /My tasks/);
 });
 
 test('renders workbasket filters from official GOV.UK macros', () => {

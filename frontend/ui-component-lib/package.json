@@ -17,7 +17,7 @@
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && node ./scripts/prepare-cjs.mjs",
-    "build:demo-styles": "sass --load-path=node_modules demo/application.scss demo/public/application.css --no-source-map",
+    "build:demo-styles": "sass --load-path=node_modules --pkg-importer=node demo/application.scss demo/public/application.css --no-source-map && sass --load-path=node_modules --pkg-importer=node demo/moj.scss demo/public/moj.css --no-source-map",
     "start": "npm run build && npm run build:demo-styles && node demo/server.mjs",
     "lint": "oxlint --deny-warnings",
     "lint:fix": "oxlint --fix --deny-warnings",
@@ -47,24 +47,35 @@
       "import": "./dist/filters/index.js",
       "require": "./dist/cjs/filters/index.js"
     },
+    "./my-work": {
+      "types": "./dist/my-work/index.d.ts",
+      "import": "./dist/my-work/index.js",
+      "require": "./dist/cjs/my-work/index.js"
+    },
     "./nunjucks/xui-header/macro.njk": "./src/nunjucks/xui-header/macro.njk",
     "./nunjucks/footer/macro.njk": "./src/nunjucks/footer/macro.njk",
     "./nunjucks/workbasket-filters/macro.njk": "./src/nunjucks/workbasket-filters/macro.njk",
+    "./nunjucks/my-work/macro.njk": "./src/nunjucks/my-work/macro.njk",
     "./styles/ui-component-lib.css": "./src/styles/ui-component-lib.css",
     "./styles/govuk-overrides.css": "./src/styles/govuk-overrides.css",
-    "./styles/xui-header.css": "./src/styles/xui-header-shadow.css"
+    "./styles/xui-header.css": "./src/styles/xui-header-shadow.css",
+    "./styles/moj-sortable-table.scss": "./src/styles/moj-sortable-table.scss"
   },
   "publishConfig": {
     "registry": "https://pkgs.dev.azure.com/hmcts/Artifacts/_packaging/hmcts-lib/npm/registry/"
   },
   "peerDependencies": {
+    "@ministryofjustice/frontend": "^13.0.0",
     "govuk-frontend": "6.6.0",
+    "moment": "^2.31.0",
     "nunjucks": ">=3"
   },
   "devDependencies": {
+    "@ministryofjustice/frontend": "^13.0.0",
     "c8": "^12.0.0",
     "express": "^5.1.0",
     "govuk-frontend": "6.6.0",
+    "moment": "^2.31.0",
     "nunjucks": "^3.2.4",
     "oxlint": "^1.97.0",
     "sass-embedded": "1.108.2",
@@ -75,4 +86,3 @@
     "minimatch": "^11.0.8"
   }
 }
-
