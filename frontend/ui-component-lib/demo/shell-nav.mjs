@@ -28,9 +28,9 @@ export const SHELL_ROUTES = [
   },
   {
     path: '/cases/case-filter',
-    pageTitle: 'Create case',
-    heading: 'Create case',
-    body: 'Placeholder for the ExUI Create case screen.'
+    pageTitle: 'Create Case',
+    heading: 'Create Case',
+    body: 'Create Case with dependent Jurisdiction, Case type, and Event selects.'
   },
   {
     path: '/cases/case-search',

@@ -64,6 +64,7 @@ import {
   buildFooterModel,
   buildWorkbasketFiltersModel,
   buildMyWorkModel,
+  buildCreateCaseModel,
 } from '@hmcts-cft/cft-ui-component-lib';
 
 const headerModel = buildHeaderModel({
@@ -76,6 +77,9 @@ const headerModel = buildHeaderModel({
 const footerModel = buildFooterModel();
 const filtersModel = buildWorkbasketFiltersModel();
 const myWorkModel = buildMyWorkModel();
+const createCaseModel = buildCreateCaseModel({
+  jurisdictionValue: 'DIVORCE'
+});
 ```
 
 ### 4. Render in templates
@@ -85,10 +89,12 @@ const myWorkModel = buildMyWorkModel();
 {% from "ui-component-lib/footer/macro.njk" import hmctsUiFooter %}
 {% from "ui-component-lib/workbasket-filters/macro.njk" import hmctsUiWorkbasketFilters %}
 {% from "ui-component-lib/my-work/macro.njk" import hmctsUiMyWork %}
+{% from "ui-component-lib/create-case/macro.njk" import hmctsUiCreateCase %}
 
 {{ hmctsXuiHeader(headerModel) }}
 {{ hmctsUiMyWork(myWorkModel) }}
 {{ hmctsUiWorkbasketFilters(filtersModel) }}
+{{ hmctsUiCreateCase(createCaseModel) }}
 {{ hmctsUiFooter(footerModel) }}
 ```
 
@@ -220,6 +226,36 @@ installed. Initialise only `SortableTable` from MoJ’s per-component bundle
 
 ![My work tabs and MoJ sortable table](docs/screenshots/my-work.png)
 
+## Create Case
+
+`buildCreateCaseModel(context)` returns a model for `hmctsUiCreateCase`, which
+composes:
+
+1. [`govukSelect`](https://design-system.service.gov.uk/components/select/) —
+   Jurisdiction, Case type, Event
+2. [`govukButton`](https://design-system.service.gov.uk/components/button/) —
+   Start
+
+The default mock cascade mirrors the ExUI Create case filter: Case type stays
+disabled until a jurisdiction is chosen; Event stays disabled until a case type
+is chosen. The model also embeds JSON cascade maps so hosts (or the local demo)
+can refresh dependent options in the browser without changing header/footer
+chrome.
+
+### `CreateCaseContext` input
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `heading` | `string` | no | Page heading; defaults to `Create Case` |
+| `form.method` / `form.action` | `string` | no | Form method/action; defaults to `get` `/cases/case-filter` |
+| `startButtonText` | `string` | no | Primary button label; defaults to `Start` |
+| `placeholderText` | `string` | no | Empty option label; defaults to `--Select a value--` |
+| `jurisdictionValue` / `caseTypeValue` / `eventValue` | `string` | no | Selected values; drive enabled/disabled state |
+| `jurisdictions` | `CreateCaseSelectItem[]` | no | Top-level jurisdiction options |
+| `caseTypesByJurisdiction` / `eventsByCaseType` | `Record<string, CreateCaseSelectItem[]>` | no | Dependent option maps |
+
+![Create Case dependent selects](docs/screenshots/create-case.png)
+
 ## GOV.UK Frontend migration shell and fixture gallery
 
 This package pins `govuk-frontend@6.6.0` as a development dependency and uses
@@ -253,10 +289,12 @@ My work → Case list → Create case → Find case → Search → **Gallery**
 
 - Shell home / Case list Filters: `http://localhost:3001/cases`
 - My work (tabs + MoJ sortable tables): `http://localhost:3001/work/my-work/list`
+- Create Case (dependent selects): `http://localhost:3001/cases/case-filter`
 - Gallery: `http://localhost:3001/components`
 
 Stub routes stand in for ExUI screens. **Case list** renders
-`hmctsUiWorkbasketFilters`. **My work** renders `hmctsUiMyWork`. **Gallery** renders every non-hidden
+`hmctsUiWorkbasketFilters`. **My work** renders `hmctsUiMyWork`. **Create Case**
+renders `hmctsUiCreateCase`. **Gallery** renders every non-hidden
 fixture through the official GOV.UK Frontend Nunjucks macros, loads
 `govuk-frontend` JavaScript (`initAll`), and namespaces fixture `id`s so
 interactive components (accordion, character count, etc.) work on one page.

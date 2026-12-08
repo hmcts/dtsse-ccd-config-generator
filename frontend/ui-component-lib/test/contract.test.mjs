@@ -21,6 +21,7 @@ const nunjucksEnvironment = nunjucks.configure(
   { autoescape: true }
 );
 const {
+  buildCreateCaseModel,
   buildFooterModel,
   buildHeaderModel,
   buildMyWorkModel,
@@ -85,6 +86,13 @@ function renderMyWork(model) {
   );
 }
 
+function renderCreateCase(model) {
+  return nunjucksEnvironment.renderString(
+    '{% from "create-case/macro.njk" import hmctsUiCreateCase %}{{ hmctsUiCreateCase(model) }}',
+    { model }
+  );
+}
+
 function renderGovukSelect(params) {
   return nunjucksEnvironment.renderString(
     '{% from "govuk/components/select/macro.njk" import govukSelect %}{{ govukSelect(params) }}',
@@ -99,10 +107,11 @@ function renderGovukRadios(params) {
   );
 }
 
-test('exports only the four model builders at runtime', () => {
+test('exports only the five model builders at runtime', () => {
   assert.deepEqual(
     Object.keys(packageApi).sort(),
     [
+      'buildCreateCaseModel',
       'buildFooterModel',
       'buildHeaderModel',
       'buildMyWorkModel',
@@ -117,6 +126,7 @@ test('provides the same reduced CommonJS API', () => {
   assert.deepEqual(
     Object.keys(commonJsApi).sort(),
     [
+      'buildCreateCaseModel',
       'buildFooterModel',
       'buildHeaderModel',
       'buildMyWorkModel',
@@ -640,4 +650,113 @@ test('workbasket filters honour visibility and copy overrides', () => {
   assert.match(html, /action="\/search"/);
   assert.match(html, /aria-expanded="false"/);
   assert.match(html, /id="case-filters"[^>]*hidden/);
+});
+
+test('renders Create Case from official GOV.UK macros with dependent disabled selects', () => {
+  const model = buildCreateCaseModel({
+    jurisdictionValue: 'DIVORCE'
+  });
+  const html = renderCreateCase(model);
+
+  assert.match(html, /class="hmcts-ui-create-case"/);
+  assert.match(html, /data-module="hmcts-ui-create-case"/);
+  assert.match(html, /class="govuk-heading-l">\s*Create Case\s*</);
+  assert.match(html, /name="jurisdiction"/);
+  assert.match(html, /name="case-type"/);
+  assert.match(html, /name="event"/);
+  assert.match(html, /Family Divorce/);
+  assert.match(html, /Simple e2e case type/);
+  assert.match(html, /--Select a value--/);
+  assert.match(html, />\s*Start\s*</);
+  assert.match(html, /data-create-case-field="jurisdiction"/);
+  assert.match(html, /data-create-case-field="case-type"/);
+  assert.match(html, /data-create-case-field="event"/);
+  assert.match(html, /data-create-case-cascade/);
+  assert.match(html, /data-create-case-placeholder/);
+
+  // Jurisdiction chosen → Case type enabled; Event still disabled.
+  assert.equal(model.caseType.disabled, undefined);
+  assert.equal(model.event.disabled, true);
+  assert.match(html, /id="create-case-event"[^>]*\sdisabled/);
+  assert.doesNotMatch(html, /id="create-case-case-type"[^>]*\sdisabled/);
+});
+
+test('Create Case disables Case type and Event when no jurisdiction is selected', () => {
+  const model = buildCreateCaseModel();
+  const html = renderCreateCase(model);
+
+  assert.equal(model.caseType.disabled, true);
+  assert.equal(model.event.disabled, true);
+  assert.equal(model.caseType.items.length, 1);
+  assert.equal(model.caseType.items[0].text, '--Select a value--');
+  assert.match(html, /id="create-case-case-type"[^>]*\sdisabled/);
+  assert.match(html, /id="create-case-event"[^>]*\sdisabled/);
+});
+
+test('Create Case enables Event once Case type is selected', () => {
+  const model = buildCreateCaseModel({
+    jurisdictionValue: 'DIVORCE',
+    caseTypeValue: 'SIMPLE_E2E'
+  });
+  const html = renderCreateCase(model);
+
+  assert.equal(model.caseType.disabled, undefined);
+  assert.equal(model.event.disabled, undefined);
+  assert.match(html, /Create case/);
+  assert.match(html, /Create draft/);
+  assert.doesNotMatch(html, /id="create-case-event"[^>]*\sdisabled/);
+  assert.match(
+    html,
+    /selected>\s*Simple e2e case type\s*</
+  );
+});
+
+test('Create Case select fields match official macros byte-for-byte', () => {
+  const model = buildCreateCaseModel({
+    jurisdictionValue: 'DIVORCE',
+    caseTypeValue: 'SIMPLE_E2E',
+    eventValue: 'createCase'
+  });
+  const html = renderCreateCase(model);
+
+  assert.ok(html.includes(renderGovukSelect(model.jurisdiction).trim()));
+  assert.ok(html.includes(renderGovukSelect(model.caseType).trim()));
+  assert.ok(html.includes(renderGovukSelect(model.event).trim()));
+});
+
+test('Create Case honours heading, form, copy, and cascade overrides', () => {
+  const model = buildCreateCaseModel({
+    heading: 'Start a case',
+    startButtonText: 'Continue',
+    placeholderText: 'Choose…',
+    form: { method: 'post', action: '/create' },
+    jurisdictionId: 'jur',
+    caseTypeId: 'ct',
+    eventId: 'ev',
+    jurisdictions: [{ value: 'X', text: 'Example' }],
+    caseTypesByJurisdiction: {
+      X: [{ value: 'Y', text: 'Example type' }]
+    },
+    eventsByCaseType: {
+      Y: [{ value: 'Z', text: 'Example event' }]
+    },
+    jurisdictionValue: 'X',
+    caseTypeValue: 'Y',
+    eventValue: 'Z'
+  });
+  const html = renderCreateCase(model);
+
+  assert.match(html, /class="govuk-heading-l">\s*Start a case\s*</);
+  assert.match(html, /method="post"/);
+  assert.match(html, /action="\/create"/);
+  assert.match(html, />\s*Continue\s*</);
+  assert.match(html, /Choose…/);
+  assert.match(html, /id="jur"/);
+  assert.match(html, /id="ct"/);
+  assert.match(html, /id="ev"/);
+  assert.match(html, /Example type/);
+  assert.match(html, /Example event/);
+  assert.deepEqual(model.cascade.caseTypesByJurisdiction.X, [
+    { value: 'Y', text: 'Example type' }
+  ]);
 });
