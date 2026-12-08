@@ -1,4 +1,5 @@
 export type HeaderThemeKey = 'judicial' | 'myhmcts' | 'default';
+/** @deprecated Crown logos are unused; kept only for transitional type imports. */
 export type HeaderLogo = 'judicial' | 'myhmcts' | 'none';
 export type HeaderNavAlign = 'left' | 'right';
 export type HeaderEnvironment = 'prod' | 'aat';
@@ -6,7 +7,6 @@ export type HeaderEnvironment = 'prod' | 'aat';
 export type HeaderThemeConfig = {
   rolePattern: string;
   key: HeaderThemeKey;
-  logo: HeaderLogo;
   title: {
     text: string;
     href: string;
@@ -58,11 +58,6 @@ export type HeaderCaseReferenceSearch = {
   };
 };
 
-/** Params passed through to official `govukHeader`. */
-export type HeaderGovukHeader = {
-  homepageUrl: string;
-};
-
 /** Params passed through to official `govukServiceNavigation`. */
 export type HeaderServiceNavigation = {
   serviceName: string;
@@ -75,7 +70,6 @@ export type HeaderModel = {
   assetsPath: string;
   theme: {
     key: HeaderThemeKey;
-    logo: HeaderLogo;
   };
   title: {
     text: string;
@@ -93,8 +87,6 @@ export type HeaderModel = {
     leftItems: HeaderNavItem[];
     rightItems: HeaderNavItem[];
   };
-  /** Official `govukHeader` params. */
-  header: HeaderGovukHeader;
   /** Official `govukServiceNavigation` params (nav items flattened). */
   serviceNavigation: HeaderServiceNavigation;
   phaseBanner: HeaderPhaseBanner;
@@ -102,7 +94,15 @@ export type HeaderModel = {
 };
 
 export type HeaderContext = {
-  xuiBaseUrl: string;
+  /**
+   * Preferred app base URL: absolute `http(s)` or a site-relative path (`/`, `/manage-cases/`).
+   * Omit (or leave blank) for relative `/` — suitable for non-ExUI Nunjucks hosts.
+   */
+  baseUrl?: string;
+  /**
+   * @deprecated Use {@link HeaderContext.baseUrl}. Still accepted as an alias.
+   */
+  xuiBaseUrl?: string;
   environment?: HeaderEnvironment;
   /** Host feedback URL used in the phase banner; defaults to `/feedback`. */
   feedbackUrl?: string;

@@ -4,7 +4,6 @@ export type {
   HeaderCaseReferenceSearch,
   HeaderContext,
   HeaderEnvironment,
-  HeaderGovukHeader,
   HeaderLogo,
   HeaderModel,
   HeaderNavItem,

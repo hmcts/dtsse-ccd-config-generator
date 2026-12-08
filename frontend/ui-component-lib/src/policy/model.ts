@@ -15,7 +15,7 @@ import {
 } from './navigation.js';
 import { resolveMenuConfig, selectMenuItems } from './menu-config.js';
 import { resolveTheme } from './theme.js';
-import { normaliseRequiredBaseUrl, resolveUrl } from '../urls.js';
+import { resolveContextBaseUrl, resolveUrl } from '../urls.js';
 import type {
   HeaderCaseReferenceSearch,
   HeaderContext,
@@ -24,8 +24,9 @@ import type {
 } from './types.js';
 
 export function buildHeaderModel(context: HeaderContext): HeaderModel {
-  const xuiBaseUrl = normaliseRequiredBaseUrl(
-    context.xuiBaseUrl,
+  const baseUrl = resolveContextBaseUrl(
+    context,
+    'HeaderContext.baseUrl',
     'HeaderContext.xuiBaseUrl'
   );
   const theme = resolveTheme(context);
@@ -36,16 +37,15 @@ export function buildHeaderModel(context: HeaderContext): HeaderModel {
     : [];
   navItems = filterNavItems(navItems, context.user.roles);
   const { leftItems, rightItems } = splitNavItems(navItems);
-  const resolvedLeft = resolveNavItems(leftItems, xuiBaseUrl);
-  const resolvedRight = resolveNavItems(rightItems, xuiBaseUrl);
-  const title = resolveTitle(theme.title, xuiBaseUrl);
+  const resolvedLeft = resolveNavItems(leftItems, baseUrl);
+  const resolvedRight = resolveNavItems(rightItems, baseUrl);
+  const title = resolveTitle(theme.title, baseUrl);
   const navigation = [...resolvedLeft, ...resolvedRight];
 
   return {
     assetsPath: DEFAULT_ASSETS_PATH,
     theme: {
-      key: theme.key,
-      logo: theme.logo
+      key: theme.key
     },
     title,
     skipLink: {
@@ -59,16 +59,13 @@ export function buildHeaderModel(context: HeaderContext): HeaderModel {
       leftItems: resolvedLeft,
       rightItems: resolvedRight
     },
-    header: {
-      homepageUrl: title.href
-    },
     serviceNavigation: {
       serviceName: title.text,
       serviceUrl: title.href,
       navigation
     },
     phaseBanner: buildPhaseBanner(context.feedbackUrl),
-    caseReferenceSearch: buildCaseReferenceSearch(xuiBaseUrl)
+    caseReferenceSearch: buildCaseReferenceSearch(baseUrl)
   };
 }
 
@@ -101,9 +98,9 @@ function escapeHtmlAttribute(value: string): string {
     .replaceAll('>', '&gt;');
 }
 
-function buildCaseReferenceSearch(xuiBaseUrl: string): HeaderCaseReferenceSearch {
+function buildCaseReferenceSearch(baseUrl: string): HeaderCaseReferenceSearch {
   return {
-    action: resolveUrl(xuiBaseUrl, DEFAULT_CASE_REFERENCE_SEARCH_PATH),
+    action: resolveUrl(baseUrl, DEFAULT_CASE_REFERENCE_SEARCH_PATH),
     method: DEFAULT_CASE_REFERENCE_SEARCH.method,
     input: {
       id: DEFAULT_CASE_REFERENCE_SEARCH.input.id,
@@ -119,9 +116,9 @@ function buildCaseReferenceSearch(xuiBaseUrl: string): HeaderCaseReferenceSearch
   };
 }
 
-function resolveTitle(title: HeaderModel['title'], xuiBaseUrl: string): HeaderModel['title'] {
+function resolveTitle(title: HeaderModel['title'], baseUrl: string): HeaderModel['title'] {
   return {
     ...title,
-    href: resolveUrl(xuiBaseUrl, title.href)
+    href: resolveUrl(baseUrl, title.href)
   };
 }

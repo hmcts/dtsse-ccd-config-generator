@@ -39,7 +39,6 @@ export const DEFAULT_THEME_CONFIGS: HeaderThemeConfig[] = [
   {
     rolePattern: '(judge)|(judiciary)|(panelmember)',
     key: 'judicial',
-    logo: 'judicial',
     title: {
       text: 'Judicial Case Manager',
       href: '/'
@@ -48,7 +47,6 @@ export const DEFAULT_THEME_CONFIGS: HeaderThemeConfig[] = [
   {
     rolePattern: 'pui-case-manager',
     key: 'myhmcts',
-    logo: 'myhmcts',
     title: {
       text: 'Manage Cases',
       href: '/'
@@ -57,7 +55,6 @@ export const DEFAULT_THEME_CONFIGS: HeaderThemeConfig[] = [
   {
     rolePattern: '.+',
     key: 'default',
-    logo: 'none',
     title: {
       text: 'Manage Cases',
       href: '/'

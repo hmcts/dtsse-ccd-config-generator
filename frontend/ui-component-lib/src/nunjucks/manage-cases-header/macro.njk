@@ -1,0 +1,6 @@
+{# Preferred alias for hmctsXuiHeader — same Manage Cases chrome, host-portable name. #}
+{% from "../xui-header/macro.njk" import hmctsXuiHeader %}
+
+{% macro hmctsManageCasesHeader(params) %}
+{{- hmctsXuiHeader(params) -}}
+{% endmacro %}

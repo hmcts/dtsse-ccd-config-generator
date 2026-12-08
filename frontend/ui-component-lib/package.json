@@ -63,6 +63,7 @@
       "require": "./dist/cjs/create-case/index.js"
     },
     "./nunjucks/xui-header/macro.njk": "./src/nunjucks/xui-header/macro.njk",
+    "./nunjucks/manage-cases-header/macro.njk": "./src/nunjucks/manage-cases-header/macro.njk",
     "./nunjucks/footer/macro.njk": "./src/nunjucks/footer/macro.njk",
     "./nunjucks/workbasket-filters/macro.njk": "./src/nunjucks/workbasket-filters/macro.njk",
     "./nunjucks/filters-results-page/macro.njk": "./src/nunjucks/filters-results-page/macro.njk",

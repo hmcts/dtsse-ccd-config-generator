@@ -18,7 +18,9 @@ import {
 } from '../dist/policy/navigation.js';
 import { resolveTheme } from '../dist/policy/theme.js';
 import {
+  normaliseBaseUrl,
   normaliseRequiredBaseUrl,
+  resolveContextBaseUrl,
   resolveUrl
 } from '../dist/urls.js';
 import { buildHeaderModel } from '../dist/policy/model.js';
@@ -55,6 +57,48 @@ test('normaliseRequiredBaseUrl appends a trailing slash when missing', () => {
   );
 });
 
+test('normaliseBaseUrl accepts omitted, relative, and absolute bases', () => {
+  assert.equal(normaliseBaseUrl(undefined, 'HeaderContext.baseUrl'), '/');
+  assert.equal(normaliseBaseUrl('  ', 'HeaderContext.baseUrl'), '/');
+  assert.equal(normaliseBaseUrl('/manage-cases', 'HeaderContext.baseUrl'), '/manage-cases/');
+  assert.equal(normaliseBaseUrl('/manage-cases/', 'HeaderContext.baseUrl'), '/manage-cases/');
+  assert.equal(
+    normaliseBaseUrl('https://manage-case.example/xui', 'HeaderContext.baseUrl'),
+    'https://manage-case.example/xui/'
+  );
+  assert.throws(
+    () => normaliseBaseUrl('not a url', 'HeaderContext.baseUrl'),
+    /absolute http\(s\) URL or a site-relative path/
+  );
+  assert.throws(
+    () => normaliseBaseUrl('file:///tmp/xui', 'HeaderContext.baseUrl'),
+    /must use http or https/
+  );
+});
+
+test('resolveContextBaseUrl prefers baseUrl over xuiBaseUrl', () => {
+  assert.equal(
+    resolveContextBaseUrl(
+      { baseUrl: '/app', xuiBaseUrl: 'https://manage-case.example/' },
+      'HeaderContext.baseUrl',
+      'HeaderContext.xuiBaseUrl'
+    ),
+    '/app/'
+  );
+  assert.equal(
+    resolveContextBaseUrl(
+      { xuiBaseUrl: 'https://manage-case.example/xui' },
+      'HeaderContext.baseUrl',
+      'HeaderContext.xuiBaseUrl'
+    ),
+    'https://manage-case.example/xui/'
+  );
+  assert.equal(
+    resolveContextBaseUrl({}, 'HeaderContext.baseUrl', 'HeaderContext.xuiBaseUrl'),
+    '/'
+  );
+});
+
 test('resolveUrl preserves absolute and hash hrefs', () => {
   assert.equal(
     resolveUrl('https://manage-case.example/xui/', 'https://example.com/path'),
@@ -63,6 +107,14 @@ test('resolveUrl preserves absolute and hash hrefs', () => {
   assert.equal(
     resolveUrl('https://manage-case.example/xui/', '#content'),
     '#content'
+  );
+  assert.equal(
+    resolveUrl('/manage-cases/', 'work/my-work/list'),
+    '/manage-cases/work/my-work/list'
+  );
+  assert.equal(
+    resolveUrl('/manage-cases', '/cases'),
+    '/manage-cases/cases'
   );
 });
 
@@ -218,11 +270,12 @@ test('resolveFooterMetaItems keeps items without attributes', () => {
   );
 });
 
-test('buildFooterModel rejects blank xuiBaseUrl values', () => {
-  assert.throws(
-    () => buildFooterModel({ xuiBaseUrl: '' }),
-    /is required/
-  );
+test('buildFooterModel treats blank baseUrl as relative root', () => {
+  const model = buildFooterModel({ xuiBaseUrl: '' });
+  assert.equal(model.meta.items[0]?.href, '/accessibility');
+
+  const viaBaseUrl = buildFooterModel({ baseUrl: '/manage-cases' });
+  assert.equal(viaBaseUrl.meta.items[0]?.href, '/manage-cases/accessibility');
 });
 
 test('buildHeaderModel still builds when production menu config is selected', () => {

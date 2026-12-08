@@ -70,7 +70,7 @@ import {
 } from '@hmcts-cft/cft-ui-component-lib';
 
 const headerModel = buildHeaderModel({
-  xuiBaseUrl: process.env.XUI_BASE_URL,
+  baseUrl: process.env.XUI_BASE_URL, // or omit / use a site-relative path for non-ExUI hosts
   environment: process.env.NODE_ENV === 'production' ? 'prod' : 'aat',
   feedbackUrl: process.env.FEEDBACK_URL, // optional; defaults to /feedback
   user: { roles: ['caseworker-civil'] },
@@ -96,14 +96,14 @@ const createCaseModel = buildCreateCaseModel({
 ### 4. Render in templates
 
 ```njk
-{% from "ui-component-lib/xui-header/macro.njk" import hmctsXuiHeader %}
+{% from "ui-component-lib/manage-cases-header/macro.njk" import hmctsManageCasesHeader %}
 {% from "ui-component-lib/footer/macro.njk" import hmctsUiFooter %}
 {% from "ui-component-lib/filters-results-page/macro.njk" import hmctsUiFiltersResultsPage %}
 {% from "ui-component-lib/my-work/macro.njk" import hmctsUiMyWork %}
 {% from "ui-component-lib/search-cases/macro.njk" import hmctsUiSearchCases %}
 {% from "ui-component-lib/create-case/macro.njk" import hmctsUiCreateCase %}
 
-{{ hmctsXuiHeader(headerModel) }}
+{{ hmctsManageCasesHeader(headerModel) }}
 {{ hmctsUiMyWork(myWorkModel) }}
 {{ hmctsUiFiltersResultsPage(caseListPage) }}
 {{ hmctsUiSearchCases(searchCasesModel) }}
@@ -113,25 +113,29 @@ const createCaseModel = buildCreateCaseModel({
 
 ## Header
 
-`buildHeaderModel(context)` returns a model for `hmctsXuiHeader`, which composes:
+`buildHeaderModel(context)` returns a model for `hmctsManageCasesHeader` (preferred)
+or the legacy alias `hmctsXuiHeader`, which composes:
 
 1. [`govukSkipLink`](https://design-system.service.gov.uk/components/skip-link/)
-2. [`govukServiceNavigation`](https://design-system.service.gov.uk/components/service-navigation/) (inverse / Manage Cases black bar — **no** `govukHeader` crown). Role-filtered XUI links, with Sign out and 16-digit case reference search (`govukInput` + `govukButton`) in the inline end slot
+2. [`govukServiceNavigation`](https://design-system.service.gov.uk/components/service-navigation/) (inverse / Manage Cases black bar — **no** `govukHeader` crown). Role-filtered nav links, with Sign out and 16-digit case reference search (`govukInput` + `govukButton`) in the inline end slot
 3. [`govukPhaseBanner`](https://design-system.service.gov.uk/components/phase-banner/) (Beta + feedback link)
 
-The package owns role-to-theme and role-to-XUI-link policy. Themes only change
+The package owns role-to-theme and role-to-nav-link policy. Themes only change
 the service name (`Manage Cases` vs `Judicial Case Manager`). Hosts supply the
-XUI URL, deployment environment, optional feedback URL, and user roles. Logout
-remains `/logout`. Hosts mark the active nav item by setting `current: true` on
-a `HeaderNavItem` in `primaryNav` before rendering (`aria-current="page"`).
-Layout chrome for the two-row ExUI arrangement (service name / Sign out, then
-nav / search) lives in `govuk-overrides.css` under `.hmcts-xui-header`.
+app base URL (absolute or site-relative), deployment environment, optional
+feedback URL, and user roles. Logout remains `/logout`. Hosts mark the active
+nav item by setting `current: true` on a `HeaderNavItem` in `primaryNav` before
+rendering (`aria-current="page"`). Layout chrome for the two-row ExUI arrangement
+(service name / Sign out, then nav / search) lives in `govuk-overrides.css`
+under `.hmcts-xui-header`. The empty `xui-header.css` export remains only while
+hosts still resolve that path.
 
 ### `HeaderContext` input
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `xuiBaseUrl` | `string` | yes | XUI root URL, used to build all nav links and the case-search form action |
+| `baseUrl` | `string` | no | Preferred app root: absolute `http(s)` or site-relative path (`/`, `/manage-cases/`). Omitted → `/` |
+| `xuiBaseUrl` | `string` | no | **Deprecated** alias for `baseUrl` |
 | `environment` | `'prod' \| 'aat'` | no | Selects production or non-production navigation rules; omitted uses the legacy AAT overlay |
 | `feedbackUrl` | `string` | no | Phase banner feedback link; defaults to `/feedback` |
 | `user.roles` | `string[]` | yes | User roles, drives theme and menu filtering |
@@ -179,7 +183,8 @@ deploy an XUI version with the `/sitemap` page from
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `xuiBaseUrl` | `string` | no | Optional XUI root URL used to build absolute footer links |
+| `baseUrl` | `string` | no | Optional app root (absolute or site-relative) used to resolve footer links |
+| `xuiBaseUrl` | `string` | no | **Deprecated** alias for `baseUrl` |
 
 ![Standard footer](docs/screenshots/footer.png)
 
