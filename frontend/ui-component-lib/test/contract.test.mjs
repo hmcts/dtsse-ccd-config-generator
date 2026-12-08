@@ -6,7 +6,12 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import nunjucks from 'nunjucks';
 import * as packageApi from '../dist/index.js';
-import { DEFAULT_FIND_CASE_FILTER_FIELDS } from '../dist/filters/defaults.js';
+import {
+  DEFAULT_CASE_RESULTS_SUMMARY,
+  DEFAULT_CASE_RESULTS_TABLE,
+  DEFAULT_FIND_CASE_FILTER_FIELDS,
+  buildCaseResultsPagination
+} from '../dist/filters/defaults.js';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -822,7 +827,10 @@ test('Find case page model reuses filters without State or Back to top', () => {
       form: { action: '/cases/case-search' },
       fields: DEFAULT_FIND_CASE_FILTER_FIELDS,
       showBackToTop: false
-    })
+    }),
+    resultsSummary: DEFAULT_CASE_RESULTS_SUMMARY,
+    resultsTable: DEFAULT_CASE_RESULTS_TABLE,
+    pagination: buildCaseResultsPagination('/cases/case-search')
   });
   const html = renderFiltersResultsPage(model);
 
@@ -835,6 +843,12 @@ test('Find case page model reuses filters without State or Back to top', () => {
   assert.doesNotMatch(html, /govuk-notification-banner/);
   assert.match(html, /class="govuk-grid-column-one-third"/);
   assert.match(html, /class="govuk-grid-column-two-thirds"/);
+  assert.match(html, /Showing 1 to 3 of 3 results/);
+  assert.match(html, /class="govuk-table"/);
+  assert.match(html, /class="govuk-pagination"/);
+  assert.match(html, /href="\/cases\/case-search\?page=2"/);
+  assert.ok(html.includes(renderGovukTable(model.resultsTable).trim()));
+  assert.ok(html.includes(renderGovukPagination(model.pagination).trim()));
 });
 
 test('renders Search cases from official GOV.UK macros in a two-thirds layout', () => {

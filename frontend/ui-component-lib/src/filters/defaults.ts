@@ -115,16 +115,18 @@ export const DEFAULT_CASE_LIST_EMPTY_BANNER = {
   text: 'Try using different filters.'
 };
 
-/** Sample Case list results summary matching ExUI workbasket copy shape. */
-export const DEFAULT_CASE_LIST_RESULTS_SUMMARY =
-  'Showing 1 to 3 of 3 results';
+/**
+ * Shared “Showing x to y of z results” copy for Case list / Find case demos.
+ * Hosts replace with counts from CCD search.
+ */
+export const DEFAULT_CASE_RESULTS_SUMMARY = 'Showing 1 to 3 of 3 results';
 
 /**
- * Sample Case list table (ExUI workbasket columns) for the SSR demo stub.
- * Hosts replace rows with CCD search results.
+ * Shared ExUI-shaped case results table for Case list and Find case demos.
+ * Same columns/rows; hosts replace with CCD search results.
  */
-export const DEFAULT_CASE_LIST_RESULTS_TABLE = {
-  caption: 'Case list results',
+export const DEFAULT_CASE_RESULTS_TABLE = {
+  caption: 'Cases',
   captionClasses: 'govuk-table__caption--m',
   firstCellIsHeader: true,
   head: [
@@ -165,20 +167,25 @@ export const DEFAULT_CASE_LIST_RESULTS_TABLE = {
   ]
 };
 
-/** Sample pagination for the Case list demo (current page + next). */
-export const DEFAULT_CASE_LIST_PAGINATION = {
-  next: {
-    href: '/cases?page=2'
-  },
-  items: [
-    {
-      number: 1,
-      href: '/cases?page=1',
-      current: true
+/**
+ * Sample pagination for Case list / Find case demos.
+ * Pass the page path so Case list and Find case share one builder.
+ */
+export function buildCaseResultsPagination(basePath: string) {
+  return {
+    next: {
+      href: `${basePath}?page=2`
     },
-    {
-      number: 2,
-      href: '/cases?page=2'
-    }
-  ]
-};
+    items: [
+      {
+        number: 1,
+        href: `${basePath}?page=1`,
+        current: true
+      },
+      {
+        number: 2,
+        href: `${basePath}?page=2`
+      }
+    ]
+  };
+}

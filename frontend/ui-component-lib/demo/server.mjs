@@ -12,10 +12,10 @@ import {
   buildWorkbasketFiltersModel
 } from '../dist/index.js';
 import {
-  DEFAULT_CASE_LIST_PAGINATION,
-  DEFAULT_CASE_LIST_RESULTS_SUMMARY,
-  DEFAULT_CASE_LIST_RESULTS_TABLE,
-  DEFAULT_FIND_CASE_FILTER_FIELDS
+  DEFAULT_CASE_RESULTS_SUMMARY,
+  DEFAULT_CASE_RESULTS_TABLE,
+  DEFAULT_FIND_CASE_FILTER_FIELDS,
+  buildCaseResultsPagination
 } from '../dist/filters/defaults.js';
 import {
   createGovukNunjucksEnvironment,
@@ -138,9 +138,9 @@ for (const route of SHELL_ROUTES) {
         pageModel: buildFiltersResultsPageModel({
           heading: 'Case list',
           filters: buildWorkbasketFiltersModel(),
-          resultsSummary: DEFAULT_CASE_LIST_RESULTS_SUMMARY,
-          resultsTable: DEFAULT_CASE_LIST_RESULTS_TABLE,
-          pagination: DEFAULT_CASE_LIST_PAGINATION
+          resultsSummary: DEFAULT_CASE_RESULTS_SUMMARY,
+          resultsTable: DEFAULT_CASE_RESULTS_TABLE,
+          pagination: buildCaseResultsPagination('/cases')
         })
       }));
       return;
@@ -155,7 +155,10 @@ for (const route of SHELL_ROUTES) {
             form: { action: '/cases/case-search' },
             fields: DEFAULT_FIND_CASE_FILTER_FIELDS,
             showBackToTop: false
-          })
+          }),
+          resultsSummary: DEFAULT_CASE_RESULTS_SUMMARY,
+          resultsTable: DEFAULT_CASE_RESULTS_TABLE,
+          pagination: buildCaseResultsPagination('/cases/case-search')
         })
       }));
       return;

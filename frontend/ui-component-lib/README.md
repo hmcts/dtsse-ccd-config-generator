@@ -235,12 +235,15 @@ No custom fixed-width column CSS is required; column widths come from GOV.UK Fro
 When `resultsTable.rows` has entries, the results column renders the summary (if
 set), [`govukTable`](https://design-system.service.gov.uk/components/table/), and
 optional [`govukPagination`](https://design-system.service.gov.uk/components/pagination/).
-Otherwise the empty-state `notificationBanner` is shown (as on Find case when
-hosts pass no rows).
+Otherwise the empty-state `notificationBanner` is shown when hosts pass no rows.
+
+Demo stubs share one results sample (`DEFAULT_CASE_RESULTS_SUMMARY`,
+`DEFAULT_CASE_RESULTS_TABLE`, `buildCaseResultsPagination(basePath)`) so Case
+list and Find case stay DRY — only filters and the pagination base path differ.
 
 ![Case list filters results layout](docs/screenshots/case-list.png)
 
-![Find case / Search filters layout](docs/screenshots/find-case.png)
+![Find case / Search filters results layout](docs/screenshots/find-case.png)
 
 ## My work
 
@@ -331,15 +334,16 @@ My work → Case list → Create case → Find case → Search → **Gallery**
 - Search cases: `http://localhost:3001/search`
 - Gallery: `http://localhost:3001/components`
 
-Stub routes stand in for ExUI screens. **Case list** renders
-`hmctsUiFiltersResultsPage` with sample `govukTable` results and
-`govukPagination`. **Find case** reuses the same layout with Find case fields
-and an empty results column. **My work** renders `hmctsUiMyWork`. **Search**
-renders `hmctsUiSearchCases`. **Gallery** renders every non-hidden fixture
-through the official GOV.UK Frontend Nunjucks macros, loads `govuk-frontend`
-JavaScript (`initAll`), and namespaces fixture `id`s so interactive components
-(accordion, character count, etc.) work on one page. The shell nav (including
-Gallery) is demo-only — it is not part of the shared production menu config.
+Stub routes stand in for ExUI screens. **Case list** and **Find case** both
+render `hmctsUiFiltersResultsPage` with the same shared sample `govukTable`
+results and `govukPagination` (`DEFAULT_CASE_RESULTS_*` /
+`buildCaseResultsPagination(basePath)`), differing only in filter fields and
+form action. **My work** renders `hmctsUiMyWork`. **Search** renders
+`hmctsUiSearchCases`. **Gallery** renders every non-hidden fixture through the
+official GOV.UK Frontend Nunjucks macros, loads `govuk-frontend` JavaScript
+(`initAll`), and namespaces fixture `id`s so interactive components (accordion,
+character count, etc.) work on one page. The shell nav (including Gallery) is
+demo-only — it is not part of the shared production menu config.
 
 Parity tests discover `node_modules/govuk-frontend/dist/govuk/components/*/fixtures.json`
 and assert that rendering each fixture’s `options` produces HTML identical to
