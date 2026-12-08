@@ -54,12 +54,14 @@
         {% endif %}
       {% endfor %}
 
-      <div class="hmcts-ui-workbasket-filters__footer">
-        {{ govukButton({
-          text: params.backToTop.text,
-          href: params.backToTop.href
-        }) }}
-      </div>
+      {% if params.showBackToTop %}
+        <div class="hmcts-ui-workbasket-filters__footer">
+          {{ govukButton({
+            text: params.backToTop.text,
+            href: params.backToTop.href
+          }) }}
+        </div>
+      {% endif %}
     </form>
   </div>
 </section>

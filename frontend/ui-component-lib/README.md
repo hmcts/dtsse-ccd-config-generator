@@ -63,6 +63,7 @@ import {
   buildHeaderModel,
   buildFooterModel,
   buildWorkbasketFiltersModel,
+  buildFiltersResultsPageModel,
   buildMyWorkModel,
   buildSearchCasesModel,
 } from '@hmcts-cft/cft-ui-component-lib';
@@ -76,6 +77,14 @@ const headerModel = buildHeaderModel({
 
 const footerModel = buildFooterModel();
 const filtersModel = buildWorkbasketFiltersModel();
+const caseListPage = buildFiltersResultsPageModel({
+  heading: 'Case list',
+  filters: filtersModel,
+  notificationBanner: {
+    titleText: 'No cases found',
+    text: 'Try using different filters.',
+  },
+});
 const myWorkModel = buildMyWorkModel();
 const searchCasesModel = buildSearchCasesModel();
 ```
@@ -85,13 +94,13 @@ const searchCasesModel = buildSearchCasesModel();
 ```njk
 {% from "ui-component-lib/xui-header/macro.njk" import hmctsXuiHeader %}
 {% from "ui-component-lib/footer/macro.njk" import hmctsUiFooter %}
-{% from "ui-component-lib/workbasket-filters/macro.njk" import hmctsUiWorkbasketFilters %}
+{% from "ui-component-lib/filters-results-page/macro.njk" import hmctsUiFiltersResultsPage %}
 {% from "ui-component-lib/my-work/macro.njk" import hmctsUiMyWork %}
 {% from "ui-component-lib/search-cases/macro.njk" import hmctsUiSearchCases %}
 
 {{ hmctsXuiHeader(headerModel) }}
 {{ hmctsUiMyWork(myWorkModel) }}
-{{ hmctsUiWorkbasketFilters(filtersModel) }}
+{{ hmctsUiFiltersResultsPage(caseListPage) }}
 {{ hmctsUiSearchCases(searchCasesModel) }}
 {{ hmctsUiFooter(footerModel) }}
 ```
@@ -195,7 +204,34 @@ script to toggle the panel `hidden` attribute.
 | `visible` | `boolean` | no | Initial panel visibility; defaults to `true` |
 | `fields` | `WorkbasketFilterField[]` | no | Ordered select/radios fields; defaults to NFD-like sample fields |
 | `hideButtonText` / `showButtonText` / `applyButtonText` / `resetButtonText` / `backToTopText` | `string` | no | Button label overrides |
+| `showBackToTop` | `boolean` | no | When `false`, omits the Back to top control (Find case); defaults to `true` |
 | `backToTopHref` | `string` | no | Back to top href; defaults to `#content` |
+
+## Filters results page (Case list / Find case)
+
+`buildFiltersResultsPageModel(context)` returns a model for
+`hmctsUiFiltersResultsPage`. The template uses the official Design System
+[layout grid](https://design-system.service.gov.uk/styles/layout/) —
+`govuk-grid-row` with `govuk-grid-column-one-third` (filters) and
+`govuk-grid-column-two-thirds` (results) — and composes:
+
+1. `hmctsUiWorkbasketFilters` — shared Case list / Find case filter panel
+2. [`govukNotificationBanner`](https://design-system.service.gov.uk/components/notification-banner/) — optional empty-state message on the results side
+
+No custom fixed-width column CSS is required; column widths come from GOV.UK Frontend.
+
+### `FiltersResultsPageContext` input
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `heading` | `string` | yes | Page heading (`Case list` or `Search`) |
+| `filters` | `WorkbasketFiltersModel` | no | Pre-built filters model; otherwise built from `filtersContext` |
+| `filtersContext` | `WorkbasketFiltersContext` | no | Passed to `buildWorkbasketFiltersModel` when `filters` is omitted |
+| `notificationBanner` | `FiltersResultsNotificationBanner` | no | Official notification banner params for the results column |
+
+![Case list filters results layout](docs/screenshots/case-list.png)
+
+![Find case / Search filters layout](docs/screenshots/find-case.png)
 
 ## My work
 
@@ -280,14 +316,16 @@ primary nav:
 
 My work → Case list → Create case → Find case → Search → **Gallery**
 
-- Shell home / Case list Filters: `http://localhost:3001/cases`
+- Shell home / Case list: `http://localhost:3001/cases`
+- Find case / Search: `http://localhost:3001/cases/case-search`
 - My work (tabs + MoJ sortable tables): `http://localhost:3001/work/my-work/list`
 - Search cases: `http://localhost:3001/search`
 - Gallery: `http://localhost:3001/components`
 
-Stub routes stand in for ExUI screens. **Case list** renders
-`hmctsUiWorkbasketFilters`. **My work** renders `hmctsUiMyWork`. **Search**
-renders `hmctsUiSearchCases`. **Gallery** renders every non-hidden
+Stub routes stand in for ExUI screens. **Case list** and **Find case** both
+render `hmctsUiFiltersResultsPage` (Design System one-third / two-thirds grid
+around the shared workbasket filters). **My work** renders `hmctsUiMyWork`.
+**Search** renders `hmctsUiSearchCases`. **Gallery** renders every non-hidden
 fixture through the official GOV.UK Frontend Nunjucks macros, loads
 `govuk-frontend` JavaScript (`initAll`), and namespaces fixture `id`s so
 interactive components (accordion, character count, etc.) work on one page.

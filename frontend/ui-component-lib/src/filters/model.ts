@@ -11,6 +11,8 @@ import {
   DEFAULT_WORKBASKET_FILTER_FIELDS
 } from './defaults.js';
 import type {
+  FiltersResultsPageContext,
+  FiltersResultsPageModel,
   WorkbasketFilterField,
   WorkbasketFilterRadioItem,
   WorkbasketFilterSelectItem,
@@ -129,10 +131,29 @@ export function buildWorkbasketFiltersModel(
       classes: 'govuk-button--secondary',
       type: 'reset'
     },
+    showBackToTop: context.showBackToTop ?? true,
     backToTop: {
       text: context.backToTopText ?? DEFAULT_BACK_TO_TOP_TEXT,
       href: context.backToTopHref ?? DEFAULT_BACK_TO_TOP_HREF
     },
     fields
+  };
+}
+
+/**
+ * Builds a Case list / Find case page model for `hmctsUiFiltersResultsPage`.
+ *
+ * Layout uses the Design System grid (`govuk-grid-column-one-third` filters +
+ * `govuk-grid-column-two-thirds` results) — no custom column widths.
+ */
+export function buildFiltersResultsPageModel(
+  context: FiltersResultsPageContext
+): FiltersResultsPageModel {
+  return {
+    heading: context.heading,
+    filters: context.filters ?? buildWorkbasketFiltersModel(context.filtersContext),
+    ...(context.notificationBanner
+      ? { notificationBanner: { ...context.notificationBanner } }
+      : {})
   };
 }

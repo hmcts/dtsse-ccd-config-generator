@@ -85,6 +85,7 @@ export type WorkbasketFiltersModel = {
   showButton: WorkbasketFiltersButton;
   applyButton: WorkbasketFiltersButton;
   resetButton: WorkbasketFiltersButton;
+  showBackToTop: boolean;
   backToTop: WorkbasketFiltersButton;
   fields: WorkbasketFiltersModelField[];
 };
@@ -101,7 +102,36 @@ export type WorkbasketFiltersContext = {
   showButtonText?: string;
   applyButtonText?: string;
   resetButtonText?: string;
+  showBackToTop?: boolean;
   backToTopText?: string;
   backToTopHref?: string;
   fields?: WorkbasketFilterField[];
+};
+
+/** Params passed through to the official `govukNotificationBanner` macro. */
+export type FiltersResultsNotificationBanner = {
+  text: string;
+  titleText?: string;
+  type?: string;
+  role?: string;
+  html?: string;
+  classes?: string;
+  attributes?: Record<string, string>;
+};
+
+/**
+ * Options for `hmctsUiFiltersResultsPage`: Design System one-third / two-thirds
+ * grid with workbasket filters in the left column and results on the right.
+ */
+export type FiltersResultsPageModel = {
+  heading: string;
+  filters: WorkbasketFiltersModel;
+  notificationBanner?: FiltersResultsNotificationBanner;
+};
+
+export type FiltersResultsPageContext = {
+  heading: string;
+  filters?: WorkbasketFiltersModel;
+  filtersContext?: WorkbasketFiltersContext;
+  notificationBanner?: FiltersResultsNotificationBanner;
 };
