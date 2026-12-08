@@ -132,15 +132,17 @@ Themes still resolve from roles for service naming:
 (shape matching the published **with only meta links** fixture:
 `meta.items` plus `contentLicence: null`).
 
-`hmctsUiFooter` is a thin Nunjucks wrapper around that official macro, so hosts
-get byte-identical HTML to calling `govukFooter` directly. Hosts must resolve
-`govuk/components/...` on their Nunjucks search path and load GOV.UK Frontend
-CSS (peer dependency `govuk-frontend@6.6.0`). Prefer compiling that CSS from
-Sass (`@use "govuk-frontend/dist/govuk/index"` or `@use "govuk-frontend"` with
-a bundler that resolves package exports) rather than linking the release
-`govuk-frontend.min.css` — see the local demo SCSS entry and the PCS consumer
-Webpack Sass build. Selective component imports are a later host optimisation
-once you no longer need the full Design System surface.
+`hmctsUiFooter` wraps the official `govukFooter` macro for crown/copyright
+chrome, and supplies meta support links via custom `meta.html` (shared
+new-tab notice plus visually hidden “(opens in new tab)” text). Hosts must
+resolve `govuk/components/...` on their Nunjucks search path and load GOV.UK
+Frontend CSS (peer dependency `govuk-frontend@6.6.0`). Prefer compiling that
+CSS from Sass (`@use "govuk-frontend/dist/govuk/index"` or
+`@use "govuk-frontend"` with a bundler that resolves package exports) rather
+than linking the release `govuk-frontend.min.css` — see the local demo SCSS
+entry and the PCS consumer Webpack Sass build. Selective component imports
+are a later host optimisation once you no longer need the full Design System
+surface.
 
 Pass an XUI base URL when the links should resolve directly to XUI. The meta
 links are Accessibility, Terms and conditions, Cookies, Privacy policy,
@@ -203,8 +205,10 @@ Without JavaScript, GOV.UK tabs show every panel; each panel includes an `h2` se
 
 MoJ styles are **not** the full Design System — compile only
 [`src/styles/moj-sortable-table.scss`](src/styles/moj-sortable-table.scss)
-(demo: `demo/moj.scss` → `demo/public/moj.css`). Initialise only
-`SortableTable` from MoJ’s per-component bundle (see the demo layout).
+(demo: `demo/moj.scss` → `demo/public/moj.css`). Hosts that compile that
+entry need peer dependencies `@ministryofjustice/frontend` and `moment`
+installed. Initialise only `SortableTable` from MoJ’s per-component bundle
+(see the demo layout).
 
 ### `MyWorkContext` input
 

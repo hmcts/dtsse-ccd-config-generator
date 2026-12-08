@@ -65,7 +65,9 @@
     "registry": "https://pkgs.dev.azure.com/hmcts/Artifacts/_packaging/hmcts-lib/npm/registry/"
   },
   "peerDependencies": {
+    "@ministryofjustice/frontend": "^13.0.0",
     "govuk-frontend": "6.6.0",
+    "moment": "^2.31.0",
     "nunjucks": ">=3"
   },
   "devDependencies": {

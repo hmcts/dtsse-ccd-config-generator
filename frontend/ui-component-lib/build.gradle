@@ -113,7 +113,6 @@ const html = environment.render('stepsTemplate.njk', {
   t: (_key, fallback) => typeof fallback === 'string' ? fallback : ''
 });
 if (!html.includes('govuk-service-navigation')) throw new Error('PCS did not render the GOV.UK service navigation');
-if (!html.includes('govuk-service-navigation')) throw new Error('PCS did not render service navigation');
 if (!html.includes('govuk-phase-banner')) throw new Error('PCS did not render the phase banner');
 if (!html.includes('govuk-footer')) throw new Error('PCS did not render the GOV.UK footer');
 if (!html.includes('href="/accessibility"')) throw new Error('PCS omitted the Accessibility footer link');
