@@ -4,10 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sun.net.httpserver.HttpServer;
+import java.io.File;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.util.ArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,6 +25,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @ExtendWith(OutputCaptureExtension.class)
@@ -93,6 +102,74 @@ class DecentralisedESIndexerTest {
       assertThat(output)
           .contains("could not connect to Elasticsearch on startup; indexing will retry")
           .contains("ConnectException");
+    } finally {
+      indexer.destroy();
+    }
+  }
+
+  @Test
+  void refusesToStartWithIncompatibleElasticsearchClient() throws Exception {
+    var classpath = new ArrayList<URL>();
+    classpath.add(Path.of(System.getProperty("incompatible.elasticsearch.client")).toUri().toURL());
+    for (String entry : System.getProperty("java.class.path").split(File.pathSeparator)) {
+      classpath.add(Path.of(entry).toUri().toURL());
+    }
+
+    // The incompatible client comes first, so it is loaded in place of the one the indexer was compiled against.
+    try (var classLoader = new URLClassLoader(classpath.toArray(URL[]::new), ClassLoader.getPlatformClassLoader())) {
+      var constructor = classLoader.loadClass(DecentralisedESIndexer.class.getName()).getConstructors()[0];
+      constructor.setAccessible(true);
+
+      assertThatThrownBy(() -> constructor.newInstance(
+          null, null, null, "http://localhost:9200", 1_000, 1_000, 30, 25, 100, 10_000, "1m"))
+          .hasCauseInstanceOf(NoSuchMethodError.class);
+    }
+  }
+
+  @Test
+  void logsErrorAndKeepsRunningWhenPollingThrowsAnError(CapturedOutput output) throws Exception {
+    var failingTransactions = new TransactionTemplate(new DataSourceTransactionManager(dataSource)) {
+      @Override
+      public <T> T execute(TransactionCallback<T> action) {
+        throw new NoSuchMethodError("incompatible client");
+      }
+    };
+    DecentralisedESIndexer indexer = createIndexer(dataSource, failingTransactions, "http://localhost:9200");
+
+    try {
+      indexer.runIndexer();
+
+      assertThat(output)
+          .contains("Decentralised ES indexer failed to poll for new cases")
+          .contains("NoSuchMethodError: incompatible client");
+    } finally {
+      indexer.destroy();
+    }
+  }
+
+  @Test
+  void reconnectsWhenNotificationListenerThrowsAnError(CapturedOutput output) throws Exception {
+    var connectionAttempts = new CountDownLatch(2);
+    var failingDataSource = new DriverManagerDataSource() {
+      @Override
+      public Connection getConnection() {
+        connectionAttempts.countDown();
+        throw new NoClassDefFoundError("missing class");
+      }
+    };
+    DecentralisedESIndexer indexer = createIndexer(
+        failingDataSource,
+        new TransactionTemplate(new DataSourceTransactionManager(failingDataSource)),
+        "http://localhost:" + findUnavailablePort());
+
+    try {
+      indexer.start();
+
+      assertThat(connectionAttempts.await(10, TimeUnit.SECONDS)).isTrue();
+      assertThat(indexer.isRunning()).isTrue();
+      assertThat(output)
+          .contains("notification listener failed; reconnecting")
+          .contains("NoClassDefFoundError: missing class");
     } finally {
       indexer.destroy();
     }
@@ -208,10 +285,18 @@ class DecentralisedESIndexerTest {
   }
 
   private DecentralisedESIndexer createIndexer(String elasticsearchHost) {
-    return new DecentralisedESIndexer(
+    return createIndexer(
         dataSource,
-        new JdbcTemplate(dataSource),
         new TransactionTemplate(new DataSourceTransactionManager(dataSource)),
+        elasticsearchHost);
+  }
+
+  private DecentralisedESIndexer createIndexer(DataSource source, TransactionTemplate transactions,
+                                               String elasticsearchHost) {
+    return new DecentralisedESIndexer(
+        source,
+        new JdbcTemplate(source),
+        transactions,
         elasticsearchHost,
         1_000,
         1_000,
