@@ -425,12 +425,15 @@ test('phase banner params render byte-identical to official macro', () => {
   assert.equal(composed.includes(official.trim()), true);
 });
 
-test('footer HTML is byte-identical to official govukFooter output', () => {
+test('footer uses official govukFooter chrome with GDS new-tab link pattern', () => {
   const model = buildFooterModel({
     xuiBaseUrl: 'https://manage-case.example'
   });
+  const html = renderFooter(model);
 
-  assert.equal(renderFooter(model), renderGovukFooter(model));
+  assert.match(html, /class="govuk-footer"/);
+  assert.match(html, /govuk-footer__crown|govuk-footer__copyright-logo/);
+  assert.notEqual(html, renderGovukFooter(model));
 });
 
 test('renders no client-side language action in the footer', () => {
@@ -442,12 +445,14 @@ test('renders no client-side language action in the footer', () => {
   assert.match(html, /class="govuk-footer"/);
   assert.match(html, /href="https:\/\/manage-case\.example\/accessibility"/);
   assert.match(html, /target="_blank" rel="noreferrer noopener"/);
+  assert.match(html, /The following links open in a new tab/);
   assert.match(
     html,
-    /Accessibility \(opens in new tab\)/
+    /Accessibility<span class="govuk-visually-hidden"> \(opens in new tab\)<\/span>/
   );
   assert.doesNotMatch(html, /Open Government Licence/);
   assert.doesNotMatch(html, /Opens in a new window/i);
+  assert.doesNotMatch(html, /Accessibility \(opens in new tab\)(?!<span)/);
 });
 
 test('renders Site map after Get help with a GDS new-tab warning', () => {
@@ -460,9 +465,9 @@ test('renders Site map after Get help with a GDS new-tab warning', () => {
     const siteMapIndex = links.findIndex((link) => link.includes(`href="${href}"`));
 
     assert.ok(siteMapIndex > 0);
-    assert.match(links[siteMapIndex - 1], /Get help \(opens in new tab\)/);
+    assert.match(links[siteMapIndex - 1], /Get help<span class="govuk-visually-hidden"> \(opens in new tab\)<\/span>/);
     assert.match(links[siteMapIndex], /target="_blank" rel="noreferrer noopener"/);
-    assert.match(links[siteMapIndex], /Site map \(opens in new tab\)/);
+    assert.match(links[siteMapIndex], /Site map<span class="govuk-visually-hidden"> \(opens in new tab\)<\/span>/);
   }
 });
 

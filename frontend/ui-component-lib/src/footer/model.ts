@@ -1,23 +1,16 @@
-import {
-  DEFAULT_FOOTER_META_ITEMS,
-  FOOTER_OPENS_IN_NEW_TAB_SUFFIX
-} from './defaults.js';
+import { DEFAULT_FOOTER_META_ITEMS } from './defaults.js';
 import type { FooterContext, FooterMetaItem, FooterModel } from './types.js';
 import { normaliseRequiredBaseUrl, resolveUrl } from '../urls.js';
 
+/**
+ * Visible link label only. New-tab warning is added as visually hidden text in
+ * the footer Nunjucks (GDS “lots of links” pattern) — do not append it here.
+ */
 export function linkTextForNewTab(
   text: string,
-  attributes?: FooterMetaItem['attributes']
+  _attributes?: FooterMetaItem['attributes']
 ): string {
-  if (attributes?.target !== '_blank') {
-    return text;
-  }
-
-  // GDS: include “opens in new tab” as part of the link text (not “new window”).
-  // https://design-system.service.gov.uk/styles/links/#opening-links-in-a-new-tab
-  return text.endsWith(FOOTER_OPENS_IN_NEW_TAB_SUFFIX)
-    ? text
-    : `${text}${FOOTER_OPENS_IN_NEW_TAB_SUFFIX}`;
+  return text;
 }
 
 export function resolveFooterMetaItems(

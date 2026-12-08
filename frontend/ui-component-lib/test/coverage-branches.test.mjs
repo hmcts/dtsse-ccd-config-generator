@@ -175,22 +175,17 @@ test('resolveTheme falls back when no roles match a theme pattern', () => {
   assert.equal(resolveTheme({ user: { roles: [] } }).key, 'default');
 });
 
-test('linkTextForNewTab covers non-blank, already-suffixed, and append paths', () => {
+test('linkTextForNewTab keeps visible labels without appending the new-tab suffix', () => {
   assert.equal(linkTextForNewTab('Cookies'), 'Cookies');
   assert.equal(
     linkTextForNewTab('Cookies', { target: '_self' }),
     'Cookies'
   );
   assert.equal(
-    linkTextForNewTab(`Cookies${FOOTER_OPENS_IN_NEW_TAB_SUFFIX}`, {
-      target: '_blank'
-    }),
-    `Cookies${FOOTER_OPENS_IN_NEW_TAB_SUFFIX}`
-  );
-  assert.equal(
     linkTextForNewTab('Cookies', { target: '_blank' }),
-    `Cookies${FOOTER_OPENS_IN_NEW_TAB_SUFFIX}`
+    'Cookies'
   );
+  assert.equal(FOOTER_OPENS_IN_NEW_TAB_SUFFIX, ' (opens in new tab)');
 });
 
 test('resolveFooterMetaItems keeps items without attributes', () => {
@@ -206,7 +201,7 @@ test('resolveFooterMetaItems keeps items without attributes', () => {
     [
       { text: 'Plain', href: 'https://manage-case.example/xui/plain' },
       {
-        text: `Blank${FOOTER_OPENS_IN_NEW_TAB_SUFFIX}`,
+        text: 'Blank',
         href: 'https://example.com/blank',
         attributes: { target: '_blank', rel: 'noreferrer noopener' }
       }

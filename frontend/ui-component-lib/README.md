@@ -145,11 +145,13 @@ once you no longer need the full Design System surface.
 Pass an XUI base URL when the links should resolve directly to XUI. The meta
 links are Accessibility, Terms and conditions, Cookies, Privacy policy,
 Get help, then Site map (`/sitemap`). Each opens in a new tab with
-`target="_blank"` / `rel="noreferrer noopener"` and includes
-`(opens in new tab)` in the link text per
+`target="_blank"` / `rel="noreferrer noopener"`. Per
 [GOV.UK Design System link guidance](https://design-system.service.gov.uk/styles/links/#opening-links-in-a-new-tab)
-(avoid “new window” wording). Before upgrading consuming services, deploy an
-XUI version with the `/sitemap` page from
+for lots of new-tab links, the footer shows a shared notice (“The following
+links open in a new tab”) and keeps `(opens in new tab)` in each link’s
+accessible name via `govuk-visually-hidden` (not an ARIA-only label, and not
+repeated as visible text on every link). Before upgrading consuming services,
+deploy an XUI version with the `/sitemap` page from
 [EXUI-5193](https://github.com/hmcts/rpx-xui-webapp/pull/5483).
 
 ### `FooterContext` input
