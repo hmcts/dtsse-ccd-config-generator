@@ -40,9 +40,9 @@ export const SHELL_ROUTES = [
   },
   {
     path: '/search',
-    pageTitle: 'Search',
-    heading: 'Search',
-    body: 'Placeholder for the ExUI Search screen.'
+    pageTitle: 'Search cases',
+    heading: 'Search cases',
+    body: 'Search cases with GOV.UK Frontend form macros.'
   }
 ];
 

@@ -27,6 +27,7 @@ import {
   mapWorkbasketFilterField
 } from '../dist/filters/model.js';
 import { buildMyWorkModel } from '../dist/my-work/model.js';
+import { buildSearchCasesModel } from '../dist/search-cases/model.js';
 
 test('normaliseRequiredBaseUrl rejects empty and whitespace values', () => {
   assert.throws(
@@ -339,4 +340,69 @@ test('buildMyWorkModel clones defaults and optional section metadata', () => {
   assert.equal(overridden.sections.length, 1);
   assert.equal(overridden.sections[0].table.emptyMessage, undefined);
   assert.equal(overridden.sections[0].table.summaryHtml, undefined);
+});
+
+test('buildSearchCasesModel applies defaults and value overrides', () => {
+  const model = buildSearchCasesModel();
+
+  assert.equal(model.heading, 'Search cases');
+  assert.equal(model.form.action, '/search');
+  assert.equal(model.searchButton.text, 'Search');
+  assert.equal(model.services.items[0].selected, true);
+  assert.equal(model.dateOfBirth.items.length, 3);
+  assert.equal(model.postcode.classes, 'govuk-input--width-10');
+  assert.equal(model.email.type, 'email');
+
+  const filled = buildSearchCasesModel({
+    heading: 'Case search',
+    intro: 'Try these fields.',
+    detailsSummaryText: 'Help',
+    detailsText: 'Use what you know.',
+    searchButtonText: 'Find',
+    form: { method: 'post', action: '/find' },
+    serviceValue: 'PROBATE',
+    values: {
+      caseReference: '1111222233334444',
+      otherReference: 'NI123',
+      name: 'Test User',
+      addressLine1: '1 Street',
+      postcode: 'AA1 1AA',
+      email: 'test@example.com',
+      dateOfBirth: { day: '01', month: '02', year: '2000' },
+      dateOfDeath: { day: '03', month: '04', year: '2020' }
+    }
+  });
+
+  assert.equal(filled.heading, 'Case search');
+  assert.equal(filled.intro, 'Try these fields.');
+  assert.equal(filled.details.summaryText, 'Help');
+  assert.equal(filled.details.text, 'Use what you know.');
+  assert.equal(filled.searchButton.text, 'Find');
+  assert.equal(filled.form.method, 'post');
+  assert.equal(filled.form.action, '/find');
+  assert.equal(filled.caseReference.value, '1111222233334444');
+  assert.equal(filled.otherReference.value, 'NI123');
+  assert.equal(filled.name.value, 'Test User');
+  assert.equal(filled.addressLine1.value, '1 Street');
+  assert.equal(filled.postcode.value, 'AA1 1AA');
+  assert.equal(filled.email.value, 'test@example.com');
+  assert.equal(filled.dateOfBirth.items[0].value, '01');
+  assert.equal(filled.dateOfDeath.items[2].value, '2020');
+  assert.equal(
+    filled.services.items.find((item) => item.value === 'PROBATE')?.selected,
+    true
+  );
+  assert.equal(
+    filled.services.items.find((item) => item.value === '')?.selected,
+    undefined
+  );
+
+  const customServices = buildSearchCasesModel({
+    serviceItems: [
+      { value: 'A', text: 'Alpha', selected: true },
+      { value: 'B', text: 'Beta' }
+    ]
+  });
+  assert.equal(customServices.services.items[0].selected, true);
+  assert.equal(customServices.services.items[1].selected, undefined);
 });
