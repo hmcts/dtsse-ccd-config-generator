@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import nunjucks from 'nunjucks';
 import {
+  buildCreateCaseModel,
   buildFiltersResultsPageModel,
   buildFooterModel,
   buildHeaderModel,
@@ -169,6 +170,17 @@ for (const route of SHELL_ROUTES) {
       response.render('search.njk', pageLocals(route.path, {
         pageTitle: route.pageTitle,
         searchCasesModel: buildSearchCasesModel()
+      }));
+      return;
+    }
+
+    if (route.path === '/cases/case-filter') {
+      response.render('create-case.njk', pageLocals(route.path, {
+        pageTitle: route.pageTitle,
+        createCaseModel: buildCreateCaseModel({
+          // Match the ExUI Create case screenshot: jurisdiction chosen first.
+          jurisdictionValue: 'DIVORCE'
+        })
       }));
       return;
     }

@@ -66,6 +66,7 @@ import {
   buildFiltersResultsPageModel,
   buildMyWorkModel,
   buildSearchCasesModel,
+  buildCreateCaseModel,
 } from '@hmcts-cft/cft-ui-component-lib';
 
 const headerModel = buildHeaderModel({
@@ -87,6 +88,9 @@ const caseListPage = buildFiltersResultsPageModel({
 });
 const myWorkModel = buildMyWorkModel();
 const searchCasesModel = buildSearchCasesModel();
+const createCaseModel = buildCreateCaseModel({
+  jurisdictionValue: 'DIVORCE',
+});
 ```
 
 ### 4. Render in templates
@@ -97,11 +101,13 @@ const searchCasesModel = buildSearchCasesModel();
 {% from "ui-component-lib/filters-results-page/macro.njk" import hmctsUiFiltersResultsPage %}
 {% from "ui-component-lib/my-work/macro.njk" import hmctsUiMyWork %}
 {% from "ui-component-lib/search-cases/macro.njk" import hmctsUiSearchCases %}
+{% from "ui-component-lib/create-case/macro.njk" import hmctsUiCreateCase %}
 
 {{ hmctsXuiHeader(headerModel) }}
 {{ hmctsUiMyWork(myWorkModel) }}
 {{ hmctsUiFiltersResultsPage(caseListPage) }}
 {{ hmctsUiSearchCases(searchCasesModel) }}
+{{ hmctsUiCreateCase(createCaseModel) }}
 {{ hmctsUiFooter(footerModel) }}
 ```
 
@@ -285,6 +291,36 @@ and composes only official GOV.UK Frontend macros:
 
 ![Search cases form](docs/screenshots/search-cases.png)
 
+## Create Case
+
+`buildCreateCaseModel(context)` returns a model for `hmctsUiCreateCase`, which
+composes:
+
+1. [`govukSelect`](https://design-system.service.gov.uk/components/select/) —
+   Jurisdiction, Case type, Event
+2. [`govukButton`](https://design-system.service.gov.uk/components/button/) —
+   Start
+
+The default mock cascade mirrors the ExUI Create case filter: Case type stays
+disabled until a jurisdiction is chosen; Event stays disabled until a case type
+is chosen. The model also embeds JSON cascade maps so hosts (or the local demo)
+can refresh dependent options in the browser without changing header/footer
+chrome.
+
+### `CreateCaseContext` input
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `heading` | `string` | no | Page heading; defaults to `Create Case` |
+| `form.method` / `form.action` | `string` | no | Form method/action; defaults to `get` `/cases/case-filter` |
+| `startButtonText` | `string` | no | Primary button label; defaults to `Start` |
+| `placeholderText` | `string` | no | Empty option label; defaults to `--Select a value--` |
+| `jurisdictionValue` / `caseTypeValue` / `eventValue` | `string` | no | Selected values; drive enabled/disabled state |
+| `jurisdictions` | `CreateCaseSelectItem[]` | no | Top-level jurisdiction options |
+| `caseTypesByJurisdiction` / `eventsByCaseType` | `Record<string, CreateCaseSelectItem[]>` | no | Dependent option maps |
+
+![Create Case dependent selects](docs/screenshots/create-case.png)
+
 ## GOV.UK Frontend migration shell and fixture gallery
 
 This package pins `govuk-frontend@6.6.0` as a development dependency and uses
@@ -318,6 +354,7 @@ My work → Case list → Create case → Find case → Search → **Gallery**
 
 - Shell home / Case list: `http://localhost:3001/cases`
 - Find case / Search: `http://localhost:3001/cases/case-search`
+- Create Case (dependent selects): `http://localhost:3001/cases/case-filter`
 - My work (tabs + MoJ sortable tables): `http://localhost:3001/work/my-work/list`
 - Search cases: `http://localhost:3001/search`
 - Gallery: `http://localhost:3001/components`
@@ -325,12 +362,12 @@ My work → Case list → Create case → Find case → Search → **Gallery**
 Stub routes stand in for ExUI screens. **Case list** and **Find case** both
 render `hmctsUiFiltersResultsPage` (Design System one-third / two-thirds grid
 around the shared workbasket filters). **My work** renders `hmctsUiMyWork`.
-**Search** renders `hmctsUiSearchCases`. **Gallery** renders every non-hidden
-fixture through the official GOV.UK Frontend Nunjucks macros, loads
-`govuk-frontend` JavaScript (`initAll`), and namespaces fixture `id`s so
-interactive components (accordion, character count, etc.) work on one page.
-The shell nav (including Gallery) is demo-only — it is not part of the shared
-production menu config.
+**Create Case** renders `hmctsUiCreateCase`. **Search** renders
+`hmctsUiSearchCases`. **Gallery** renders every non-hidden fixture through the
+official GOV.UK Frontend Nunjucks macros, loads `govuk-frontend` JavaScript
+(`initAll`), and namespaces fixture `id`s so interactive components (accordion,
+character count, etc.) work on one page. The shell nav (including Gallery) is
+demo-only — it is not part of the shared production menu config.
 
 Parity tests discover `node_modules/govuk-frontend/dist/govuk/components/*/fixtures.json`
 and assert that rendering each fixture’s `options` produces HTML identical to
