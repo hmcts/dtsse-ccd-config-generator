@@ -166,9 +166,14 @@ public final class CdamDocuments {
       return new CdamFetchException(DocFailure.Reason.NOT_FOUND,
           documentId + " is not in CDAM", e);
     }
-    if (e.status() == 401 || e.status() == 403) {
+    // 401 after asSystemUser's fresh-token retry: our credentials, not the document.
+    if (e.status() == 401) {
+      return new CdamFetchException(DocFailure.Reason.CREDENTIALS_REJECTED,
+          "CDAM rejected the service credentials for " + documentId, e);
+    }
+    if (e.status() == 403) {
       return new CdamFetchException(DocFailure.Reason.ACCESS_DENIED,
-          "CDAM refused access to " + documentId + " (status " + e.status() + ")", e);
+          "CDAM refused access to " + documentId, e);
     }
     return new CdamFetchException(DocFailure.Reason.UNREADABLE,
         "CDAM rejected the request for " + documentId + " (status " + e.status() + ")", e);
