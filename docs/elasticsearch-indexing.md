@@ -221,6 +221,11 @@ Such an update will create a new case revision and trigger the indexing process 
 
 Consequently the indexing retrieves the latest case_event snapshot for the case where case_event.case_revision <= the queued case_revision, not an exact revision match.
 
+### Monitoring
+
+The SDK reports cases that are late being indexed, and those in the dead letter queue. See
+[queue monitoring](queue-monitoring.md) for the logs and alerts.
+
 ## Out of scope
 
 Deleting case data from elasticsearch; this is handled by retain and dispose.

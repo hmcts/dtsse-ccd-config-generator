@@ -311,6 +311,8 @@ This replaces the deprecated `ccd.caseEventServiceBus` flag.
 
 The validator runs during application boot and fails the service fast if the topic does not exist or the supplied credentials lack `Send` rights.
 
+Messages that are late being published are reported by [queue monitoring](queue-monitoring.md).
+
 ## External events
 
 An external event is one a bespoke frontend, such as a citizen or judicial journey, drives through CCD's API.

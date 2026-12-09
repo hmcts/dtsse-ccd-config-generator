@@ -19,12 +19,18 @@ dependencies {
     api 'org.slf4j:slf4j-api'
 
     compileOnly 'org.springframework.boot:spring-boot-autoconfigure'
+    // Registers a queue probe with decentralised-runtime's queue monitor, when it is present.
+    compileOnly project(':decentralised-runtime')
     implementation 'org.springframework.boot:spring-boot-http-converter'
 
     implementation 'com.fasterxml.jackson.core:jackson-databind'
     implementation 'org.springframework.boot:spring-boot-jackson2'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation project(':decentralised-runtime')
+    testImplementation 'org.springframework.boot:spring-boot-starter-flyway'
+    testImplementation 'org.testcontainers:testcontainers-postgresql'
+    testImplementation 'org.springframework.boot:spring-boot-starter-jdbc'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
