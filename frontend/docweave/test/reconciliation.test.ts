@@ -783,6 +783,26 @@ describe("reordered generated clauses", () => {
     assert.doesNotThrow(() => renderHtml(runtime.controller.getSnapshot()));
   });
 
+  it("keeps the judge's wording of a clause that moves", () => {
+    const runtime = createDocEditorController({});
+    runtime.controller.render(order(["a", "b"]));
+    const itemA = runtime.state.doc.child(1).child(0);
+    const wordingStart = runtime.state.doc.child(0).nodeSize + 3;
+    runtime.dispatch(runtime.state.tr.insertText(
+      "Judge's wording.",
+      wordingStart,
+      wordingStart + itemA.firstChild!.content.size,
+    ));
+
+    runtime.controller.render(order(["b", "a"]));
+
+    assert.deepEqual(clauses(runtime), ["Clause b.", "Judge's wording."]);
+    assert.deepEqual(
+      describeChanges(runtime.controller.getSnapshot()),
+      { inserted: 0, modified: 1 },
+    );
+  });
+
   it("reorders clauses alongside clauses added, removed and reworded", () => {
     const runtime = createDocEditorController({
       initialSnapshot: savedDraft(["a", "b", "c"]),
