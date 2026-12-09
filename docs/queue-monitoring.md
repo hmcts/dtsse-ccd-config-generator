@@ -7,12 +7,10 @@ work is delayed, so the SDK checks every queue each minute and logs what it find
 |---|---|---|---|
 | `elasticsearch` | Indexing cases for search | `ccd.es_queue` | 5 minutes |
 | `service-bus` | Publishing case events to Azure Service Bus | `ccd.message_queue_candidates` | 5 minutes |
-| `task-management` | Sending API-first tasks | `ccd.task_outbox` | 15 minutes |
 | `documents` | Rendering documents | `bundling.doc_job` | 1 hour |
 
 A service checks the queues of the modules it includes; no setup is needed. The checks read only the database, so they
-still report when a worker has stopped or is stuck. A task is aged from when it first became due, however many times it
-has been retried or claimed again.
+still report when a worker has stopped or is stuck.
 
 Instances take turns, so the queues are checked once a minute whatever the number of instances. Other applications that
 share the service's database and include the same modules, such as scheduled jobs, would take turns too and log under
@@ -35,7 +33,7 @@ CCD SDK queue elasticsearch: overdue, 120 waiting, oldest due 412s ago, 0 failed
 A queue that cannot be checked logs `CCD SDK queue elasticsearch: unchecked` at `ERROR`, with the exception, and shows
 as `elasticsearch: unchecked` in the summary.
 
-`failed` counts items that will not be retried: Elasticsearch dead letters, and tasks out of retries.
+`failed` counts Elasticsearch dead letters: cases Elasticsearch rejected, which will not be retried.
 
 ## Alerts
 

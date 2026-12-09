@@ -31,7 +31,7 @@ class RuntimeQueueProbesIntegrationTest {
   @Autowired
   private JdbcTemplate jdbc;
 
-  // Offset from UTC, as the queues do not all store times in the same zone.
+  // Offset from UTC, as the Service Bus outbox stores times in UTC whatever the service's zone.
   @BeforeAll
   static void useTimeZoneOffsetFromUtc() {
     TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"));
@@ -101,51 +101,11 @@ class RuntimeQueueProbesIntegrationTest {
     assertThat(status.failed()).isZero();
   }
 
-  @Test
-  void reportsTasksNotYetSentButNotDelayedOrSentOnes() {
-    insertTask("NEW", "20 minutes", "null");
-    insertTask("NEW", "3 days", "localtimestamp + interval '1 day'");
-    insertTask("PROCESSED", "3 days", "null");
-
-    QueueStatus status = new TaskOutboxQueueProbe().measure(jdbc);
-
-    assertThat(status.waiting()).isEqualTo(2);
-    assertThat(status.oldestDue()).isBetween(Duration.ofMinutes(20), Duration.ofMinutes(21));
-    assertThat(status.failed()).isZero();
-  }
-
-  @Test
-  void agesAClaimedTaskFromWhenItFirstBecameDue() {
-    long id = insertTask("PROCESSING", "3 days", "localtimestamp + interval '5 minutes'");
-    jdbc.update("update ccd.task_outbox set first_due_at = localtimestamp - interval '30 minutes',"
-        + " updated = localtimestamp - interval '1 minute' where id = ?", id);
-
-    QueueStatus status = new TaskOutboxQueueProbe().measure(jdbc);
-
-    assertThat(status.waiting()).isEqualTo(1);
-    assertThat(status.oldestDue()).isBetween(Duration.ofMinutes(30), Duration.ofMinutes(31));
-  }
-
-  @Test
-  void reportsTasksOutOfRetriesAsFailed() {
-    insertTask("FAILED", "3 days", "null");
-
-    assertThat(new TaskOutboxQueueProbe().measure(jdbc)).isEqualTo(new QueueStatus(0, Duration.ZERO, 1));
-  }
-
   private void insertMessage(String ago, String published) {
     jdbc.update("""
         insert into ccd.message_queue_candidates (reference, message_type, time_stamp, published, message_information)
         values (?, 'CASE_EVENT', (now() at time zone 'UTC') - ?::interval, %s, '{}')
         """.formatted(published), REFERENCE, ago);
-  }
-
-  private long insertTask(String status, String createdAgo, String nextAttemptAt) {
-    return jdbc.queryForObject("""
-        insert into ccd.task_outbox (case_id, payload, requested_action, status, created, next_attempt_at)
-        values (?, '{}', 'initiate', ?::ccd.task_outbox_status, localtimestamp - ?::interval, %s)
-        returning id
-        """.formatted(nextAttemptAt), Long.class, REFERENCE, status, createdAgo);
   }
 
   @Configuration

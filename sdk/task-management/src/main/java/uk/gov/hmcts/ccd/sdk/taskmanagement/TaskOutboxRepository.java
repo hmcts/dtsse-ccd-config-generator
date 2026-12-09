@@ -82,8 +82,7 @@ public class TaskOutboxRepository {
     int updated = jdbc.update(
         """
             update ccd.task_outbox
-            set status = cast(:status as ccd.task_outbox_status), updated = :updated, next_attempt_at = :nextAttemptAt,
-                first_due_at = coalesce(first_due_at, next_attempt_at, created)
+            set status = cast(:status as ccd.task_outbox_status), updated = :updated, next_attempt_at = :nextAttemptAt
             where id = :id
              and status::text in (:newStatus, :failedStatus, :processingStatus)
              and (next_attempt_at is null or next_attempt_at <= :now)

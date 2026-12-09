@@ -11,9 +11,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cloud.openfeign.EnableFeignClients;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-import uk.gov.hmcts.ccd.sdk.monitoring.TaskOutboxQueueProbe;
 import uk.gov.hmcts.reform.authorisation.ServiceAuthorisationApi;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGeneratorFactory;
@@ -83,17 +81,5 @@ public class TaskManagementAutoConfiguration {
   ) {
     int batchSize = properties.getOutbox().getPoller().getBatchSize();
     return new TaskOutboxPoller(repository, taskManagementApiClient, retryPolicy, batchSize, objectMapper);
-  }
-
-  // Wherever this module is, whether or not this instance runs the poller, so every instance of the service checks the
-  // same queues.
-  @Configuration(proxyBeanMethods = false)
-  @ConditionalOnClass(name = "uk.gov.hmcts.ccd.sdk.monitoring.TaskOutboxQueueProbe")
-  static class TaskOutboxMonitoring {
-
-    @Bean
-    TaskOutboxQueueProbe taskOutboxQueueProbe() {
-      return new TaskOutboxQueueProbe();
-    }
   }
 }
