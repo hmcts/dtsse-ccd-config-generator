@@ -4,8 +4,11 @@ import java.time.Duration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Measures one of the SDK's database-backed queues. A module that works a queue registers a probe for it alongside its
- * worker, and {@link QueueMonitorAutoConfiguration} checks every probe regularly, logging the result.
+ * Measures one of the SDK's database-backed queues. A probe lives in the module that owns the queue's table, so the
+ * table and its check change together. The module that works the queue registers it as a bean whenever the module is
+ * included, so every instance of a service has the same probes, and {@link QueueMonitorAutoConfiguration} checks them
+ * all. A module that does not otherwise need {@code decentralised-runtime} can depend on it {@code compileOnly} and
+ * register its probe only when the probe's class is present.
  */
 public interface QueueProbe {
 

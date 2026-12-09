@@ -17,27 +17,10 @@ class QueueMonitorProperties {
   /** How often a summary of every queue is logged. An overdue queue is also logged at every check. */
   private Duration heartbeat = Duration.ofMinutes(5);
 
-  /** Settings for each queue, by name. */
-  private Map<String, Queue> queues = new HashMap<>();
-
-  boolean enabled(QueueProbe probe) {
-    Queue queue = queues.get(probe.queue());
-    return queue == null || queue.isEnabled();
-  }
+  /** By queue name: how long an item may be due before its queue is reported as overdue. */
+  private Map<String, Duration> overdueAfter = new HashMap<>();
 
   Duration overdueAfter(QueueProbe probe) {
-    Queue queue = queues.get(probe.queue());
-    return queue == null || queue.getOverdueAfter() == null ? probe.defaultOverdueAfter() : queue.getOverdueAfter();
-  }
-
-  @Getter
-  @Setter
-  static class Queue {
-
-    /** False to stop checking the queue, such as where its work is deliberately turned off. */
-    private boolean enabled = true;
-
-    /** How long an item may be due before the queue is reported as overdue. */
-    private Duration overdueAfter;
+    return overdueAfter.getOrDefault(probe.queue(), probe.defaultOverdueAfter());
   }
 }

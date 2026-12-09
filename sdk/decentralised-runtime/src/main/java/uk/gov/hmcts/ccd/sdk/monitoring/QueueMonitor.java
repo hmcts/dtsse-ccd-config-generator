@@ -24,7 +24,7 @@ class QueueMonitor implements SmartLifecycle {
   private static final int QUERY_TIMEOUT_SECONDS = 10;
 
   // A queue's state, the same in the error lines and the summary, for alerts to parse either.
-  private static final String STATE = "%s: %s, %d waiting, oldest due %ds ago, %d failed, limit %ds";
+  private static final String STATE = "%s: %s, %d waiting, oldest due %ds ago, %d failed";
 
   // Claims this interval's check unless another instance has. Row locking makes a concurrent claim wait for this one
   // and then find checked_at too recent, so only one instance gets a row back. Also says whether to log the summary.
@@ -105,7 +105,7 @@ class QueueMonitor implements SmartLifecycle {
       long oldestDue = status.oldestDue().toSeconds();
       boolean overdue = oldestDue > limit;
       String state = STATE.formatted(probe.queue(), overdue ? "overdue" : "ok", status.waiting(), oldestDue,
-          status.failed(), limit);
+          status.failed());
       if (overdue) {
         log.error("CCD SDK queue {}", state);
       }

@@ -18,6 +18,6 @@ public class QueueMonitorAutoConfiguration {
   @Bean
   QueueMonitor ccdQueueMonitor(DataSource dataSource, QueueMonitorProperties properties,
                                ObjectProvider<QueueProbe> probes) {
-    return new QueueMonitor(dataSource, properties, probes.orderedStream().filter(properties::enabled).toList());
+    return new QueueMonitor(dataSource, properties, probes.orderedStream().toList());
   }
 }

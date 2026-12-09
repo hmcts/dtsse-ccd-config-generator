@@ -43,8 +43,8 @@ class QueueMonitorIntegrationTest {
             () -> new QueueStatus(0, Duration.ZERO, 0)))
         .run(context -> {
           awaitLog(output, "Monitoring CCD SDK queues [documents, elasticsearch]");
-          awaitLog(output, "CCD SDK queues: documents: ok, 3 waiting, oldest due 120s ago, 1 failed, limit 3600s;"
-              + " elasticsearch: ok, 0 waiting, oldest due 0s ago, 0 failed, limit 300s");
+          awaitLog(output, "CCD SDK queues: documents: ok, 3 waiting, oldest due 120s ago, 1 failed;"
+              + " elasticsearch: ok, 0 waiting, oldest due 0s ago, 0 failed");
         });
   }
 
@@ -55,7 +55,7 @@ class QueueMonitorIntegrationTest {
         .withBean("elasticsearch", QueueProbe.class,
             () -> probe("elasticsearch", Duration.ofMinutes(5), status::get))
         .run(context -> {
-          String error = "CCD SDK queue elasticsearch: overdue, 5 waiting, oldest due 360s ago, 0 failed, limit 300s";
+          String error = "CCD SDK queue elasticsearch: overdue, 5 waiting, oldest due 360s ago, 0 failed";
           await().atMost(Duration.ofSeconds(10)).until(() -> count(output, error) >= 5);
           assertThat(output).contains("ERROR");
           assertThat(count(output, "CCD SDK queues: elasticsearch: overdue")).isEqualTo(1);
@@ -83,28 +83,10 @@ class QueueMonitorIntegrationTest {
 
   @Test
   void overdueLimitIsConfigurableByQueueName(CapturedOutput output) {
-    runner.withPropertyValues("ccd.sdk.queue-monitor.queues.service-bus.overdue-after=20m")
+    runner.withPropertyValues("ccd.sdk.queue-monitor.overdue-after.service-bus=20m")
         .withBean("serviceBus", QueueProbe.class, () -> probe("service-bus", Duration.ofMinutes(5),
             () -> new QueueStatus(1, Duration.ofMinutes(10), 0)))
-        .run(context -> awaitLog(output, "CCD SDK queues: service-bus: ok, 1 waiting, oldest due 600s ago,"
-            + " 0 failed, limit 1200s"));
-  }
-
-  @Test
-  void aQueueCanBeLeftUnchecked(CapturedOutput output) {
-    AtomicInteger offChecks = new AtomicInteger();
-    runner.withPropertyValues("ccd.sdk.queue-monitor.queues.elasticsearch.enabled=false")
-        .withBean("elasticsearch", QueueProbe.class, () -> probe("elasticsearch", Duration.ofMinutes(5), () -> {
-          offChecks.incrementAndGet();
-          return new QueueStatus(0, Duration.ZERO, 0);
-        }))
-        .withBean("documents", QueueProbe.class, () -> probe("documents", Duration.ofHours(1),
-            () -> new QueueStatus(0, Duration.ZERO, 0)))
-        .run(context -> {
-          awaitLog(output, "Monitoring CCD SDK queues [documents]");
-          awaitLog(output, "CCD SDK queues: documents: ok");
-          assertThat(offChecks).hasValue(0);
-        });
+        .run(context -> awaitLog(output, "CCD SDK queues: service-bus: ok, 1 waiting, oldest due 600s ago, 0 failed"));
   }
 
   @Test
