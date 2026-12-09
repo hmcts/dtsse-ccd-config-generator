@@ -1,6 +1,42 @@
 /* Hosts must load this file after GOV.UK Frontend CSS. */
 
 /*
+ * ExUI Manage Cases page width (rpx-xui-webapp app.component.scss).
+ * Live ExUI widens `govuk-width-container` well past the GOV.UK Frontend
+ * default ($govuk-page-width: 960px) so workbasket tables and filters can use
+ * the desktop viewport. Keep the demo and SSR hosts on the same contract.
+ */
+body .govuk-width-container {
+  box-sizing: border-box;
+  margin-right: auto;
+  margin-left: auto;
+  max-width: 1920px;
+  min-width: 900px;
+  padding-right: 30px;
+  padding-left: 30px;
+}
+
+#content {
+  max-width: 1920px;
+  min-width: 900px;
+}
+
+.govuk-phase-banner {
+  max-width: 1920px;
+  min-width: 900px;
+}
+
+.hmcts-xui-header,
+.govuk-footer {
+  min-width: 1020px;
+}
+
+.govuk-footer__meta {
+  max-width: 1860px;
+  min-width: 960px;
+}
+
+/*
  * Manage Cases header: black service navigation (not the blue inverse brand),
  * two-row ExUI layout — service name + Sign out on row 1, nav + search on row 2.
  */
