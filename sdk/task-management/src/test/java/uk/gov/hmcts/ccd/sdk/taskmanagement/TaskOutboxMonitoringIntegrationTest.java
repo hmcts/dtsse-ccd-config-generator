@@ -80,6 +80,22 @@ class TaskOutboxMonitoringIntegrationTest {
     assertThat(status.oldestDue()).isBetween(Duration.ofMinutes(2), Duration.ofMinutes(3));
   }
 
+  @Test
+  void aTaskFailingSinceBeforeTheUpgradeKeepsAgingFromItsFirstFailure() {
+    jdbc.update("""
+        insert into ccd.task_outbox (case_id, payload, requested_action, status, created, next_attempt_at)
+        values (?, '{}', 'initiate', 'FAILED', localtimestamp - interval '3 days', localtimestamp - interval '1 second')
+        """, Long.parseLong(CASE));
+    long id = jdbc.queryForObject("select id from ccd.task_outbox", Long.class);
+    jdbc.update("insert into ccd.task_outbox_history (task_outbox_id, status, created)"
+        + " values (?, 'FAILED', localtimestamp - interval '40 minutes')", id);
+
+    assertThat(repository.markProcessing(id)).isTrue();
+    QueueStatus status = new TaskOutboxQueueProbe().measure(jdbc);
+
+    assertThat(status.oldestDue()).isBetween(Duration.ofMinutes(40), Duration.ofMinutes(41));
+  }
+
   @Configuration
   @ImportAutoConfiguration({
       DecentralisedFlywayAutoConfiguration.class,

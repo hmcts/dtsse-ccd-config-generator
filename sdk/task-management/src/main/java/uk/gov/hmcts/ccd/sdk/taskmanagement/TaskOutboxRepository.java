@@ -83,7 +83,10 @@ public class TaskOutboxRepository {
         """
             update ccd.task_outbox
             set status = cast(:status as ccd.task_outbox_status), updated = :updated, next_attempt_at = :nextAttemptAt,
-                first_due_at = coalesce(first_due_at, next_attempt_at, created)
+                -- A task that failed before first_due_at existed is aged from its first failure.
+                first_due_at = coalesce(first_due_at,
+                  (select min(h.created) from ccd.task_outbox_history h where h.task_outbox_id = :id),
+                  next_attempt_at, created)
             where id = :id
              and status::text in (:newStatus, :failedStatus, :processingStatus)
              and (next_attempt_at is null or next_attempt_at <= :now)
