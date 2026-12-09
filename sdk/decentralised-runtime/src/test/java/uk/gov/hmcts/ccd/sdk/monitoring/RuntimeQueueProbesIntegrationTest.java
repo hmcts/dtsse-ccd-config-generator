@@ -115,20 +115,6 @@ class RuntimeQueueProbesIntegrationTest {
   }
 
   @Test
-  void agesARetriedTaskFromItsFirstFailure() {
-    long id = insertTask("FAILED", "3 days", "localtimestamp + interval '5 minutes'");
-    for (String ago : new String[] {"40 minutes", "1 minute"}) {
-      jdbc.update("insert into ccd.task_outbox_history (task_outbox_id, status, created)"
-          + " values (?, 'FAILED', localtimestamp - ?::interval)", id, ago);
-    }
-
-    QueueStatus status = new TaskOutboxQueueProbe().measure(jdbc);
-
-    assertThat(status.waiting()).isEqualTo(1);
-    assertThat(status.oldestDue()).isBetween(Duration.ofMinutes(40), Duration.ofMinutes(41));
-  }
-
-  @Test
   void agesAClaimedTaskFromWhenItFirstBecameDue() {
     long id = insertTask("PROCESSING", "3 days", "localtimestamp + interval '5 minutes'");
     jdbc.update("update ccd.task_outbox set first_due_at = localtimestamp - interval '30 minutes',"

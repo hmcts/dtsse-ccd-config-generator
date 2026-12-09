@@ -8,22 +8,18 @@ import org.springframework.jdbc.core.JdbcTemplate;
  */
 public class TaskOutboxQueueProbe implements QueueProbe {
 
-  // A task is aged from when it first became due, which its first claim records, so neither retries nor claims of a
-  // task whose processing never finishes reset the clock. Tasks from before first_due_at fall back to their first
-  // failure. A failed task with no next attempt has run out of retries. Timestamps are in the session's time zone.
+  // A task is due from when it was queued or, if delayed, from its first attempt. Claiming it records that as
+  // first_due_at, which later claims and retries keep. A failed task with no next attempt has run out of retries.
+  // Timestamps are in the session's time zone.
   private static final String SQL = """
       select count(*) filter (where not exhausted) as waiting,
-             extract(epoch from localtimestamp - min(due) filter (where not exhausted)) as oldest_due_seconds,
+             extract(epoch from localtimestamp
+               - min(coalesce(first_due_at, next_attempt_at, created)) filter (where not exhausted))
+               as oldest_due_seconds,
              count(*) filter (where exhausted) as failed
         from (
-          select status = 'FAILED' and next_attempt_at is null as exhausted,
-                 case when status = 'NEW' then coalesce(first_due_at, next_attempt_at, created)
-                      else coalesce(
-                        first_due_at,
-                        (select min(h.created) from ccd.task_outbox_history h where h.task_outbox_id = o.id),
-                        updated)
-                 end as due
-            from ccd.task_outbox o
+          select first_due_at, next_attempt_at, created, status = 'FAILED' and next_attempt_at is null as exhausted
+            from ccd.task_outbox
            where status in ('NEW', 'PROCESSING', 'FAILED')
         ) outbox
       """;
