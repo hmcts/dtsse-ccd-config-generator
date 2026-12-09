@@ -725,3 +725,117 @@ describe("document reconciliation", () => {
     });
   });
 });
+
+describe("reordered generated clauses", () => {
+  const order = (ids: readonly string[], nested: readonly string[] = []) =>
+    buildDocWeaveDocument((doc) => {
+      doc.paragraph("heading", "ORDER");
+      doc.orderedList("clauses", (list) => {
+        for (const id of ids) {
+          list.item(id, `Clause ${id}.`, (item) => {
+            if (id !== "b" || nested.length === 0) return;
+            item.orderedList("b-parts", (parts) => {
+              for (const part of nested) parts.item(part, `Part ${part}.`);
+            });
+          });
+        }
+      });
+    });
+  const clauses = (runtime: ReturnType<typeof createDocEditorController>) =>
+    runtime.state.doc.child(1).children.map((item) => item.textContent);
+
+  /** A draft saved from the first order, with the judge's own clause after "a". */
+  const savedDraft = (ids: readonly string[], nested?: readonly string[]) => {
+    const runtime = createDocEditorController({});
+    runtime.controller.render(order(ids, nested));
+    const list = runtime.state.doc.child(1);
+    let position = runtime.state.doc.child(0).nodeSize + 1;
+    for (const item of list.children) {
+      position += item.nodeSize;
+      if (item.attrs.id === "item:a") break;
+    }
+    runtime.dispatch(runtime.state.tr.insert(
+      position,
+      editorSchema.node("list_item", null, [
+        editorSchema.node("paragraph", null, editorSchema.text("Judge's clause.")),
+      ]),
+    ));
+    return runtime.controller.getSnapshot();
+  };
+
+  it("renders a saved draft whose generated clauses now come in another order", () => {
+    const runtime = createDocEditorController({
+      initialSnapshot: savedDraft(["a", "b", "c"]),
+    });
+
+    runtime.controller.render(order(["c", "a", "b"]));
+
+    assert.deepEqual(clauses(runtime), [
+      "Clause c.",
+      "Clause a.",
+      "Judge's clause.",
+      "Clause b.",
+    ]);
+    assert.deepEqual(
+      describeChanges(runtime.controller.getSnapshot()),
+      { inserted: 1, modified: 0 },
+    );
+    assert.doesNotThrow(() => renderHtml(runtime.controller.getSnapshot()));
+  });
+
+  it("reorders clauses alongside clauses added, removed and reworded", () => {
+    const runtime = createDocEditorController({
+      initialSnapshot: savedDraft(["a", "b", "c"]),
+    });
+
+    runtime.controller.render(buildDocWeaveDocument((doc) => {
+      doc.paragraph("heading", "ORDER");
+      doc.orderedList("clauses", (list) => {
+        list.item("d", "Clause d.");
+        list.item("c", "Clause c reworded.");
+        list.item("a", "Clause a.");
+      });
+    }));
+
+    assert.deepEqual(clauses(runtime), [
+      "Clause d.",
+      "Clause c reworded.",
+      "Clause a.",
+      "Judge's clause.",
+    ]);
+  });
+
+  it("reorders the subclauses of an edited clause", () => {
+    const runtime = createDocEditorController({
+      initialSnapshot: savedDraft(["a", "b"], ["x", "y"]),
+    });
+
+    runtime.controller.render(order(["b", "a"], ["y", "x"]));
+
+    assert.deepEqual(clauses(runtime), [
+      "Clause b.Part y.Part x.",
+      "Clause a.",
+      "Judge's clause.",
+    ]);
+  });
+
+  it("reorders paragraphs of the document", () => {
+    const document = (ids: readonly string[]) =>
+      buildDocWeaveDocument((doc) => {
+        for (const id of ids) doc.paragraph(id, `Paragraph ${id}.`);
+      });
+    const runtime = createDocEditorController({});
+    runtime.controller.render(document(["a", "b"]));
+    runtime.dispatch(runtime.state.tr.insert(
+      runtime.state.doc.child(0).nodeSize,
+      editorSchema.node("paragraph", null, editorSchema.text("Judge's note.")),
+    ));
+
+    runtime.controller.render(document(["b", "a"]));
+
+    assert.deepEqual(
+      runtime.state.doc.children.map((node) => node.textContent),
+      ["Paragraph b.", "Paragraph a.", "Judge's note."],
+    );
+  });
+});

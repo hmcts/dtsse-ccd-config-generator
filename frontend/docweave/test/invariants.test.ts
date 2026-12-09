@@ -130,16 +130,16 @@ describe("generated document invariants", () => {
     );
   });
 
-  it("rejects reordering existing managed siblings", () => {
-    const orderWithItems = (ids: readonly string[]) =>
+  it("rejects reordering facts within a paragraph", () => {
+    const paragraphWithFacts = (ids: readonly string[]) =>
       buildDoc((doc) => {
-        doc.orderedList("clauses", (list) => {
-          for (const id of ids) list.item(id, id);
+        doc.paragraph("terms", (content) => {
+          for (const id of ids) content.fact(id, id);
         });
       });
 
-    const previous = orderWithItems(["first", "second"]);
-    const target = orderWithItems(["second", "first"]);
+    const previous = paragraphWithFacts(["first", "second"]);
+    const target = paragraphWithFacts(["second", "first"]);
     const transaction = EditorState.create({
       schema: editorSchema,
       doc: previous,
@@ -149,7 +149,7 @@ describe("generated document invariants", () => {
       () => reconcileDocument(transaction, previous, target),
       {
         message:
-          "Managed children changed relative order under: ordered-list:clauses",
+          "Managed children changed relative order under: paragraph:terms",
       },
     );
     assert.equal(transaction.steps.length, 0);
