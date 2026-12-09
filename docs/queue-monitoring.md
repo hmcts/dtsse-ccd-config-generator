@@ -3,12 +3,12 @@
 The SDK does some work in the background, from queues in the service's database. Case events keep succeeding while that
 work is delayed, so the SDK checks each queue every minute and logs its state, for alerts in Log Analytics to act on.
 
-| Queue | Work | Module | Table | Overdue after |
-|---|---|---|---|---|
-| `elasticsearch` | Indexing cases for search | `ccd-runtime-indexing` | `ccd.es_queue` | 5 minutes |
-| `service-bus` | Publishing case events to Azure Service Bus | `ccd-servicebus-support` | `ccd.message_queue_candidates` | 5 minutes |
-| `task-management` | Sending API-first tasks | `task-management` | `ccd.task_outbox` | 15 minutes |
-| `documents` | Rendering documents | `doc-toolkit` | `bundling.doc_job` | 1 hour |
+| Queue | Work | Table | Table and check in | Worked by | Overdue after |
+|---|---|---|---|---|---|
+| `elasticsearch` | Indexing cases for search | `ccd.es_queue` | `decentralised-runtime` | `ccd-runtime-indexing` | 5 minutes |
+| `service-bus` | Publishing case events to Azure Service Bus | `ccd.message_queue_candidates` | `decentralised-runtime` | `ccd-servicebus-support` | 5 minutes |
+| `task-management` | Sending API-first tasks | `ccd.task_outbox` | `decentralised-runtime` | `task-management` | 15 minutes |
+| `documents` | Rendering documents | `bundling.doc_job` | `doc-toolkit` | `doc-toolkit` | 1 hour |
 
 An instance checks the queues whose workers it runs; no setup is needed. The checks have their own thread and read only
 the database, so they still report when a worker has stopped or is stuck.
@@ -92,11 +92,14 @@ ccd:
 
 ## Adding a queue
 
-The module that works a queue owns its check. It registers a `QueueProbe` bean alongside its worker, under the same
-conditions, giving the queue's name, its default overdue limit and a query for its state. `decentralised-runtime`
-checks every probe and logs the results, so the alerts above cover the new queue too. A module that does not otherwise
-depend on `decentralised-runtime` can depend on it `compileOnly` and register its probe only when `QueueProbe` is on the
-classpath, as `ccd-runtime-indexing` does.
+A queue's check is a `QueueProbe`: the queue's name, its default overdue limit and a query for its state. The probe
+lives in the module that owns the queue's table, next to its migrations, so a change to the table and to its check are
+made together. The module that works the queue registers the probe as a bean alongside its worker, under the same
+conditions, so only instances running the worker check it. `decentralised-runtime` checks every registered probe and
+logs the results, so the alerts above cover the new queue too.
+
+A worker module that does not otherwise depend on `decentralised-runtime` can depend on it `compileOnly` and register
+the probe only when the probe's class is on the classpath, as `ccd-runtime-indexing` does.
 
 ## Not covered
 

@@ -1,23 +1,13 @@
-package uk.gov.hmcts.ccd.sdk.servicebus;
+package uk.gov.hmcts.ccd.sdk.monitoring;
 
 import java.time.Duration;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Component;
-import uk.gov.hmcts.ccd.sdk.monitoring.QueueProbe;
-import uk.gov.hmcts.ccd.sdk.monitoring.QueueStatus;
 
 /**
- * Case events waiting to be published, on instances that run {@link CcdCaseEventScheduler}.
+ * Case events waiting to be published. {@code ccd-servicebus-support} registers it on instances that run its
+ * scheduler.
  */
-@ConditionalOnClass(name = "uk.gov.hmcts.ccd.sdk.monitoring.QueueProbe")
-@ConditionalOnProperty(
-    name = {"spring.jms.servicebus.enabled", "ccd.servicebus.scheduler-enabled"},
-    havingValue = "true"
-)
-@Component
-class ServiceBusQueueProbe implements QueueProbe {
+public class ServiceBusQueueProbe implements QueueProbe {
 
   // time_stamp is the case event's created_date, which is UTC.
   private static final String SQL = """

@@ -31,7 +31,7 @@ configurations {
 
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-jdbc'
-    // Registers a queue probe with decentralised-runtime's queue monitor, when it is present.
+    // Registers decentralised-runtime's probe for this module's queue, when the runtime is present.
     compileOnly project(':decentralised-runtime')
     implementation 'org.postgresql:postgresql'
 
@@ -50,8 +50,6 @@ dependencies {
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation project(':decentralised-runtime')
-    testImplementation 'org.springframework.boot:spring-boot-starter-flyway'
-    testImplementation 'org.testcontainers:testcontainers-postgresql'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
     chaosTestImplementation project(':decentralised-runtime')

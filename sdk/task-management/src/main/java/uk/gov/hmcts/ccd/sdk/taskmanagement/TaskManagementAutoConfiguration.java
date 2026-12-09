@@ -13,6 +13,7 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import uk.gov.hmcts.ccd.sdk.monitoring.TaskOutboxQueueProbe;
 import uk.gov.hmcts.reform.authorisation.ServiceAuthorisationApi;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGeneratorFactory;
@@ -86,7 +87,7 @@ public class TaskManagementAutoConfiguration {
 
   // Alongside the poller, where decentralised-runtime's queue monitor is present.
   @Configuration(proxyBeanMethods = false)
-  @ConditionalOnClass(name = "uk.gov.hmcts.ccd.sdk.monitoring.QueueProbe")
+  @ConditionalOnClass(name = "uk.gov.hmcts.ccd.sdk.monitoring.TaskOutboxQueueProbe")
   @ConditionalOnProperty(
       name = "task-management.outbox.poller.enabled",
       havingValue = "true",

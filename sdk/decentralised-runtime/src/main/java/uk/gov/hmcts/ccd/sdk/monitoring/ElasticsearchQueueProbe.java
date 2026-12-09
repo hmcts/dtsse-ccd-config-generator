@@ -1,21 +1,12 @@
-package uk.gov.hmcts.ccd.sdk;
+package uk.gov.hmcts.ccd.sdk.monitoring;
 
 import java.time.Duration;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Component;
-import uk.gov.hmcts.ccd.sdk.monitoring.QueueProbe;
-import uk.gov.hmcts.ccd.sdk.monitoring.QueueStatus;
 
-/** Cases waiting to be indexed, on instances that run the indexer. */
-@ConditionalOnClass(name = "uk.gov.hmcts.ccd.sdk.monitoring.QueueProbe")
-@ConditionalOnProperty(
-    name = "ccd.sdk.decentralised.es-indexer.enabled",
-    havingValue = "true",
-    matchIfMissing = true)
-@Component
-class ElasticsearchQueueProbe implements QueueProbe {
+/**
+ * Cases waiting to be indexed. {@code ccd-runtime-indexing} registers it on instances that run the indexer.
+ */
+public class ElasticsearchQueueProbe implements QueueProbe {
 
   // Bulk reindexing enqueues with a future enqueued_at, so it is not due until then.
   // Cases Elasticsearch rejected stay in the dead letter queue until someone fixes them.

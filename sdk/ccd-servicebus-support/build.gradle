@@ -15,7 +15,7 @@ dependencies {
     }
 
     compileOnly 'org.springframework.boot:spring-boot-autoconfigure'
-    // Registers a queue probe with decentralised-runtime's queue monitor, when it is present.
+    // Registers decentralised-runtime's probe for this module's queue, when the runtime is present.
     compileOnly project(':decentralised-runtime')
 
     implementation 'com.fasterxml.jackson.core:jackson-databind'

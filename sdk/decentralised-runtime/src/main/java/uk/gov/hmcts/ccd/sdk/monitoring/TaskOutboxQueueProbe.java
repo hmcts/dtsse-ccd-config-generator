@@ -1,14 +1,13 @@
-package uk.gov.hmcts.ccd.sdk.taskmanagement;
+package uk.gov.hmcts.ccd.sdk.monitoring;
 
 import java.time.Duration;
 import org.springframework.jdbc.core.JdbcTemplate;
-import uk.gov.hmcts.ccd.sdk.monitoring.QueueProbe;
-import uk.gov.hmcts.ccd.sdk.monitoring.QueueStatus;
 
 /**
- * Tasks waiting to be sent to Task Management, on instances that run {@link TaskOutboxPoller}.
+ * Tasks waiting to be sent to Task Management. {@code task-management} registers it on instances that run its
+ * outbox poller.
  */
-class TaskOutboxQueueProbe implements QueueProbe {
+public class TaskOutboxQueueProbe implements QueueProbe {
 
   // Every attempt moves next_attempt_at, so a retried item is aged from its first failure instead.
   // A failed item with no next attempt has run out of retries. Timestamps are in the session's time zone.
