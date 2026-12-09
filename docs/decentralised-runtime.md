@@ -279,7 +279,7 @@ ccd:
     enabled: false
 ```
 
-The startup check is skipped for cftlib tasks and Gradle `Test` tasks, where snapshots are written after the application starts. The SDK plugin does this by setting `ccd.messaging.require-snapshots-on-startup` to false for those tasks.
+The startup check is skipped for `generateCCDConfig`, cftlib tasks and Gradle `Test` tasks, which start the application before snapshots are written. The SDK plugin does this by setting `ccd.messaging.require-snapshots-on-startup` to false for those tasks.
 
 The SDK's `ccd-servicebus-support` module provides:
 

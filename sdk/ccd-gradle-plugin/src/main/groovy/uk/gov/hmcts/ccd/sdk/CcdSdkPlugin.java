@@ -42,6 +42,8 @@ public class CcdSdkPlugin implements Plugin<Project> {
     JavaExec generate = project.getTasks().create("generateCCDConfig", JavaExec.class);
     generate.setGroup("CCD tasks");
     generate.getMainClass().set("uk.gov.hmcts.ccd.sdk.Main");
+    // Generation starts the application before any definition snapshots exist.
+    generate.getEnvironment().put(SNAPSHOT_CHECK_ENV, "false");
 
     Configuration configGeneration = project.getConfigurations().maybeCreate("configGeneration");
     configGeneration.setCanBeConsumed(false);
