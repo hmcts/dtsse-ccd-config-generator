@@ -2,6 +2,7 @@
 
 The SDK does some work in the background, from queues in the service's database. Case events keep succeeding while that
 work is delayed, so the SDK checks each queue every minute and logs its state, for alerts in Log Analytics to act on.
+Instances take turns, so each queue is checked about once a minute however many instances the service runs.
 
 | Queue | Work | Table | Table and check in | Worked by | Overdue after |
 |---|---|---|---|---|---|
@@ -18,8 +19,9 @@ failure.
 
 ## Logs
 
-At every check, each instance logs one line per queue from `uk.gov.hmcts.ccd.sdk.monitoring.QueueMonitor`: at `INFO`
-while the queue is fine, and at `ERROR` while it is overdue.
+Each queue's state is logged from `uk.gov.hmcts.ccd.sdk.monitoring.QueueMonitor`: at `ERROR` at every check while it
+is overdue, and otherwise at `INFO` every 5 minutes. That is about 290 lines a day for each queue, whatever the number
+of instances.
 
 ```
 CCD SDK queue elasticsearch: ok, 3 waiting, oldest due 4s ago, 0 failed, limit 300s
@@ -27,9 +29,11 @@ CCD SDK queue elasticsearch: overdue, 120 waiting, oldest due 412s ago, 0 failed
 ```
 
 `failed` counts items given up on that need someone to look at them: Elasticsearch dead letters, and tasks out of
-retries. Instances share a database, so they log the same values.
+retries.
 
-If a queue cannot be checked, the instance logs `CCD SDK queue elasticsearch: unchecked` at `ERROR`, with the exception.
+Each interval, the first instance to claim a queue in `ccd.queue_check` checks it and the others skip it, so another
+instance takes over when one stops. If a queue cannot be checked, the instance trying logs
+`CCD SDK queue elasticsearch: unchecked` at `ERROR`, with the exception.
 
 ## Alerts
 
@@ -44,7 +48,8 @@ union AppTraces, AppExceptions
 | where Message startswith "CCD SDK queue " or tostring(Properties["Logger Message"]) startswith "CCD SDK queue "
 ```
 
-**A queue is not being checked.** Catches the service, or the checks, not running. List the queues the service works,
+**A queue is not being checked.** Catches the service, or the checks, not running. Expects at least one line per
+queue every 5 minutes. List the queues the service works,
 run every 5 minutes over the last 15 minutes and alert on any result:
 
 ```kusto
@@ -83,6 +88,7 @@ ccd:
     queue-monitor:
       enabled: true
       interval: 1m
+      heartbeat: 5m
       overdue-after:
         elasticsearch: 5m
         service-bus: 5m
