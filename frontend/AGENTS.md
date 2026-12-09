@@ -17,6 +17,17 @@ Root `AGENTS.md` covers the CCD SDK and Java tooling. Prefer this file and `fron
 
 Docweave also has a package-local note at `frontend/docweave/AGENTS.md` (judicial desktop context). Do not contradict it.
 
+## Live vs demo sites
+
+When this guidance (or a human) says **live** or **demo** for Manage Cases / `ui-component-lib` surfaces, use these meanings:
+
+| Term | Meaning |
+|------|---------|
+| **live** | The site users see today. It currently runs on ExUI and will eventually be replaced with SSR using GOV.UK Frontend. |
+| **demo** | The site that sits alongside in this project (component gallery / migration shell). It is the “ideal” HTML that will eventually replace ExUI. |
+
+Do not confuse **demo** with a throwaway prototype: it is the target markup for the ExUI replacement. Do not treat **live** ExUI behaviour as the long-term frontend standard unless it already matches the demo.
+
 ## Who the users are (mandatory distinction)
 
 The primary split is **internal vs external**: can HMCTS **predict and control the hardware**? Do **not** use “expert” as the boundary — solicitors are professional but external, and product names like “expert UI” are surfaces, not audience types (external users may use professional and public-facing UIs). Full detail: [agents/users/SKILL.md](agents/users/SKILL.md).
@@ -65,7 +76,7 @@ Accessibility, web performance, and (for citizen surfaces) SSR / progressive enh
 - The Manage Cases header composes official GOV.UK Frontend Nunjucks macros in the light DOM (`govukSkipLink`, inverse `govukServiceNavigation`, `govukPhaseBanner`, `govukInput`, `govukButton` — no `govukHeader` crown). Hosts must load `govuk-frontend` CSS, then package styles, then `govuk-overrides.css` **last**.
 - Role → theme (service name) and role → navigation policy is owned by this package. Hosts must not fork that policy in templates.
 - Footer already wraps `govukFooter`. Keep chrome on official macros rather than parallel CSS. See [Known gaps](#known-gaps-and-human-decisions).
-- Demo migration shell (`npm start` on port 3001) mirrors primary ExUI nav routes; it does not change Docker ExUI on port 3000.
+- **Demo** migration shell (`npm start` on port 3001) is the ideal HTML / component gallery; it mirrors primary ExUI nav routes but does not change the **live** Docker ExUI site on port 3000. See [Live vs demo sites](#live-vs-demo-sites).
 
 ### Docweave
 
