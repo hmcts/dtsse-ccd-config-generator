@@ -1,0 +1,9 @@
+{
+  "name": "dtsse-ccd-config-generator",
+  "private": true,
+  "description": "Root convenience scripts for local frontend demos. Package work still lives under frontend/*.",
+  "scripts": {
+    "start": "npm start --prefix frontend/ui-component-lib",
+    "dev": "npm run dev --prefix frontend/ui-component-lib"
+  }
+}

@@ -20,6 +20,7 @@
     "build": "rm -rf dist && tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && node ./scripts/prepare-cjs.mjs",
     "build:demo-styles": "sass --load-path=node_modules --pkg-importer=node demo/application.scss demo/public/application.css --no-source-map && sass --load-path=node_modules --pkg-importer=node demo/moj.scss demo/public/moj.css --no-source-map",
     "start": "npm run build && npm run build:demo-styles && node demo/server.mjs",
+    "dev": "npm run build && npm run build:demo-styles && node demo/dev.mjs",
     "lint": "oxlint --deny-warnings",
     "lint:fix": "oxlint --fix --deny-warnings",
     "test": "npm run lint && npm run build && npm run build:demo-styles && npm run test:coverage",
