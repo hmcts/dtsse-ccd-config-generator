@@ -31,6 +31,8 @@ configurations {
 
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+    // Registers decentralised-runtime's probe for this module's queue, when the runtime is present.
+    compileOnly project(':decentralised-runtime')
     implementation 'org.postgresql:postgresql'
 
     implementation('co.elastic.clients:elasticsearch-java') {
@@ -47,6 +49,7 @@ dependencies {
     annotationProcessor 'org.projectlombok:lombok:1.18.48'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation project(':decentralised-runtime')
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
     chaosTestImplementation project(':decentralised-runtime')
