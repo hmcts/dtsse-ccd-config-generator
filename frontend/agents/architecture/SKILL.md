@@ -34,7 +34,7 @@ frontend/
         workbasket-filters/ filters-results-page/
         my-work/ search-cases/ create-case/
       styles/               ← fonts + govuk-overrides.css (+ empty xui-header.css shim)
-      demo/                 ← ExUI-shaped migration shell (port 3001)
+      demo/                 ← ExUI-shaped migration shell (port 3001; npm start / npm run dev)
     test/                   ← contract + GOV.UK fixture parity
   docweave/                 ← @hmcts-cft/docweave
     src/                    ← editor, reconciliation, renderHtml

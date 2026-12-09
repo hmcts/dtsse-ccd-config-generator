@@ -365,8 +365,10 @@ its published [component fixtures](https://frontend.design-system.service.gov.uk
 for a local Manage Cases shell, gallery, and parity suite.
 
 ```bash
+# From this package, or from the repository root (`npm start` / `npm run dev`)
 npm test          # contracts, GOV.UK fixture parity, and c8 100% coverage gate
-npm start         # compiles demo SCSS, then http://localhost:3001/cases
+npm start         # one-shot: build + demo SCSS, then http://localhost:3001/cases
+npm run dev       # watch: rebuild TS/SCSS and auto-restart the demo server
 PORT=3010 npm start   # if 3001 is already in use
 ```
 
@@ -383,9 +385,14 @@ shortfall fails the build (including `./gradlew :ui-component-lib:check`).
 `demo/application.scss` into `demo/public/application.css` via
 `build:demo-styles`, then serves the shell. It does **not** kill other
 processes on the port — if bind fails, stop the existing listener or choose
-another `PORT`. The demo is a small migration inroad that does **not** change
-Docker ExUI on port 3000. It serves a GOV.UK Frontend shell with ExUI-shaped
-primary nav:
+another `PORT`. Prefer **`npm run dev`** while iterating: it rebuilds TypeScript
+and demo SCSS on change and restarts the server when `dist/`, demo routes/views,
+or Nunjucks change, so you do not keep a stale `dist/` ESM build after edits or
+a `git pull`. Empty Case list / Find case content with the grid still visible is
+usually a stale `npm start` process — restart it or switch to `npm run dev`.
+
+The demo is a small migration inroad that does **not** change Docker ExUI on
+port 3000. It serves a GOV.UK Frontend shell with ExUI-shaped primary nav:
 
 My work → Case list → Create case → Find case → Search → **Gallery**
 

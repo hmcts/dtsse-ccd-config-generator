@@ -65,7 +65,7 @@ Accessibility, web performance, and (for citizen surfaces) SSR / progressive enh
 - The Manage Cases header composes official GOV.UK Frontend Nunjucks macros in the light DOM (`govukSkipLink`, inverse `govukServiceNavigation`, `govukPhaseBanner`, `govukInput`, `govukButton` — no `govukHeader` crown). Hosts must load `govuk-frontend` CSS, then package styles, then `govuk-overrides.css` **last**.
 - Role → theme (service name) and role → navigation policy is owned by this package. Hosts must not fork that policy in templates.
 - Footer already wraps `govukFooter`. Keep chrome on official macros rather than parallel CSS. See [Known gaps](#known-gaps-and-human-decisions).
-- Demo migration shell (`npm start` on port 3001) mirrors primary ExUI nav routes; it does not change Docker ExUI on port 3000.
+- Demo migration shell (`npm start` / `npm run dev` on port 3001) mirrors primary ExUI nav routes; it does not change Docker ExUI on port 3000. Prefer `npm run dev` while iterating — `npm start` builds once and a long-lived process will keep a stale `dist/` ESM build after pulls or edits (empty Case list / Find case shells are the usual symptom).
 
 ### Docweave
 
@@ -100,6 +100,11 @@ From the repository root:
 # Docweave library tests (includes Oxlint)
 ./gradlew :docweave:check
 
+# Manage Cases GOV.UK shell (ui-component-lib demo on :3001)
+# First time / after dependency changes: cd frontend/ui-component-lib && npm ci
+npm start          # one-shot build + serve (also: cd frontend/ui-component-lib && npm start)
+npm run dev        # watch TS + SCSS + auto-restart server (preferred while iterating)
+
 # Lint only (from each package)
 cd frontend/ui-component-lib && npm run lint
 cd frontend/docweave && npm run lint
@@ -107,6 +112,8 @@ cd frontend/docweave && npm run lint
 # Docweave interactive demo (from package)
 cd frontend/docweave && npm ci && npm run dev
 ```
+
+**Stale demo on :3001:** `npm start` caches compiled `dist/` imports in the Node process. After `git pull`, branch switches, or rebuilding without restarting, Case list / Find case can render the two-column layout with empty filters and no results table. Stop the old process (or use `npm run dev`, which rebuilds and restarts on change) before diagnosing “missing” page work.
 
 CI: `.github/workflows/ui-component-consumer-check.yml`, `.github/workflows/docweave-check.yml`.
 

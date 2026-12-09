@@ -57,6 +57,19 @@ If you already cloned without submodules:
 git submodule update --init --recursive
 ```
 
+### Manage Cases GOV.UK shell (frontend demo)
+
+After installing package deps once (`cd frontend/ui-component-lib && npm ci`),
+you can start the ui-component-lib migration shell from the **repository root**:
+
+```bash
+npm start       # one-shot build + http://localhost:3001/cases
+npm run dev     # watch rebuild + auto-restart (preferred while iterating)
+```
+
+See [`frontend/ui-component-lib/README.md`](frontend/ui-component-lib/README.md)
+and [`frontend/AGENTS.md`](frontend/AGENTS.md).
+
 ## Requirements
 
 * Gradle 8.14.5 for Spring Boot 4
