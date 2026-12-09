@@ -128,8 +128,11 @@ feedback URL, and user roles. Logout remains `/logout`. Hosts mark the active
 nav item by setting `current: true` on a `HeaderNavItem` in `primaryNav` before
 rendering (`aria-current="page"`). Layout chrome for the two-row ExUI arrangement
 (service name / Sign out, then nav / search) lives in `govuk-overrides.css`
-under `.hmcts-xui-header`. The empty `xui-header.css` export remains only while
-hosts still resolve that path.
+under `.hmcts-xui-header`. The same file widens `govuk-width-container` to the
+live ExUI page width (`max-width: 1920px`, `min-width: 900px`) so the demo and
+SSR hosts match Manage Cases desktop layout instead of the GOV.UK Frontend
+960px default. The empty `xui-header.css` export remains only while hosts still
+resolve that path.
 
 ### `HeaderContext` input
 

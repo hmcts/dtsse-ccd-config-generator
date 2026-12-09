@@ -627,6 +627,10 @@ test('keeps header overrides out of the global package stylesheet', async () => 
   assert.match(overridesCss, /\.hmcts-xui-header\.govuk-service-navigation--inverse/);
   assert.match(overridesCss, /\.hmcts-ui-workbasket-filters__panel/);
   assert.match(overridesCss, /\.hmcts-ui-my-work__section-heading/);
+  // ExUI page width (live Manage Cases uses 1920px, not GOV.UK's 960px default).
+  assert.match(overridesCss, /body\s+\.govuk-width-container/);
+  assert.match(overridesCss, /max-width:\s*1920px/);
+  assert.match(overridesCss, /min-width:\s*900px/);
 });
 
 test('renders My work with GOV.UK tabs and MoJ sortable tables', () => {
