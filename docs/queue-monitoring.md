@@ -14,8 +14,8 @@ A service checks the queues of the modules it includes, whether or not a given i
 needed. The checks have their own thread and read only the database, so they still report when a worker has stopped or
 is stuck.
 
-Bulk reindexing and delayed tasks only count as overdue once they are due. Tasks being retried are aged from their first
-failure.
+Bulk reindexing and delayed tasks only count as overdue once they are due. A task is aged from when it first became due,
+however many times it has been retried or claimed again.
 
 ## How instances take turns
 

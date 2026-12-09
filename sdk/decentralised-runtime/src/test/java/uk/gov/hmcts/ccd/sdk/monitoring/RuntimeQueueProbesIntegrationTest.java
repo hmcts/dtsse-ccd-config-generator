@@ -129,6 +129,18 @@ class RuntimeQueueProbesIntegrationTest {
   }
 
   @Test
+  void agesAClaimedTaskFromWhenItFirstBecameDue() {
+    long id = insertTask("PROCESSING", "3 days", "localtimestamp + interval '5 minutes'");
+    jdbc.update("update ccd.task_outbox set first_due_at = localtimestamp - interval '30 minutes',"
+        + " updated = localtimestamp - interval '1 minute' where id = ?", id);
+
+    QueueStatus status = new TaskOutboxQueueProbe().measure(jdbc);
+
+    assertThat(status.waiting()).isEqualTo(1);
+    assertThat(status.oldestDue()).isBetween(Duration.ofMinutes(30), Duration.ofMinutes(31));
+  }
+
+  @Test
   void reportsTasksOutOfRetriesAsFailed() {
     insertTask("FAILED", "3 days", "null");
 
