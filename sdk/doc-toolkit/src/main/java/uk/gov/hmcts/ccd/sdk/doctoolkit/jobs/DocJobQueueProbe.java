@@ -5,7 +5,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import uk.gov.hmcts.ccd.sdk.monitoring.QueueProbe;
 import uk.gov.hmcts.ccd.sdk.monitoring.QueueStatus;
 
-/** Documents waiting to be rendered, on instances that run the doc job worker. */
+/** Documents waiting to be rendered. */
 public class DocJobQueueProbe implements QueueProbe {
 
   // A job that is given up on is removed from the queue and reported to the service's DocJobHandler.

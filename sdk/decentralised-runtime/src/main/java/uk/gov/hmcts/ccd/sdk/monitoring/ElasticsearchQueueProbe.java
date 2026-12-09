@@ -4,7 +4,7 @@ import java.time.Duration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Cases waiting to be indexed. {@code ccd-runtime-indexing} registers it on instances that run the indexer.
+ * Cases waiting to be indexed. {@code ccd-runtime-indexing} registers it.
  */
 public class ElasticsearchQueueProbe implements QueueProbe {
 

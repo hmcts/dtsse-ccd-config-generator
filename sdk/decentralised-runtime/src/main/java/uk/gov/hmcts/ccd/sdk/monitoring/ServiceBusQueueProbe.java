@@ -4,8 +4,7 @@ import java.time.Duration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Case events waiting to be published. {@code ccd-servicebus-support} registers it on instances that run its
- * scheduler.
+ * Case events waiting to be published. {@code ccd-servicebus-support} registers it.
  */
 public class ServiceBusQueueProbe implements QueueProbe {
 

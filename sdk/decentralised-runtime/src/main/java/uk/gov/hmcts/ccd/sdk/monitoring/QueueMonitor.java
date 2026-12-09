@@ -1,6 +1,6 @@
 package uk.gov.hmcts.ccd.sdk.monitoring;
 
-import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -11,27 +11,30 @@ import org.springframework.context.SmartLifecycle;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Regularly checks the queues this instance works and logs their state: every check while a queue is overdue, as an
- * error, and otherwise at each heartbeat. It runs on its own thread and reads only the database, so it still reports
- * when a queue's worker has stopped or is stuck. The log lines have a fixed format, for alerts to parse.
+ * Regularly checks the SDK's queues. It logs an error at every check for each queue that is overdue or cannot be
+ * checked, and at each heartbeat a summary of every queue. It runs on its own thread and reads only the database, so it
+ * still reports when a queue's worker has stopped or is stuck. The log lines have a fixed format, for alerts to parse.
  *
- * <p>Instances share the queues, so they take turns: each interval, the first instance to claim a queue checks it and
- * the others skip it.
+ * <p>Every instance of the service has the same probes, so they take turns: each interval, the first instance to claim
+ * the check in {@code ccd.queue_check} checks every queue, and the others skip it.
  */
 @Slf4j
 class QueueMonitor implements SmartLifecycle {
 
   private static final int QUERY_TIMEOUT_SECONDS = 10;
 
-  // Claims a check unless another instance made one within the last claim window. Returns whether the heartbeat is due.
+  // A queue's state, the same in the error lines and the summary, for alerts to parse either.
+  private static final String STATE = "%s: %s, %d waiting, oldest due %ds ago, %d failed, limit %ds";
+
+  // Claims this interval's check unless another instance has. Row locking makes a concurrent claim wait for this one
+  // and then find checked_at too recent, so only one instance gets a row back. Also says whether to log the summary.
   private static final String CLAIM = """
-      insert into ccd.queue_check as c (queue, checked_at, logged_at)
-      values (?, now(), now())
-      on conflict (queue) do update
+      update ccd.queue_check
          set checked_at = now(),
-             logged_at = case when c.logged_at <= now() - make_interval(secs => ?) then now() else c.logged_at end
-       where c.checked_at <= now() - make_interval(secs => ?)
-      returning logged_at = now() as heartbeat
+             summarised_at = case when summarised_at <= now() - make_interval(secs => ?) then now()
+                                  else summarised_at end
+       where checked_at <= now() - make_interval(secs => ?)
+      returning summarised_at = now() as summarise
       """;
 
   private final JdbcTemplate jdbc;
@@ -57,7 +60,7 @@ class QueueMonitor implements SmartLifecycle {
       return thread;
     });
     long interval = properties.getInterval().toMillis();
-    executor.scheduleWithFixedDelay(() -> probes.forEach(this::check), interval, interval, TimeUnit.MILLISECONDS);
+    executor.scheduleWithFixedDelay(this::poll, interval, interval, TimeUnit.MILLISECONDS);
     log.info("Monitoring CCD SDK queues {}", probes.stream().map(QueueProbe::queue).toList());
   }
 
@@ -74,32 +77,45 @@ class QueueMonitor implements SmartLifecycle {
     return executor != null;
   }
 
-  private void check(QueueProbe probe) {
+  private void poll() {
+    // Anything let out of the scheduled task would cancel it, silently, for good.
     try {
-      List<Boolean> claim = jdbc.queryForList(CLAIM, Boolean.class, probe.queue(), heartbeatAfterSeconds(),
-          claimWindowSeconds());
+      List<Boolean> claim = jdbc.queryForList(CLAIM, Boolean.class, heartbeatAfterSeconds(), claimWindowSeconds());
       if (claim.isEmpty()) {
         return;
       }
-      QueueStatus status = probe.measure(jdbc);
-      Duration limit = properties.overdueAfter(probe);
-      boolean overdue = status.oldestDue().compareTo(limit) > 0;
-      if (!overdue && !claim.getFirst()) {
-        return;
+      List<String> states = new ArrayList<>();
+      for (QueueProbe probe : probes) {
+        states.add(check(probe));
       }
-      String line = "CCD SDK queue {}: {}, {} waiting, oldest due {}s ago, {} failed, limit {}s";
-      Object[] args = {probe.queue(), overdue ? "overdue" : "ok", status.waiting(), status.oldestDue().toSeconds(),
-          status.failed(), limit.toSeconds()};
-      if (overdue) {
-        log.error(line, args);
-      } else {
-        log.info(line, args);
+      if (claim.getFirst()) {
+        log.info("CCD SDK queues: {}", String.join("; ", states));
       }
     } catch (Throwable ex) {
-      // Anything let out of the scheduled task would cancel it, silently, for good.
+      if (isRunning()) {
+        log.error("CCD SDK queue check failed", ex);
+      }
+    }
+  }
+
+  private String check(QueueProbe probe) {
+    try {
+      QueueStatus status = probe.measure(jdbc);
+      long limit = properties.overdueAfter(probe).toSeconds();
+      long oldestDue = status.oldestDue().toSeconds();
+      boolean overdue = oldestDue > limit;
+      String state = STATE.formatted(probe.queue(), overdue ? "overdue" : "ok", status.waiting(), oldestDue,
+          status.failed(), limit);
+      if (overdue) {
+        log.error("CCD SDK queue {}", state);
+      }
+      return state;
+    } catch (Throwable ex) {
+      // Errors too, such as a dependency's class not matching the one compiled against.
       if (isRunning()) {
         log.error("CCD SDK queue {}: unchecked", probe.queue(), ex);
       }
+      return probe.queue() + ": unchecked";
     }
   }
 

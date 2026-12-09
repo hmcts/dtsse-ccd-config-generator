@@ -67,9 +67,8 @@ public class DocJobsAutoConfiguration {
         new TransactionTemplate(transactionManager), settings));
   }
 
+  // Whether or not this instance runs the worker, so every instance of the service checks the same queues.
   @Bean
-  @ConditionalOnProperty(prefix = "ccd.doc-toolkit.jobs.worker", name = "enabled",
-      matchIfMissing = true)
   public DocJobQueueProbe docJobQueueProbe() {
     return new DocJobQueueProbe();
   }

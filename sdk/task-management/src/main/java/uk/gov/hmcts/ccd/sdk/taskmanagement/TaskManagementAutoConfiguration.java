@@ -85,14 +85,10 @@ public class TaskManagementAutoConfiguration {
     return new TaskOutboxPoller(repository, taskManagementApiClient, retryPolicy, batchSize, objectMapper);
   }
 
-  // Alongside the poller, where decentralised-runtime's queue monitor is present.
+  // Wherever this module is, whether or not this instance runs the poller, so every instance of the service checks the
+  // same queues.
   @Configuration(proxyBeanMethods = false)
   @ConditionalOnClass(name = "uk.gov.hmcts.ccd.sdk.monitoring.TaskOutboxQueueProbe")
-  @ConditionalOnProperty(
-      name = "task-management.outbox.poller.enabled",
-      havingValue = "true",
-      matchIfMissing = true
-  )
   static class TaskOutboxMonitoring {
 
     @Bean

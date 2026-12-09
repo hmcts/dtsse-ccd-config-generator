@@ -8,18 +8,10 @@ import uk.gov.hmcts.ccd.sdk.monitoring.ServiceBusQueueProbe;
 
 class ServiceBusQueueMonitoringTest {
 
-  private final ApplicationContextRunner runner = new ApplicationContextRunner()
-      .withUserConfiguration(ServiceBusQueueMonitoring.class)
-      .withPropertyValues("spring.jms.servicebus.enabled=true");
-
   @Test
-  void monitorsTheQueueWhereTheSchedulerRuns() {
-    runner.withPropertyValues("ccd.servicebus.scheduler-enabled=true")
+  void monitorsTheQueueEvenWhereThisInstanceDoesNotPublish() {
+    new ApplicationContextRunner()
+        .withUserConfiguration(ServiceBusQueueMonitoring.class)
         .run(context -> assertThat(context).hasSingleBean(ServiceBusQueueProbe.class));
-  }
-
-  @Test
-  void doesNotMonitorTheQueueWhereTheSchedulerIsOff() {
-    runner.run(context -> assertThat(context).doesNotHaveBean(ServiceBusQueueProbe.class));
   }
 }

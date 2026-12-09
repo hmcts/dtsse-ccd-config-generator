@@ -4,8 +4,7 @@ import java.time.Duration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Tasks waiting to be sent to Task Management. {@code task-management} registers it on instances that run its
- * outbox poller.
+ * Tasks waiting to be sent to Task Management. {@code task-management} registers it.
  */
 public class TaskOutboxQueueProbe implements QueueProbe {
 

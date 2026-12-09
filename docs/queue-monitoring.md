@@ -1,8 +1,7 @@
 # Queue monitoring
 
 The SDK does some work in the background, from queues in the service's database. Case events keep succeeding while that
-work is delayed, so the SDK checks each queue every minute and logs its state, for alerts in Log Analytics to act on.
-Instances take turns, so each queue is checked about once a minute however many instances the service runs.
+work is delayed, so the SDK checks every queue each minute and logs what it finds, for alerts in Log Analytics to act on.
 
 | Queue | Work | Table | Table and check in | Worked by | Overdue after |
 |---|---|---|---|---|---|
@@ -11,29 +10,46 @@ Instances take turns, so each queue is checked about once a minute however many 
 | `task-management` | Sending API-first tasks | `ccd.task_outbox` | `decentralised-runtime` | `task-management` | 15 minutes |
 | `documents` | Rendering documents | `bundling.doc_job` | `doc-toolkit` | `doc-toolkit` | 1 hour |
 
-An instance checks the queues whose workers it runs; no setup is needed. The checks have their own thread and read only
-the database, so they still report when a worker has stopped or is stuck.
+A service checks the queues of the modules it includes, whether or not a given instance runs their workers; no setup is
+needed. The checks have their own thread and read only the database, so they still report when a worker has stopped or
+is stuck.
 
 Bulk reindexing and delayed tasks only count as overdue once they are due. Tasks being retried are aged from their first
 failure.
 
+## How instances take turns
+
+Every instance of a service has the same checks, so only one makes them each minute. Each instance tries to claim the
+check by moving `ccd.queue_check.checked_at` on, which succeeds only if no instance has done so within the last minute.
+The one that succeeds checks every queue. A stopped or stuck instance loses only the minute it claimed, and another
+claims the next.
+
+Other applications that share the service's database and include the same modules, such as scheduled jobs, would take
+turns too and log under their own role name. Turn the monitor off in them with `ccd.sdk.queue-monitor.enabled=false`.
+
 ## Logs
 
-Each queue's state is logged from `uk.gov.hmcts.ccd.sdk.monitoring.QueueMonitor`: at `ERROR` at every check while it
-is overdue, and otherwise at `INFO` every 5 minutes. That is about 290 lines a day for each queue, whatever the number
-of instances.
+Lines come from `uk.gov.hmcts.ccd.sdk.monitoring.QueueMonitor`.
+
+**Every 5 minutes, one summary of every queue, at `INFO`:**
 
 ```
-CCD SDK queue elasticsearch: ok, 3 waiting, oldest due 4s ago, 0 failed, limit 300s
+CCD SDK queues: documents: ok, 0 waiting, oldest due 0s ago, 0 failed, limit 3600s; elasticsearch: ok, 3 waiting, oldest due 4s ago, 0 failed, limit 300s
+```
+
+**Every minute, one line for each queue that is overdue, at `ERROR`:**
+
+```
 CCD SDK queue elasticsearch: overdue, 120 waiting, oldest due 412s ago, 0 failed, limit 300s
 ```
+
+A queue that cannot be checked logs `CCD SDK queue elasticsearch: unchecked` at `ERROR`, with the exception, and shows
+as `elasticsearch: unchecked` in the summary.
 
 `failed` counts items given up on that need someone to look at them: Elasticsearch dead letters, and tasks out of
 retries.
 
-Each interval, the first instance to claim a queue in `ccd.queue_check` checks it and the others skip it, so another
-instance takes over when one stops. If a queue cannot be checked, the instance trying logs
-`CCD SDK queue elasticsearch: unchecked` at `ERROR`, with the exception.
+A service logs about 290 summary lines a day, however many queues and instances it has, plus the errors.
 
 ## Alerts
 
@@ -48,15 +64,14 @@ union AppTraces, AppExceptions
 | where Message startswith "CCD SDK queue " or tostring(Properties["Logger Message"]) startswith "CCD SDK queue "
 ```
 
-**A queue is not being checked.** Catches the service, or the checks, not running. Expects at least one line per
-queue every 5 minutes. List the queues the service works,
+**A queue is not being checked.** Catches the service, or its checks, not running. List the queues the service works,
 run every 5 minutes over the last 15 minutes and alert on any result:
 
 ```kusto
 let expected = datatable(Queue: string)["elasticsearch", "service-bus"];
 let seen = AppTraces
-| where AppRoleName == "my-service" and Message startswith "CCD SDK queue "
-| parse Message with "CCD SDK queue " Queue ": " *
+| where AppRoleName == "my-service" and Message startswith "CCD SDK queues: "
+| mv-expand Queue = extract_all(@"([a-z][a-z0-9-]*): (?:ok|overdue),", Message) to typeof(string)
 | distinct Queue;
 expected
 | join kind=leftanti seen on Queue
@@ -67,16 +82,18 @@ over the last 15 minutes:
 
 ```kusto
 AppTraces
-| where AppRoleName == "my-service" and Message startswith "CCD SDK queue "
-| parse Message with "CCD SDK queue " Queue ": " Status ", " Waiting: long " waiting, oldest due " OldestDue: long
-    "s ago, " Failed: long " failed, limit " Limit: long "s"
+| where AppRoleName == "my-service" and Message startswith "CCD SDK queues: "
+| mv-expand Item = extract_all(
+    @"([a-z][a-z0-9-]*): (ok|overdue), (\d+) waiting, oldest due (\d+)s ago, (\d+) failed, limit (\d+)s", Message)
+| project Queue = tostring(Item[0]), Failed = tolong(Item[4])
 | summarize Failed = max(Failed) by Queue
 | where Failed > 0
 ```
 
-The same `parse` charts a queue's backlog over time.
+The same `extract_all` gives each queue's `Waiting` (`Item[2]`) and `OldestDue` (`Item[3]`), to chart a backlog over
+time.
 
-These alerts need the service's `INFO` logs in Application Insights, which the Application Insights Java agent sends by
+The alerts need the service's `INFO` logs in Application Insights, which the Application Insights Java agent sends by
 default. Do not use these queues in liveness or readiness probes. A restart rarely clears a backlog, and Elasticsearch or
 Service Bus being down should not take the service down with it.
 
@@ -89,23 +106,26 @@ ccd:
       enabled: true
       interval: 1m
       heartbeat: 5m
-      overdue-after:
-        elasticsearch: 5m
-        service-bus: 5m
-        task-management: 15m
-        documents: 1h
+      queues:
+        elasticsearch:
+          enabled: true
+          overdue-after: 5m
 ```
+
+Each queue under `queues` takes `enabled` and `overdue-after`. Turn a queue off where its work is deliberately off, such
+as an environment that does not index: new cases are still queued for indexing, so the queue would otherwise be
+reported overdue.
 
 ## Adding a queue
 
 A queue's check is a `QueueProbe`: the queue's name, its default overdue limit and a query for its state. The probe
 lives in the module that owns the queue's table, next to its migrations, so a change to the table and to its check are
-made together. The module that works the queue registers the probe as a bean alongside its worker, under the same
-conditions, so only instances running the worker check it. `decentralised-runtime` checks every registered probe and
-logs the results, so the alerts above cover the new queue too.
+made together. The module that works the queue registers the probe as a bean whenever the module is included, so every
+instance of the service has it. The monitor checks every probe and logs the results, so the alerts above cover the new
+queue too.
 
-A worker module that does not otherwise depend on `decentralised-runtime` can depend on it `compileOnly` and register
-the probe only when the probe's class is on the classpath, as `ccd-runtime-indexing` does.
+A module that does not otherwise depend on `decentralised-runtime` can depend on it `compileOnly` and register the probe
+only when the probe's class is on the classpath, as `ccd-runtime-indexing` does.
 
 ## Not covered
 
