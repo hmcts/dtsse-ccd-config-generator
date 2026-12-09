@@ -326,41 +326,6 @@ function reconcileModified(
   );
 }
 
-interface ManagedBlock {
-  id: string;
-  from: number;
-  to: number;
-}
-
-/**
- * The parent's generated nodes in document order, each with the reader's
- * content that follows it up to the next one.
- */
-function managedBlocks(
-  transaction: Transaction,
-  parentPosition: number | null,
-): ManagedBlock[] {
-  const parent = parentPosition === null
-    ? transaction.doc
-    : transaction.doc.nodeAt(parentPosition);
-  if (!parent) throw new Error("Managed parent missing");
-
-  const blocks: ManagedBlock[] = [];
-  let position = contentPosition(parentPosition);
-  for (const child of parent.children) {
-    const end = position + child.nodeSize;
-    if (typeof child.attrs.id === "string") {
-      blocks.push({ id: child.attrs.id, from: position, to: end });
-    } else if (containsManagedNode(child)) {
-      throw new Error("Managed node is not a direct child of its parent");
-    } else if (blocks.length > 0) {
-      blocks[blocks.length - 1]!.to = end;
-    }
-    position = end;
-  }
-  return blocks;
-}
-
 /**
  * Puts the generated nodes into the order the render gives them. The reader's
  * content that follows a generated node moves with it, as it stays with it
@@ -372,21 +337,25 @@ function reorderManagedChildren(
   targetParent: ProseMirrorNode,
 ): void {
   const order = managedChildren(targetParent).map((child) => child.id);
+  const parent = parentPosition === null
+    ? transaction.doc
+    : transaction.doc.nodeAt(parentPosition)!;
+  const live = managedChildren(parent).map((child) => child.id);
+  if (order.every((id, index) => id === live[index])) return;
 
-  order.forEach((id, index) => {
-    const blocks = managedBlocks(transaction, parentPosition);
-    const block = blocks.find((candidate) => candidate.id === id);
-    if (!block) throw new Error(`Managed node missing: ${id}`);
-    // Those ahead of it are already in order at the start.
-    const position = index === 0
-      ? blocks[0]!.from
-      : blocks.find((candidate) => candidate.id === order[index - 1])!.to;
-    if (block.from === position) return;
-
-    const content = transaction.doc.slice(block.from, block.to).content;
-    transaction.delete(block.from, block.to);
-    transaction.insert(position, content);
-  });
+  // Past the reader's content ahead of them all.
+  let position = afterReaderContent(transaction, contentPosition(parentPosition));
+  for (const id of order) {
+    const node = requireManagedNode(transaction, id);
+    const from = node.position;
+    const to = afterReaderContent(transaction, from + node.node.nodeSize);
+    if (from !== position) {
+      const content = transaction.doc.slice(from, to).content;
+      transaction.delete(from, to);
+      transaction.insert(position, content);
+    }
+    position += to - from;
+  }
 }
 
 function reconcileParent(

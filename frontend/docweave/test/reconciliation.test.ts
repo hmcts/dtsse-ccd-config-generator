@@ -839,6 +839,53 @@ describe("reordered generated clauses", () => {
     ]);
   });
 
+  it("keeps the judge's clause ahead of every generated clause first, and renders the same order again unchanged", () => {
+    const runtime = createDocEditorController({});
+    runtime.controller.render(order(["a", "b"]));
+    runtime.dispatch(runtime.state.tr.insert(
+      runtime.state.doc.child(0).nodeSize + 1,
+      editorSchema.node("list_item", null, [
+        editorSchema.node("paragraph", null, editorSchema.text("Judge's clause.")),
+      ]),
+    ));
+
+    runtime.controller.render(order(["b", "a"]));
+    const reordered = runtime.state.doc;
+    runtime.controller.render(order(["b", "a"]));
+
+    assert.deepEqual(clauses(runtime), ["Judge's clause.", "Clause b.", "Clause a."]);
+    assert.ok(runtime.state.doc.eq(reordered));
+  });
+
+  it("reorders the document's paragraphs and a list's clauses in one render", () => {
+    const document = (paragraphs: readonly string[], ids: readonly string[]) =>
+      buildDocWeaveDocument((doc) => {
+        for (const id of paragraphs) doc.paragraph(id, `Paragraph ${id}.`);
+        doc.orderedList("clauses", (list) => {
+          for (const id of ids) list.item(id, `Clause ${id}.`);
+        });
+      });
+    const runtime = createDocEditorController({});
+    runtime.controller.render(document(["p", "q"], ["a", "b"]));
+
+    runtime.controller.render(document(["q", "p"], ["b", "a"]));
+
+    assert.deepEqual(
+      runtime.state.doc.children.map((node) => node.textContent),
+      ["Paragraph q.", "Paragraph p.", "Clause b.Clause a."],
+    );
+  });
+
+  it("still refuses a clause that moves to another parent", () => {
+    const runtime = createDocEditorController({});
+    runtime.controller.render(order(["a", "b"], ["x"]));
+
+    assert.throws(
+      () => runtime.controller.render(order(["a", "b", "x"])),
+      /changed parent/,
+    );
+  });
+
   it("reorders paragraphs of the document", () => {
     const document = (ids: readonly string[]) =>
       buildDocWeaveDocument((doc) => {
