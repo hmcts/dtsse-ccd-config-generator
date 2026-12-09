@@ -16,7 +16,6 @@ import uk.gov.hmcts.ccd.sdk.doctoolkit.DocJobHandler;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.DocJobWorker;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.DocJobs;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.DocToolkit;
-import uk.gov.hmcts.ccd.sdk.doctoolkit.jobs.DocJobQueueProbe;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.jobs.DocJobRepository;
 
 /**
@@ -65,12 +64,6 @@ public class DocJobsAutoConfiguration {
         .withPollDelay(worker.getPollDelay());
     return new DocJobWorkerLifecycle(new DocJobWorker(repository, toolkit, found.getFirst(),
         new TransactionTemplate(transactionManager), settings));
-  }
-
-  // Whether or not this instance runs the worker, so every instance of the service checks the same queues.
-  @Bean
-  public DocJobQueueProbe docJobQueueProbe() {
-    return new DocJobQueueProbe();
   }
 
   /** Starts and stops the worker with the application. */
