@@ -267,15 +267,19 @@ Supplementary data operations are implemented and persisted in the `ccd.case_dat
 
 ## Message publishing to Azure Service Bus
 
-Enable messaging explicitly in your application configuration to write events to the transactional outbox table, `message_queue_candidates`, based on your CCD definition:
+Messaging is on by default: each event is written to the transactional outbox table, `message_queue_candidates`, based on your CCD definition, mirroring CCD's implementation.
+
+The definition comes from the snapshots in `build/cftlib/definition-snapshots`, which deployed services must ship in their image. With messaging on, the application fails to start if there are no snapshots, and an event whose case type has no snapshot fails and rolls back rather than committing without its message.
+
+A service that does not publish CCD messages must turn messaging off:
 
 ```yaml
 ccd:
   messaging:
-    enabled: true
+    enabled: false
 ```
 
-Messaging is disabled by default. Adding `ccd-servicebus-support` alone does not enable outbox writes. When messaging is enabled, each event's case type must have a definition snapshot in `build/cftlib/definition-snapshots`; an event with no matching snapshot fails and rolls back rather than committing without its message.
+The startup check is skipped for cftlib tasks and Gradle `Test` tasks, where snapshots are written after the application starts. The SDK plugin does this by setting `ccd.messaging.require-snapshots-on-startup` to false for those tasks.
 
 The SDK's `ccd-servicebus-support` module provides:
 

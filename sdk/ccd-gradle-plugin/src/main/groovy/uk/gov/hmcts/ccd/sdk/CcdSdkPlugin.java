@@ -24,9 +24,12 @@ import org.gradle.api.tasks.JavaExec;
 import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.SourceSetContainer;
 import org.gradle.api.tasks.compile.JavaCompile;
+import org.gradle.api.tasks.testing.Test;
 import org.gradle.jvm.toolchain.JavaLanguageVersion;
 
 public class CcdSdkPlugin implements Plugin<Project> {
+
+  static final String SNAPSHOT_CHECK_ENV = "CCD_MESSAGING_REQUIRESNAPSHOTSONSTARTUP";
 
   public void apply(Project project) {
     project.getPlugins().apply(JavaPlugin.class);
@@ -116,8 +119,12 @@ public class CcdSdkPlugin implements Plugin<Project> {
         project.getTasks().withType(JavaExec.class).configureEach(t -> {
           if (t.getTaskIdentity().type.getName().equals("uk.gov.hmcts.rse.CftlibExec")) {
             t.getEnvironment().put("CCD_SDK_DECENTRALISED", "true");
+            // cftlib writes the definition snapshots after the application starts.
+            t.getEnvironment().put(SNAPSHOT_CHECK_ENV, "false");
           }
         });
+        project.getTasks().withType(Test.class).configureEach(t ->
+            t.getEnvironment().put(SNAPSHOT_CHECK_ENV, "false"));
       }
 
       if (config.caseEventServiceBus) {

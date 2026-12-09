@@ -5,7 +5,9 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -22,26 +24,40 @@ import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 
 @Slf4j
 @Service
-@ConditionalOnProperty(prefix = "ccd.messaging", name = "enabled", havingValue = "true")
-class MessagePublisher {
+@ConditionalOnProperty(prefix = "ccd.messaging", name = "enabled", havingValue = "true", matchIfMissing = true)
+class MessagePublisher implements InitializingBean {
 
   private final DefinitionBlockGenerator definitionBlockGenerator;
   private final DataBlockGenerator dataBlockGenerator;
   private final DefinitionRegistry definitionRegistry;
   private final ObjectMapper mapper;
   private final NamedParameterJdbcTemplate db;
+  private final boolean requireSnapshotsOnStartup;
 
   @SneakyThrows
   public MessagePublisher(
       MessagingProperties messagingProperties,
       NamedParameterJdbcTemplate db,
       DefinitionRegistry definitionRegistry,
-      @Qualifier("ccd_mapper") ObjectMapper definitionMapper) {
+      @Qualifier("ccd_mapper") ObjectMapper definitionMapper,
+      @Value("${ccd.messaging.require-snapshots-on-startup:true}") boolean requireSnapshotsOnStartup) {
     this.definitionBlockGenerator = new DefinitionBlockGenerator(messagingProperties);
     this.dataBlockGenerator = new DataBlockGenerator();
     this.mapper = definitionMapper;
     this.db = db;
     this.definitionRegistry = definitionRegistry;
+    this.requireSnapshotsOnStartup = requireSnapshotsOnStartup;
+  }
+
+  /**
+   * Fails startup when messaging is on but there are no definition snapshots to publish from.
+   * The SDK's Gradle plugin turns this off for cftlib and test tasks, where snapshots are written after startup.
+   */
+  @Override
+  public void afterPropertiesSet() {
+    if (requireSnapshotsOnStartup) {
+      definitionRegistry.requireDefinitions();
+    }
   }
 
   @SneakyThrows
