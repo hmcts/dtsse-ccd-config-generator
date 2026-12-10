@@ -230,8 +230,8 @@ user-authored subclauses remain under that parent in an unmanaged list.
 
 A stored snapshot holds the reader's document and the generated document it was
 last reconciled against. When an application changes how it builds a document,
-the next render reconciles every stored snapshot with the new output, so treat
-the change as a data migration of every saved document. Docweave runs no
+each stored snapshot is reconciled with the new output the next time it is
+rendered, so treat the change as a data migration of every saved document. Docweave runs no
 migrations of its own.
 
 ### Supported: the reader's document follows the change
@@ -244,14 +244,14 @@ migrations of its own.
 | A clause removed | It goes with any of the reader's content inside it. A removed top-level list takes the reader's clauses in it too. |
 | Clauses reordered within the document or a list | Each moves with the reader's content that follows it. |
 | A nested list added to or removed from a clause | The reader's subclauses of that clause are kept. Bullets the reader gave it become a clause of their own after it when a numbered list arrives. |
-| A clause's ID changed | Treated as one clause removed and another added, so the reader's edits to it are lost. Change an ID to start a clause afresh on purpose. |
+| A clause's ID changed | Treated as one clause removed and another added, so the reader's edits to it are lost. Change an ID to start a clause afresh on purpose. Subclauses that keep their IDs move to a new parent, which is an error (below). |
 
 ### Not supported: errors
 
 - A clause that keeps its ID but moves to another parent, such as from one list
   to another or into or out of a nested list, makes `render` throw "Managed node
-  changed parent". Renaming a list moves every clause in it to a new parent, so
-  it does the same. The saved document cannot be rendered with the new build, so
+  changed parent". Renaming a list, or a clause with subclauses, moves the
+  clauses in it to a new parent, so it does the same. The saved document cannot be rendered with the new build, so
   the application has to let the reader abandon it and start again. Give a moved
   clause a new ID instead, so the reader loses only their edits to that clause.
 - An invalid generated document, such as one with duplicate IDs, makes
