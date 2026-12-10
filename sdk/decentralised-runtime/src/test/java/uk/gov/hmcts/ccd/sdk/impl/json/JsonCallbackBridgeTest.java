@@ -257,8 +257,9 @@ class JsonCallbackBridgeTest {
     }
   }
 
+  // The application writes its responses with the SDK's mapper.
   private JsonCallbackBridge bridgeWith(MockEnvironment environment, Object... controllers) {
-    return bridgeWith(environment, null, controllers);
+    return bridgeWith(environment, mapper, controllers);
   }
 
   @SuppressWarnings("removal") // Jackson 2's converter, as spring-boot-jackson2 registers it.
@@ -270,12 +271,10 @@ class JsonCallbackBridgeTest {
       for (int i = 0; i < controllers.length; i++) {
         applicationContext.getBeanFactory().registerSingleton("controller-" + i, controllers[i]);
       }
-      if (applicationMapper != null) {
-        RequestMappingHandlerAdapter adapter = new RequestMappingHandlerAdapter();
-        adapter.setMessageConverters(List.of(new MappingJackson2HttpMessageConverter(applicationMapper)));
-        applicationContext.getBeanFactory().registerSingleton("requestMappingHandlerAdapter", adapter);
-      }
       applicationContext.refresh();
+
+      RequestMappingHandlerAdapter handlerAdapter = new RequestMappingHandlerAdapter();
+      handlerAdapter.setMessageConverters(List.of(new MappingJackson2HttpMessageConverter(applicationMapper)));
 
       RequestMappingHandlerMapping handlerMapping = new RequestMappingHandlerMapping();
       handlerMapping.setApplicationContext(applicationContext);
@@ -285,6 +284,7 @@ class JsonCallbackBridgeTest {
           applicationContext,
           mapper,
           handlerMapping,
+          handlerAdapter,
           environment
       );
     } catch (Exception e) {

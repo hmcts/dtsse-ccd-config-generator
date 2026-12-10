@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.env.Environment;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import uk.gov.hmcts.ccd.sdk.config.CcdCaseDataMapperConfiguration;
 
@@ -15,8 +16,10 @@ public class TestJsonCallbackBridge extends JsonCallbackBridge {
                                 ObjectMapper mapper,
                                 @Qualifier("requestMappingHandlerMapping")
                                 RequestMappingHandlerMapping handlerMapping,
+                                @Qualifier("requestMappingHandlerAdapter")
+                                RequestMappingHandlerAdapter handlerAdapter,
                                 Environment environment) {
-    super(applicationContext, mapper, handlerMapping, environment);
+    super(applicationContext, mapper, handlerMapping, handlerAdapter, environment);
   }
 
   @Override

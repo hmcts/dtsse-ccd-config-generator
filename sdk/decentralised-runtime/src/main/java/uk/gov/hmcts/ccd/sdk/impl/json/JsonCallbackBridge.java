@@ -71,6 +71,7 @@ public class JsonCallbackBridge {
   private final ObjectMapper mapper;
   private final ObjectMapper requestMapper;
   private final ObjectReader responseReader;
+  private final RequestMappingHandlerAdapter handlerAdapter;
   private final HttpClient httpClient;
   private final Map<String, List<HandlerMethod>> routes;
   private final String localCallbackPlaceholder;
@@ -82,8 +83,11 @@ public class JsonCallbackBridge {
                      ObjectMapper mapper,
                      @Qualifier("requestMappingHandlerMapping")
                      RequestMappingHandlerMapping handlerMapping,
+                     @Qualifier("requestMappingHandlerAdapter")
+                     RequestMappingHandlerAdapter handlerAdapter,
                      Environment environment) {
     this.applicationContext = applicationContext;
+    this.handlerAdapter = handlerAdapter;
     this.mapper = mapper;
     this.requestMapper = mapper.copy()
         .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
@@ -215,18 +219,12 @@ public class JsonCallbackBridge {
    * settings, such as leaving out empty values, decide which fields CCD receives and stores. Converting the
    * returned object with this bridge's mapper instead would store values the application never sends. So the
    * response is written with the converter Spring MVC would pick, and read back as an external callback's is.
-   * Without Spring MVC's handler adapter, such as in a focused test, the response is used as it was returned.
    */
   private Object asSentOverHttp(String callbackUrl, Object body) {
     if (body == null) {
       return null;
     }
-    RequestMappingHandlerAdapter adapter = applicationContext.getBeanProvider(RequestMappingHandlerAdapter.class)
-        .getIfUnique();
-    if (adapter == null) {
-      return body;
-    }
-    for (HttpMessageConverter<?> converter : adapter.getMessageConverters()) {
+    for (HttpMessageConverter<?> converter : handlerAdapter.getMessageConverters()) {
       if (converter.canWrite(body.getClass(), MediaType.APPLICATION_JSON)) {
         return written(callbackUrl, body, converter);
       }
@@ -240,11 +238,23 @@ public class JsonCallbackBridge {
     BufferedOutputMessage message = new BufferedOutputMessage();
     try {
       ((HttpMessageConverter<Object>) converter).write(body, MediaType.APPLICATION_JSON, message);
-      byte[] json = message.body.toByteArray();
-      return json.length == 0 ? null : responseReader.readValue(json);
+      return read(message.body.toByteArray());
     } catch (IOException e) {
       throw new IllegalStateException("Unable to read the response of JSON callback " + callbackUrl, e);
     }
+  }
+
+  /**
+   * Reads a callback's response body, local or external: decimals as the callback wrote them, and an empty body as
+   * no response.
+   */
+  private Object read(byte[] json) throws IOException {
+    for (byte b : json) {
+      if (!Character.isWhitespace(b)) {
+        return responseReader.readValue(json);
+      }
+    }
+    return null;
   }
 
   private Map<String, List<HandlerMethod>> indexPostRoutes(RequestMappingHandlerMapping handlerMapping) {
@@ -390,13 +400,12 @@ public class JsonCallbackBridge {
     URI uri = externalUri(callbackUrl);
     HttpHeaders headers = callbackHeaders();
     try {
-      HttpResponse<String> response = httpClient.send(
+      HttpResponse<byte[]> response = httpClient.send(
           externalRequest(uri, payload, headers),
-          HttpResponse.BodyHandlers.ofString()
+          HttpResponse.BodyHandlers.ofByteArray()
       );
       assertSuccessfulResponse(callbackUrl, HttpStatusCode.valueOf(response.statusCode()));
-      String body = response.body();
-      return body == null || body.isBlank() ? null : responseReader.readValue(body);
+      return read(response.body());
     } catch (HttpTimeoutException e) {
       log.warn("External JSON callback timed out after {}: {}", externalCallbackTimeout, callbackUrl);
       throw new IllegalStateException("External JSON callback timed out " + callbackUrl, e);
