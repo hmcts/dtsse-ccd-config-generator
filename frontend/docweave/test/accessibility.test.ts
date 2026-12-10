@@ -163,35 +163,6 @@ describe("editing surface", () => {
     assert.deepEqual(changes, [], "a refused edit must not report a changed snapshot");
     controller.destroy();
   });
-
-  it("tells the host and the reader when a render cannot keep the reader's edits", async () => {
-    const docweave = await import("../src/index.js");
-    const resets: unknown[] = [];
-    const controller = docweave.createDocEditor({
-      mount: "#editor",
-      label: "Order",
-      onReset: (error) => resets.push(error),
-    });
-    const order = (nested: boolean) => docweave.buildDoc((doc) => {
-      doc.orderedList("clauses", (list) => {
-        list.item("pay", "Pay the rent.", (item) => {
-          if (nested) item.orderedList("terms", (terms) => terms.item("moved", "Moved."));
-        });
-        if (!nested) list.item("moved", "Moved.");
-      });
-    });
-    controller.render(order(true));
-
-    controller.render(order(false));
-
-    assert.equal(resets.length, 1);
-    assert.match(String(resets[0]), /changed parent/);
-    assert.equal(
-      editorElements().status.textContent,
-      "Order updated from the form. Your edits to it could not be kept.",
-    );
-    controller.destroy();
-  });
 });
 
 describe("clause markers and reverting", () => {

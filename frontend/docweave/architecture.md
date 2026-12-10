@@ -125,9 +125,6 @@ Generated documents obey these invariants:
 - A paragraph whose generated wording changes, including its facts being added,
   removed or reordered, is rebuilt from the new wording, replacing any edits
   the reader made to it.
-- A render that cannot be reconciled, such as one moving a clause to another
-  parent, replaces the reader's document with the generated one and reports
-  why (see [Changing how documents are built](#changing-how-documents-are-built)).
 
 ProseMirror's schema validates every generated and restored document.
 `buildDoc` additionally rejects duplicate managed IDs. Before reconciliation,
@@ -249,24 +246,17 @@ migrations of its own.
 | A nested list added to or removed from a clause | The reader's subclauses of that clause are kept. Bullets the reader gave it become a clause of their own after it when a numbered list arrives. |
 | A clause's ID changed | Treated as one clause removed and another added, so the reader's edits to it are lost. Change an ID to start a clause afresh on purpose. |
 
-### Not supported: the reader's document starts again
-
-A clause that keeps its ID but moves to another parent, such as from one list to
-another or into or out of a nested list, cannot be reconciled. Renaming a list
-moves every clause in it to a new parent, so it does the same. Nor can a render
-that fails for any other reason. The render then replaces the reader's document
-with the generated one, losing all of the reader's edits. `createDocEditor`
-calls `onReset` with the error, mounted or headless, and a mounted editor
-announces that the edits could not be kept. The new document is reported to
-`onChange`, and the render is not undoable, so a host that saves on change
-overwrites the saved edits: log what `onReset` is given, as a reconciliation bug
-also shows up there. Give a moved
-clause a new ID to lose only the edits to that clause.
-
 ### Not supported: errors
 
+- A clause that keeps its ID but moves to another parent, such as from one list
+  to another or into or out of a nested list, makes `render` throw "Managed node
+  changed parent". Renaming a list moves every clause in it to a new parent, so
+  it does the same. The saved document cannot be rendered with the new build, so
+  the application has to let the reader abandon it and start again. Give a moved
+  clause a new ID instead, so the reader loses only their edits to that clause.
 - An invalid generated document, such as one with duplicate IDs, makes
-  `buildDoc` or `render` throw. That is a bug in the application, for its tests to find.
+  `buildDoc` or `render` throw. That is a bug in the application, for its tests
+  to find.
 - A snapshot Docweave cannot read makes `parseSnapshot`, `renderHtml` and
   `describeChanges` throw an `InvalidSnapshotError`, and `createDocEditor` with
   a `field` reports it to `onError`. That includes a snapshot of another
@@ -278,7 +268,7 @@ clause a new ID to lose only the edits to that clause.
 
 Behaviour tests that build documents afresh do not exercise any of this. Keep
 snapshots saved by the previous release as test fixtures, and check that the
-new build renders each one without calling `onReset`.
+new build renders each one without throwing.
 
 ## Template search
 

@@ -876,25 +876,14 @@ describe("reordered generated clauses", () => {
     );
   });
 
-  it("starts again from the generated document when a clause moves to another parent", () => {
-    const renders: Array<{ resetError?: unknown }> = [];
-    const runtime = createDocEditorController({
-      initialSnapshot: savedDraft(["a", "b"], ["x"]),
-      onRender: (change) => renders.push(change),
-    });
+  it("still refuses a clause that moves to another parent", () => {
+    const runtime = createDocEditorController({});
+    runtime.controller.render(order(["a", "b"], ["x"]));
 
-    runtime.controller.render(order(["a", "b", "x"]));
-
-    assert.deepEqual(clauses(runtime), ["Clause a.", "Clause b.", "Clause x."]);
-    assert.match(String(renders[0]?.resetError), /changed parent/);
-    assert.deepEqual(
-      describeChanges(runtime.controller.getSnapshot()),
-      { inserted: 0, modified: 0 },
+    assert.throws(
+      () => runtime.controller.render(order(["a", "b", "x"])),
+      /changed parent/,
     );
-    assert.doesNotThrow(() => renderHtml(runtime.controller.getSnapshot()));
-
-    runtime.controller.render(order(["b", "a", "x"]));
-    assert.equal(renders[1]?.resetError, undefined);
   });
 
   it("reorders paragraphs of the document", () => {
