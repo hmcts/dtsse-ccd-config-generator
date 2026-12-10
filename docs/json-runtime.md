@@ -132,8 +132,7 @@ into its domain models, so the bridge duplicates an existing conversion path wit
 
 ### Local and external callbacks
 
-`JsonCallbackBridge` indexes Spring MVC `POST` routes from `RequestMappingHandlerMapping`. A service can instead
-register a [`JsonCallbackHandler`][jch] bean; see [Service callback handlers](#service-callback-handlers).
+`JsonCallbackBridge` indexes Spring MVC `POST` routes from `RequestMappingHandlerMapping`.
 
 Local callback URLs are invoked directly against the resolved controller method. This avoids HTTP loopback and keeps
 `about-to-submit` inside the same transaction as case persistence.
@@ -167,22 +166,12 @@ Callback paths are normalised before route matching:
 * query strings and fragments are stripped
 * duplicate slashes and trailing slashes are normalised
 
-If a JSON callback is classified as local, startup/config construction validates that a `JsonCallbackHandler` handles
-the normalised path, or else that exactly one supported Spring `POST` handler exists for it. Missing or ambiguous
-local handlers fail fast. External callbacks are not required to have local handlers.
+If a JSON callback is classified as local, startup/config construction validates that exactly one supported Spring
+`POST` handler exists for the normalised path. Missing or ambiguous local handlers fail fast. External callbacks are
+not required to have local handlers.
 
-### Service callback handlers
-
-A service whose callbacks share templated paths, or that dispatches callbacks itself, registers a
-[`JsonCallbackHandler`][jch] bean. For example, Civil maps every event to `/cases/callbacks/{callback-type}` and
-`/cases/callbacks/version/{version}/{callback-type}`, and dispatches them to its own handlers.
-
-* The bridge asks registered handlers first for every local callback, both at startup validation and at submission.
-  It falls back to the Spring route lookup only when no handler claims the path.
-* More than one handler claiming a path fails.
-* `handle` receives the normalised path, the CCD callback request, and the `Authorization`, `ServiceAuthorization` and
-  `Client-Context` headers.
-* It returns the callback response body, or a `ResponseEntity` around it to send a `Client-Context` header back.
+A route is matched by its exact path, and its method is passed no path variables. A controller that maps its callbacks
+with a templated path, such as `/cases/callbacks/{callback-type}`, adds a route at each path its definition names.
 
 ### Supported controller method shape
 
@@ -225,7 +214,7 @@ ExUI and WA use the `Client-Context` header, for example for a callback to ask E
 carries it as data-store does for centralised callbacks:
 
 * data-store forwards the submission's `Client-Context` to the runtime.
-* Every JSON callback is sent the current context: service handlers, local controllers and external URLs.
+* Every JSON callback is sent the current context: local controllers and external URLs.
 * A context a callback returns is merged into the one it was sent, replacing top-level fields, as data-store's
   `ClientContextUtil` does. Later callbacks are sent the merged context.
 * A context is a JSON object, base64-encoded or plain, as data-store accepts it. A returned context that is neither
@@ -270,10 +259,8 @@ Covered behaviour includes:
 * submitted retry behaviour using SDK event retry metadata
 * ET-style shared domain model projection via explicit case type IDs
 * definitions read from subfolders, single-row files, excluded variants and classpath jars
-* `JsonCallbackHandler` precedence and ambiguity
 * `Client-Context` carry and merge through data-store, callbacks and idempotent replays
 
 [rcr]: ../sdk/ccd-config-generator/src/main/java/uk/gov/hmcts/ccd/sdk/ResolvedConfigRegistry.java
-[jch]: ../sdk/decentralised-runtime/src/main/java/uk/gov/hmcts/ccd/sdk/json/JsonCallbackHandler.java
 [jbcc]: ../sdk/decentralised-runtime/src/main/java/uk/gov/hmcts/ccd/sdk/json/JsonBackedCCDConfig.java
 [jcb]: ../sdk/decentralised-runtime/src/main/java/uk/gov/hmcts/ccd/sdk/impl/json/JsonCallbackBridge.java
