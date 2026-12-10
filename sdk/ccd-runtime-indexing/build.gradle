@@ -9,6 +9,7 @@ repositories {
     mavenCentral()
 }
 
+// Keep in step with ELASTICSEARCH_CLIENT_VERSION in CcdSdkPlugin.
 def elasticsearchClientVersion = '9.4.5'
 
 sourceSets {
@@ -23,18 +24,24 @@ sourceSets {
 configurations {
     chaosTestImplementation.extendsFrom testImplementation
     chaosTestRuntimeOnly.extendsFrom testRuntimeOnly
+    incompatibleElasticsearchClient {
+        transitive = false
+    }
 }
 
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+    // Registers decentralised-runtime's probe for this module's queue, when the runtime is present.
+    compileOnly project(':decentralised-runtime')
     implementation 'org.postgresql:postgresql'
 
     implementation('co.elastic.clients:elasticsearch-java') {
         version {
-            strictly '[9, 10)'
-            prefer elasticsearchClientVersion
+            strictly elasticsearchClientVersion
         }
     }
+    // Not binary compatible with the client above; used to test that the indexer refuses to start with it.
+    incompatibleElasticsearchClient 'co.elastic.clients:elasticsearch-java:9.6.0'
     implementation 'com.fasterxml.jackson.core:jackson-databind'
     implementation 'org.springframework.boot:spring-boot-jackson2'
 
@@ -42,6 +49,7 @@ dependencies {
     annotationProcessor 'org.projectlombok:lombok:1.18.48'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation project(':decentralised-runtime')
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
     chaosTestImplementation project(':decentralised-runtime')
@@ -72,6 +80,14 @@ tasks.withType(Javadoc).configureEach {
 
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
+}
+
+tasks.named('test', Test) {
+    def incompatibleClient = files(configurations.incompatibleElasticsearchClient)
+    inputs.files(incompatibleClient).withNormalizer(ClasspathNormalizer)
+    doFirst {
+        systemProperty 'incompatible.elasticsearch.client', incompatibleClient.singleFile.path
+    }
 }
 
 tasks.register('chaosTest', Test) {

@@ -1,9 +1,9 @@
 # UI Component Library
 
-`@hmcts-cft/cft-ui-component-lib` provides shared HMCTS header and footer
-components as server-rendered nunjucks macros with scoped CSS.
-
-The header uses declarative shadow DOM for style isolation.
+`@hmcts-cft/cft-ui-component-lib` provides shared HMCTS header, footer, and
+workbasket Filters components as server-rendered Nunjucks macros. They compose
+official [GOV.UK Frontend](https://frontend.design-system.service.gov.uk/)
+macros (`govuk-frontend@6.6.0` peer dependency).
 
 ## Install
 
@@ -41,83 +41,391 @@ new CopyWebpackPlugin({
 });
 ```
 
-### 2. Build the models
+Hosts may instead serve the styles directory from
+`require.resolve('@hmcts-cft/cft-ui-component-lib/styles/ui-component-lib.css')`.
+
+### 2. Configure Nunjucks and GOV.UK Frontend CSS
+
+Add both this package’s Nunjucks root and `govuk-frontend/dist` to the Nunjucks
+search path so `govuk/components/...` macros resolve. Load GOV.UK Frontend CSS
+in the host, then load package overrides **last**:
+
+```njk
+<link rel="stylesheet" href="/assets/govuk/govuk-frontend.min.css">
+<link rel="stylesheet" href="/assets/ui-component-lib/ui-component-lib.css">
+<link rel="stylesheet" href="/assets/ui-component-lib/govuk-overrides.css">
+```
+
+### 3. Build the models
 
 ```ts
-import { buildHeaderModel, buildFooterModel } from '@hmcts-cft/cft-ui-component-lib';
+import {
+  buildHeaderModel,
+  buildFooterModel,
+  buildWorkbasketFiltersModel,
+  buildFiltersResultsPageModel,
+  buildMyWorkModel,
+  buildSearchCasesModel,
+  buildCreateCaseModel,
+} from '@hmcts-cft/cft-ui-component-lib';
 
 const headerModel = buildHeaderModel({
-  xuiBaseUrl: process.env.XUI_BASE_URL,
+  // Absolute XUI origin, or an explicit site-relative root such as '/'.
+  baseUrl: process.env.XUI_BASE_URL || '/',
   environment: process.env.NODE_ENV === 'production' ? 'prod' : 'aat',
+  feedbackUrl: process.env.FEEDBACK_URL, // optional; defaults to /feedback
   user: { roles: ['caseworker-civil'] },
 });
 
 const footerModel = buildFooterModel();
+const filtersModel = buildWorkbasketFiltersModel();
+const caseListPage = buildFiltersResultsPageModel({
+  heading: 'Case list',
+  filters: filtersModel,
+  notificationBanner: {
+    titleText: 'No cases found',
+    text: 'Try using different filters.',
+  },
+});
+const myWorkModel = buildMyWorkModel();
+const searchCasesModel = buildSearchCasesModel();
+const createCaseModel = buildCreateCaseModel({
+  jurisdictionValue: 'DIVORCE',
+});
 ```
 
-### 3. Render in templates
+### 4. Render in templates
 
 ```njk
-{% from "ui-component-lib/xui-header/macro.njk" import hmctsXuiHeader %}
+{% from "ui-component-lib/manage-cases-header/macro.njk" import hmctsManageCasesHeader %}
 {% from "ui-component-lib/footer/macro.njk" import hmctsUiFooter %}
-<link rel="stylesheet" href="/assets/ui-component-lib/ui-component-lib.css">
+{% from "ui-component-lib/filters-results-page/macro.njk" import hmctsUiFiltersResultsPage %}
+{% from "ui-component-lib/my-work/macro.njk" import hmctsUiMyWork %}
+{% from "ui-component-lib/search-cases/macro.njk" import hmctsUiSearchCases %}
+{% from "ui-component-lib/create-case/macro.njk" import hmctsUiCreateCase %}
 
-{{ hmctsXuiHeader(headerModel) }}
+{{ hmctsManageCasesHeader(headerModel) }}
+{{ hmctsUiMyWork(myWorkModel) }}
+{{ hmctsUiFiltersResultsPage(caseListPage) }}
+{{ hmctsUiSearchCases(searchCasesModel) }}
+{{ hmctsUiCreateCase(createCaseModel) }}
 {{ hmctsUiFooter(footerModel) }}
 ```
 
 ## Header
 
-`buildHeaderModel(context)` takes the current user and returns a complete
-header model with central theme and navigation rules resolved.
+`buildHeaderModel(context)` returns a model for `hmctsManageCasesHeader` (preferred)
+or the legacy alias `hmctsXuiHeader`, which composes:
 
-The package owns the role-to-theme and role-to-XUI-link policy. In particular,
-judicial users always receive the red judicial variant. Hosts supply only the
-XUI URL, deployment environment and user roles. The asset mount
-(`/assets/ui-component-lib`) and logout route (`/logout`) are fixed. Service banners,
-language controls, current-page state and service-specific navigation remain
-the responsibility of the host service.
+1. [`govukSkipLink`](https://design-system.service.gov.uk/components/skip-link/)
+2. [`govukServiceNavigation`](https://design-system.service.gov.uk/components/service-navigation/) (inverse / Manage Cases black bar — **no** `govukHeader` crown). Role-filtered nav links, with Sign out and 16-digit case reference search (`govukInput` + `govukButton`) in the inline end slot
+3. [`govukPhaseBanner`](https://design-system.service.gov.uk/components/phase-banner/) (Beta + feedback link)
+
+The package owns role-to-theme and role-to-nav-link policy. Themes only change
+the service name (`Manage Cases` vs `Judicial Case Manager`). Hosts supply the
+app base URL (absolute or site-relative), deployment environment, optional
+feedback URL, and user roles. Logout remains `/logout`. Hosts mark the active
+nav item by setting `current: true` on a `HeaderNavItem` in `primaryNav` before
+rendering (`aria-current="page"`). Layout chrome for the two-row ExUI arrangement
+(service name / Sign out, then nav / search) lives in `govuk-overrides.css`
+under `.hmcts-xui-header`. The same file widens `govuk-width-container` to the
+live ExUI page width (`max-width: 1920px`, `min-width: 900px`) so the demo and
+SSR hosts match Manage Cases desktop layout instead of the GOV.UK Frontend
+960px default. The empty `xui-header.css` export remains only while hosts still
+resolve that path.
 
 ### `HeaderContext` input
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `xuiBaseUrl` | `string` | yes | XUI root URL, used to build all nav links |
+| `baseUrl` | `string` | yes* | Preferred app root: absolute `http(s)` or site-relative path (`/`, `/manage-cases/`). Blank/omitted throws — pass `'/'` explicitly for a relative root |
+| `xuiBaseUrl` | `string` | yes* | **Deprecated** alias for `baseUrl` (*one of `baseUrl` / `xuiBaseUrl` is required) |
 | `environment` | `'prod' \| 'aat'` | no | Selects production or non-production navigation rules; omitted uses the legacy AAT overlay |
+| `feedbackUrl` | `string` | no | Phase banner feedback link; defaults to `/feedback` |
 | `user.roles` | `string[]` | yes | User roles, drives theme and menu filtering |
 
 ### Header variants
 
-The header resolves its theme from user roles:
+Themes still resolve from roles for service naming:
 
-**Default** — standard caseworker header
+**Default / MyHMCTS** — service name “Manage Cases”
 
-![Default header](docs/screenshots/header-default.png)
-
-**Judicial** — red header with judicial crest, triggered by
-judge/judiciary/panelmember roles
-
-![Judicial header](docs/screenshots/header-judicial.png)
-
-**MyHMCTS** — PUI case manager variant
-
-![MyHMCTS header](docs/screenshots/header-myhmcts.png)
+**Judicial** — service name “Judicial Case Manager” (judge / judiciary / panelmember roles)
 
 ## Footer
 
-`buildFooterModel()` returns the standard root-relative footer links. Pass an
-XUI base URL when the links should resolve directly to XUI.
-The links include Site map (`/sitemap`) after Get help, opening in a new window.
-Before upgrading consuming services, deploy an XUI version with the `/sitemap`
-page from [EXUI-5193](https://github.com/hmcts/rpx-xui-webapp/pull/5483).
+`buildFooterModel()` returns options for GOV.UK Frontend’s
+[`govukFooter`](https://design-system.service.gov.uk/components/footer/) macro
+(shape matching the published **with only meta links** fixture:
+`meta.items` plus `contentLicence: null`).
+
+`hmctsUiFooter` wraps the official `govukFooter` macro for crown/copyright
+chrome, and supplies meta support links via custom `meta.html` (shared
+new-tab notice plus visually hidden “(opens in new tab)” text). Hosts must
+resolve `govuk/components/...` on their Nunjucks search path and load GOV.UK
+Frontend CSS (peer dependency `govuk-frontend@6.6.0`). Prefer compiling that
+CSS from Sass (`@use "govuk-frontend/dist/govuk/index"` or
+`@use "govuk-frontend"` with a bundler that resolves package exports) rather
+than linking the release `govuk-frontend.min.css` — see the local demo SCSS
+entry and the PCS consumer Webpack Sass build. Selective component imports
+are a later host optimisation once you no longer need the full Design System
+surface.
+
+Pass an XUI base URL when the links should resolve directly to XUI. The meta
+links are Accessibility, Terms and conditions, Cookies, Privacy policy,
+Get help, then Site map (`/sitemap`). Each opens in a new tab with
+`target="_blank"` / `rel="noreferrer noopener"`. Per
+[GOV.UK Design System link guidance](https://design-system.service.gov.uk/styles/links/#opening-links-in-a-new-tab)
+for lots of new-tab links, the footer shows a shared notice (“The following
+links open in a new tab”) and keeps `(opens in new tab)` in each link’s
+accessible name via `govuk-visually-hidden` (not an ARIA-only label, and not
+repeated as visible text on every link). Before upgrading consuming services,
+deploy an XUI version with the `/sitemap` page from
+[EXUI-5193](https://github.com/hmcts/rpx-xui-webapp/pull/5483).
 
 ### `FooterContext` input
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `xuiBaseUrl` | `string` | no | Optional XUI root URL used to build absolute footer links |
+| `baseUrl` | `string` | no | Optional app root (absolute or site-relative) used to resolve footer links |
+| `xuiBaseUrl` | `string` | no | **Deprecated** alias for `baseUrl` |
 
 ![Standard footer](docs/screenshots/footer.png)
+
+## Workbasket Filters
+
+`buildWorkbasketFiltersModel(context)` returns a model for
+`hmctsUiWorkbasketFilters`, which composes:
+
+1. [`govukButton`](https://design-system.service.gov.uk/components/button/) — Hide filter / Show filter (secondary), Apply, Reset (secondary), Back to top
+2. [`govukSelect`](https://design-system.service.gov.uk/components/select/) — Jurisdiction, Case type, State (and any host-supplied selects)
+3. [`govukRadios`](https://design-system.service.gov.uk/components/radios/) — for example Application type (Sole / Joint)
+
+The default field set mirrors the ExUI Case list workbasket shape. Hosts pass
+`fields` to supply their own select/radios definitions. Labels use sentence case
+(for example `Application type`, not `applicationType`). Layout chrome lives in
+`govuk-overrides.css` under `.hmcts-ui-workbasket-filters`; load that stylesheet
+last. Hide/show is progressive: the macro renders both toggle buttons with
+`aria-controls` / `aria-expanded`; hosts (or the local demo) wire a small
+script to toggle the panel `hidden` attribute.
+
+### `WorkbasketFiltersContext` input
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `form.method` / `form.action` | `string` | no | Filter form method/action; defaults to `get` `/cases` |
+| `heading` | `string` | no | Panel heading; defaults to `Filters` |
+| `panelId` | `string` | no | Panel element id for `aria-controls`; defaults to `workbasket-filters` |
+| `visible` | `boolean` | no | Initial panel visibility; defaults to `true` |
+| `fields` | `WorkbasketFilterField[]` | no | Ordered select/radios fields; defaults to NFD-like sample fields |
+| `hideButtonText` / `showButtonText` / `applyButtonText` / `resetButtonText` / `backToTopText` | `string` | no | Button label overrides |
+| `showBackToTop` | `boolean` | no | When `false`, omits the Back to top control (Find case); defaults to `true` |
+| `backToTopHref` | `string` | no | Back to top href; defaults to `#content` |
+
+## Filters results page (Case list / Find case)
+
+`buildFiltersResultsPageModel(context)` returns a model for
+`hmctsUiFiltersResultsPage`. The template uses the official Design System
+[layout grid](https://design-system.service.gov.uk/styles/layout/) —
+`govuk-grid-row` with `govuk-grid-column-one-third` (filters) and
+`govuk-grid-column-two-thirds` (results) — and composes:
+
+1. `hmctsUiWorkbasketFilters` — shared Case list / Find case filter panel
+2. [`govukNotificationBanner`](https://design-system.service.gov.uk/components/notification-banner/) — optional empty-state message on the results side
+
+No custom fixed-width column CSS is required; column widths come from GOV.UK Frontend.
+
+### `FiltersResultsPageContext` input
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `heading` | `string` | yes | Page heading (`Case list` or `Search`) |
+| `filters` | `WorkbasketFiltersModel` | no | Pre-built filters model; otherwise built from `filtersContext` |
+| `filtersContext` | `WorkbasketFiltersContext` | no | Passed to `buildWorkbasketFiltersModel` when `filters` is omitted |
+| `notificationBanner` | `FiltersResultsNotificationBanner` | no | Empty-state banner when there are no result rows |
+| `resultsSummary` | `string` | no | Optional “Showing x to y of z results” copy above the table |
+| `resultsTable` | `FiltersResultsTable` | no | Official `govukTable` params; when `rows` is non-empty, replaces the banner |
+| `pagination` | `FiltersResultsPagination` | no | Official `govukPagination` params shown under the results table |
+
+When `resultsTable.rows` has entries, the results column renders the summary (if
+set), [`govukTable`](https://design-system.service.gov.uk/components/table/), and
+optional [`govukPagination`](https://design-system.service.gov.uk/components/pagination/).
+Otherwise the empty-state `notificationBanner` is shown when hosts pass no rows.
+
+Demo stubs share one results sample (`DEFAULT_CASE_RESULTS_SUMMARY`,
+`DEFAULT_CASE_RESULTS_TABLE`, `buildCaseResultsPagination(basePath)`) so Case
+list and Find case stay DRY — only filters and the pagination base path differ.
+
+![Case list filters results layout](docs/screenshots/case-list.png)
+
+![Find case / Search filters results layout](docs/screenshots/find-case.png)
+
+## My work
+
+`buildMyWorkModel(context)` returns a model for `hmctsUiMyWork`, which composes:
+
+1. [`govukDetails`](https://design-system.service.gov.uk/components/details/) — Work filter (location `govukSelect` + Apply / Reset)
+2. [`govukTabs`](https://design-system.service.gov.uk/components/tabs/) — My tasks / Available tasks / My cases / My access
+3. [`govukTable`](https://design-system.service.gov.uk/components/table/) with MoJ [`sortable table`](https://design-patterns.service.justice.gov.uk/components/sortable-table/) (`data-module="moj-sortable-table"`)
+
+Without JavaScript, GOV.UK tabs show every panel; each panel includes an `h2` section heading so tables remain labelled. With JS enabled, those headings are hidden via `govuk-overrides.css` because the tab list provides the labels. The work filter uses `govukDetails` so it works without a dead toggle button.
+
+MoJ styles are **not** the full Design System — compile only
+[`src/styles/moj-sortable-table.scss`](src/styles/moj-sortable-table.scss)
+(demo: `demo/moj.scss` → `demo/public/moj.css`). Hosts that compile that
+entry need peer dependencies `@ministryofjustice/frontend` and `moment`
+installed. Initialise only `SortableTable` from MoJ’s per-component bundle
+(see the demo layout).
+
+### `MyWorkContext` input
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `heading` | `string` | no | Page heading; defaults to `My work` |
+| `showWorkFilter` | `boolean` | no | When `false`, omits the work filter details panel |
+| `workFilter` | object | no | Overrides for details summary, form action, location items |
+| `sections` | `MyWorkTab[]` | no | Tab/table definitions; defaults to ExUI-shaped empty/sample sections |
+
+![My work with work filter details](docs/screenshots/my-work-filter.png)
+
+## All work
+
+`buildAllWorkModel(context)` returns a model for `hmctsUiAllWork` — same template
+shape as My work with Tasks / Cases defaults and form action
+`/work/all-work/tasks`.
+
+![All work Tasks tab](docs/screenshots/all-work.png)
+
+## Notice of change
+
+`buildNoticeOfChangeModel(context)` returns a shallow start page for
+`hmctsUiNoticeOfChange`: intro copy, case reference [`govukInput`](https://design-system.service.gov.uk/components/text-input/), and Continue
+[`govukButton`](https://design-system.service.gov.uk/components/button/). Full NoC journeys stay host-owned.
+
+![Notice of change start page](docs/screenshots/notice-of-change.png)
+
+## Search cases
+
+`buildSearchCasesModel(context)` returns a model for `hmctsUiSearchCases`, which
+uses the Design System [two-thirds layout](https://design-system.service.gov.uk/styles/layout/)
+and composes only official GOV.UK Frontend macros:
+
+1. [`govukDetails`](https://design-system.service.gov.uk/components/details/) — partial-information help
+2. [`govukInput`](https://design-system.service.gov.uk/components/text-input/) — case reference, other reference, name, address, postcode, email
+3. [`govukDateInput`](https://design-system.service.gov.uk/components/date-input/) — date of birth / death
+4. [`govukSelect`](https://design-system.service.gov.uk/components/select/) — Services
+5. [`govukButton`](https://design-system.service.gov.uk/components/button/) — Search
+
+### `SearchCasesContext` input
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `heading` / `intro` | `string` | no | Page heading and lead text |
+| `form.method` / `form.action` | `string` | no | Form method/action; defaults to `get` `/search` |
+| `detailsSummaryText` / `detailsText` | `string` | no | `govukDetails` copy overrides |
+| `searchButtonText` | `string` | no | Primary button label; defaults to `Search` |
+| `serviceItems` / `serviceValue` | select items / `string` | no | Services select options and selected value |
+| `values` | object | no | Prefill values for inputs and date fields |
+
+![Search cases form](docs/screenshots/search-cases.png)
+
+## Create Case
+
+`buildCreateCaseModel(context)` returns a model for `hmctsUiCreateCase`, which
+composes:
+
+1. [`govukSelect`](https://design-system.service.gov.uk/components/select/) —
+   Jurisdiction, Case type, Event
+2. [`govukButton`](https://design-system.service.gov.uk/components/button/) —
+   Start
+
+The default mock cascade mirrors the ExUI Create case filter: Case type stays
+disabled until a jurisdiction is chosen; Event stays disabled until a case type
+is chosen. The model also embeds JSON cascade maps so hosts can refresh
+dependent options in the browser. Load the packaged progressive-enhancement
+module (`src/create-case/create-case-cascade.mjs`, export
+`./create-case/create-case-cascade.mjs`) after the form markup — the demo does
+this via `/assets/create-case-cascade.mjs`.
+
+### `CreateCaseContext` input
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `heading` | `string` | no | Page heading; defaults to `Create Case` |
+| `form.method` / `form.action` | `string` | no | Form method/action; defaults to `get` `/cases/case-filter` |
+| `startButtonText` | `string` | no | Primary button label; defaults to `Start` |
+| `placeholderText` | `string` | no | Empty option label; defaults to `--Select a value--` |
+| `jurisdictionValue` / `caseTypeValue` / `eventValue` | `string` | no | Selected values; drive enabled/disabled state |
+| `jurisdictions` | `CreateCaseSelectItem[]` | no | Top-level jurisdiction options |
+| `caseTypesByJurisdiction` / `eventsByCaseType` | `Record<string, CreateCaseSelectItem[]>` | no | Dependent option maps |
+
+![Create Case dependent selects](docs/screenshots/create-case.png)
+
+## GOV.UK Frontend migration shell and fixture gallery
+
+This package pins `govuk-frontend@6.6.0` as a development dependency and uses
+its published [component fixtures](https://frontend.design-system.service.gov.uk/testing-your-html/)
+for a local Manage Cases shell, gallery, and parity suite.
+
+```bash
+# From this package, or from the repository root (`npm start` / `npm run dev`)
+npm test          # contracts, GOV.UK fixture parity, and c8 100% coverage gate
+npm start         # one-shot: build + demo SCSS, then http://localhost:3001/cases
+npm run dev       # watch: rebuild TS/SCSS and auto-restart the demo server
+PORT=3010 npm start   # if 3001 is already in use
+```
+
+`npm test` builds the package, then runs `node --test` under **c8** (`--all`)
+with `--check-coverage` thresholds of **100%** for statements, lines, branches,
+and functions on published library TypeScript (`src/**/*.ts` via `dist/` source
+maps). `--all` includes compiled modules that no test imported, so an untested
+file fails the gate instead of being omitted. Type-only `types.ts` emits,
+demo code, scripts, and CSS/Nunjucks are outside that metric gate; templates
+stay covered by contract and parity assertions. A failing test or coverage
+shortfall fails the build (including `./gradlew :ui-component-lib:check`).
+
+`npm start` compiles GOV.UK Frontend (and demo gallery styles) from
+`demo/application.scss` into `demo/public/application.css` via
+`build:demo-styles`, then serves the shell. It does **not** kill other
+processes on the port — if bind fails, stop the existing listener or choose
+another `PORT`. Prefer **`npm run dev`** while iterating: it rebuilds TypeScript
+and demo SCSS on change and restarts the server when `dist/`, demo routes/views,
+or Nunjucks change, so you do not keep a stale `dist/` ESM build after edits or
+a `git pull`. Empty Case list / Find case content with the grid still visible is
+usually a stale `npm start` process — restart it or switch to `npm run dev`.
+
+The demo is a small migration inroad that does **not** change Docker ExUI on
+port 3000. It serves a GOV.UK Frontend shell with ExUI-shaped primary nav:
+
+My work → Case list → Create case → Find case → Search → **Gallery**
+
+- Shell home / Case list: `http://localhost:3001/cases`
+- Find case / Search: `http://localhost:3001/cases/case-search`
+- Create Case (dependent selects): `http://localhost:3001/cases/case-filter`
+- My work (tabs + MoJ sortable tables): `http://localhost:3001/work/my-work/list`
+- Search cases: `http://localhost:3001/search`
+- Gallery: `http://localhost:3001/components`
+
+Stub routes stand in for ExUI screens. **Case list** and **Find case** both
+render `hmctsUiFiltersResultsPage` with the same shared sample `govukTable`
+results and `govukPagination` (`DEFAULT_CASE_RESULTS_*` /
+`buildCaseResultsPagination(basePath)`), differing only in filter fields and
+form action. **My work** renders `hmctsUiMyWork`. **Create Case** renders
+`hmctsUiCreateCase`. **Search** renders `hmctsUiSearchCases`. **Gallery**
+renders every non-hidden fixture through the official GOV.UK Frontend Nunjucks
+macros, loads `govuk-frontend` JavaScript (`initAll`), and namespaces fixture
+`id`s so interactive components (accordion, character count, etc.) work on one
+page. The shell nav (including Gallery) is demo-only — it is not part of the
+shared production menu config.
+
+Parity tests discover `node_modules/govuk-frontend/dist/govuk/components/*/fixtures.json`
+and assert that rendering each fixture’s `options` produces HTML identical to
+the fixture’s `html` field.
+
+When upgrading `govuk-frontend`, follow
+[`frontend/agents/govuk-frontend-upgrade/SKILL.md`](../agents/govuk-frontend-upgrade/SKILL.md)
+so peer/dev pins stay aligned and every visible fixture remains **100%**
+byte-for-byte identical.
 
 ## Consumer compatibility
 

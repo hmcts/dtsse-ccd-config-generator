@@ -13,11 +13,18 @@
     "dist",
     "src/nunjucks",
     "src/styles",
+    "src/create-case/create-case-cascade.mjs",
     "README.md"
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && node ./scripts/prepare-cjs.mjs",
-    "test": "npm run build && node --test test/*.test.mjs",
+    "build:demo-styles": "sass --load-path=node_modules --pkg-importer=node demo/application.scss demo/public/application.css --no-source-map && sass --load-path=node_modules --pkg-importer=node demo/moj.scss demo/public/moj.css --no-source-map",
+    "start": "npm run build && npm run build:demo-styles && node demo/server.mjs",
+    "dev": "npm run build && npm run build:demo-styles && node demo/dev.mjs",
+    "lint": "oxlint --deny-warnings",
+    "lint:fix": "oxlint --fix --deny-warnings",
+    "test": "npm run lint && npm run build && npm run build:demo-styles && npm run test:coverage",
+    "test:coverage": "c8 --all --check-coverage --statements 100 --lines 100 --branches 100 --functions 100 --include 'dist/**/*.js' --exclude 'dist/cjs/**' --exclude 'dist/**/*.d.ts' --exclude 'dist/**/types.js' node --test test/*.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "exports": {
@@ -37,19 +44,74 @@
       "import": "./dist/footer/index.js",
       "require": "./dist/cjs/footer/index.js"
     },
+    "./filters": {
+      "types": "./dist/filters/index.d.ts",
+      "import": "./dist/filters/index.js",
+      "require": "./dist/cjs/filters/index.js"
+    },
+    "./my-work": {
+      "types": "./dist/my-work/index.d.ts",
+      "import": "./dist/my-work/index.js",
+      "require": "./dist/cjs/my-work/index.js"
+    },
+    "./all-work": {
+      "types": "./dist/all-work/index.d.ts",
+      "import": "./dist/all-work/index.js",
+      "require": "./dist/cjs/all-work/index.js"
+    },
+    "./search-cases": {
+      "types": "./dist/search-cases/index.d.ts",
+      "import": "./dist/search-cases/index.js",
+      "require": "./dist/cjs/search-cases/index.js"
+    },
+    "./create-case": {
+      "types": "./dist/create-case/index.d.ts",
+      "import": "./dist/create-case/index.js",
+      "require": "./dist/cjs/create-case/index.js"
+    },
+    "./notice-of-change": {
+      "types": "./dist/notice-of-change/index.d.ts",
+      "import": "./dist/notice-of-change/index.js",
+      "require": "./dist/cjs/notice-of-change/index.js"
+    },
+    "./create-case/create-case-cascade.mjs": "./src/create-case/create-case-cascade.mjs",
     "./nunjucks/xui-header/macro.njk": "./src/nunjucks/xui-header/macro.njk",
+    "./nunjucks/manage-cases-header/macro.njk": "./src/nunjucks/manage-cases-header/macro.njk",
     "./nunjucks/footer/macro.njk": "./src/nunjucks/footer/macro.njk",
+    "./nunjucks/workbasket-filters/macro.njk": "./src/nunjucks/workbasket-filters/macro.njk",
+    "./nunjucks/filters-results-page/macro.njk": "./src/nunjucks/filters-results-page/macro.njk",
+    "./nunjucks/my-work/macro.njk": "./src/nunjucks/my-work/macro.njk",
+    "./nunjucks/all-work/macro.njk": "./src/nunjucks/all-work/macro.njk",
+    "./nunjucks/search-cases/macro.njk": "./src/nunjucks/search-cases/macro.njk",
+    "./nunjucks/create-case/macro.njk": "./src/nunjucks/create-case/macro.njk",
+    "./nunjucks/notice-of-change/macro.njk": "./src/nunjucks/notice-of-change/macro.njk",
     "./styles/ui-component-lib.css": "./src/styles/ui-component-lib.css",
-    "./styles/xui-header.css": "./src/styles/xui-header-shadow.css"
+    "./styles/govuk-overrides.css": "./src/styles/govuk-overrides.css",
+    "./styles/xui-header.css": "./src/styles/xui-header-shadow.css",
+    "./styles/moj-sortable-table.scss": "./src/styles/moj-sortable-table.scss"
   },
   "publishConfig": {
     "registry": "https://pkgs.dev.azure.com/hmcts/Artifacts/_packaging/hmcts-lib/npm/registry/"
   },
   "peerDependencies": {
+    "@ministryofjustice/frontend": "^13.0.0",
+    "govuk-frontend": "6.6.0",
+    "moment": "^2.31.0",
     "nunjucks": ">=3"
   },
   "devDependencies": {
+    "@ministryofjustice/frontend": "^13.0.0",
+    "c8": "^12.0.0",
+    "express": "^5.1.0",
+    "govuk-frontend": "6.6.0",
+    "moment": "^2.31.0",
     "nunjucks": "^3.2.4",
+    "oxlint": "^1.97.0",
+    "sass-embedded": "1.108.2",
     "typescript": "^7.0.0"
+  },
+  "overrides": {
+    "glob": "^15.0.0",
+    "minimatch": "^11.0.8"
   }
 }

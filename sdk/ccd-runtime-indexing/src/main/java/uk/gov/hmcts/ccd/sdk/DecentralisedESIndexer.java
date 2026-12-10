@@ -4,6 +4,7 @@ import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch._types.ErrorCause;
 import co.elastic.clients.elasticsearch._types.Time;
 import co.elastic.clients.elasticsearch._types.VersionType;
+import co.elastic.clients.elasticsearch.core.BulkRequest;
 import co.elastic.clients.elasticsearch.core.bulk.BulkOperation;
 import co.elastic.clients.elasticsearch.core.bulk.BulkResponseItem;
 import co.elastic.clients.json.jackson.JacksonJsonpMapper;
@@ -115,6 +116,7 @@ class DecentralisedESIndexer implements SmartLifecycle, DisposableBean {
     if (bulkTimeout.isBlank()) {
       throw new IllegalArgumentException("ccd.sdk.indexing.bulk-timeout must not be blank");
     }
+    verifyElasticsearchClient();
     this.workerExecutor = Executors.newSingleThreadExecutor(runnable -> new Thread(runnable, "ccd-es-indexer"));
     var hosts = parseElasticSearchHosts(elasticSearchHosts);
     var restClient = Rest5Client.builder(hosts)
@@ -137,6 +139,16 @@ class DecentralisedESIndexer implements SmartLifecycle, DisposableBean {
     this.client = new ElasticsearchClient(transport);
 
     log.info("Starting decentralised ES indexer targeting {}", Arrays.toString(hosts));
+  }
+
+  /**
+   * Builds a request without sending it, so that an incompatible Elasticsearch client on the classpath stops the
+   * application from starting rather than breaking indexing once it is live.
+   */
+  private void verifyElasticsearchClient() {
+    var operations = new ArrayList<BulkOperation>();
+    appendBulkIndex(operations, "startup-check", "0", 1, "{}");
+    bulkRequest(operations);
   }
 
   static URI[] parseElasticSearchHosts(String elasticSearchHosts) {
@@ -232,7 +244,8 @@ class DecentralisedESIndexer implements SmartLifecycle, DisposableBean {
           Thread.sleep(drainDelayMs);
         }
       } while (continueDrain);
-    } catch (Exception ex) {
+    } catch (Throwable ex) {
+      // Includes Errors, which would otherwise end the worker thread without being logged.
       if (terminated.get()) {
         log.debug("Decentralised ES indexer stopped after shutdown signal", ex);
       } else {
@@ -261,7 +274,7 @@ class DecentralisedESIndexer implements SmartLifecycle, DisposableBean {
           } finally {
             unlistenQuietly(connection);
           }
-        } catch (Exception ex) {
+        } catch (Throwable ex) {
           if (terminated.get()) {
             log.debug("Decentralised ES indexer notification listener stopped after shutdown signal", ex);
           } else {
@@ -418,13 +431,17 @@ class DecentralisedESIndexer implements SmartLifecycle, DisposableBean {
           """, batchSize, queueLockSeconds, lockToken);
   }
 
+  private BulkRequest bulkRequest(List<BulkOperation> operations) {
+    return BulkRequest.of(builder -> builder
+        .timeout(Time.of(time -> time.time(bulkTimeout)))
+        .operations(operations));
+  }
+
   private IndexingResult executeBulkIndexing(
       List<BulkOperation> operations,
       List<IndexOperation> operationMetadata
   ) throws Exception {
-    var response = client.bulk(builder -> builder
-        .timeout(Time.of(time -> time.time(bulkTimeout)))
-        .operations(operations));
+    var response = client.bulk(bulkRequest(operations));
 
     var claims = operationMetadata.stream()
         .map(IndexOperation::claim)

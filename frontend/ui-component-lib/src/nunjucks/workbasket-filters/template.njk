@@ -1,0 +1,67 @@
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/select/macro.njk" import govukSelect %}
+{% from "govuk/components/radios/macro.njk" import govukRadios %}
+
+<section class="hmcts-ui-workbasket-filters" aria-labelledby="{{ params.headingId }}">
+  <div class="hmcts-ui-workbasket-filters__toggle">
+    <span class="hmcts-ui-workbasket-filters__hide"{% if not params.visible %} hidden{% endif %}>
+      {{ govukButton({
+        text: params.hideButton.text,
+        classes: params.hideButton.classes,
+        type: params.hideButton.type,
+        attributes: params.hideButton.attributes
+      }) }}
+    </span>
+    <span class="hmcts-ui-workbasket-filters__show"{% if params.visible %} hidden{% endif %}>
+      {{ govukButton({
+        text: params.showButton.text,
+        classes: params.showButton.classes,
+        type: params.showButton.type,
+        attributes: params.showButton.attributes
+      }) }}
+    </span>
+  </div>
+
+  <div
+    class="hmcts-ui-workbasket-filters__panel"
+    id="{{ params.panelId }}"
+    {% if not params.visible %}hidden{% endif %}
+  >
+    <form
+      class="hmcts-ui-workbasket-filters__form"
+      method="{{ params.form.method }}"
+      action="{{ params.form.action }}"
+    >
+      <div class="hmcts-ui-workbasket-filters__header">
+        <h2 class="govuk-heading-m" id="{{ params.headingId }}">{{ params.heading }}</h2>
+        <div class="govuk-button-group hmcts-ui-workbasket-filters__actions">
+          {{ govukButton({
+            text: params.applyButton.text
+          }) }}
+          {{ govukButton({
+            text: params.resetButton.text,
+            classes: params.resetButton.classes,
+            type: params.resetButton.type
+          }) }}
+        </div>
+      </div>
+
+      {% for field in params.fields %}
+        {% if field.kind == 'select' %}
+          {{ govukSelect(field.select) }}
+        {% elif field.kind == 'radios' %}
+          {{ govukRadios(field.radios) }}
+        {% endif %}
+      {% endfor %}
+
+      {% if params.showBackToTop %}
+        <div class="hmcts-ui-workbasket-filters__footer">
+          {{ govukButton({
+            text: params.backToTop.text,
+            href: params.backToTop.href
+          }) }}
+        </div>
+      {% endif %}
+    </form>
+  </div>
+</section>

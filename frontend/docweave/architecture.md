@@ -119,7 +119,10 @@ Generated documents obey these invariants:
 
 - Managed IDs are globally unique.
 - An existing managed ID retains its node type and managed parent.
-- Existing managed siblings retain their relative order.
+- Existing managed siblings retain their relative order, except under the
+  document root, managed lists and managed list items. Reconciliation moves a
+  generated clause to its new place with the reader's content that follows it,
+  and a list item's facts take their order from its new wording.
 - Only the document root, managed lists and managed list items may gain or lose
   direct managed children.
 - The managed descendants of an existing non-container are structurally stable;

@@ -1,2 +1,4 @@
 dist/
+demo/public/
 node_modules/
+coverage/

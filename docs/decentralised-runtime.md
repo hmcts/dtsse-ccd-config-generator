@@ -98,6 +98,30 @@ return SubmitResponse.<State>builder()
 `EventMetadata` is consumed by the decentralised runtime when it writes `ccd.case_event`. It is SDK-internal metadata and
 is not included in the callback response JSON returned to CCD.
 
+### Reading event history
+
+Services can look up a case's events by injecting `CaseEventHistory` (in
+`sdk/decentralised-runtime`). Use it rather than querying `ccd.case_event`, whose schema is internal to the SDK.
+
+```java
+@Autowired
+private CaseEventHistory caseEventHistory;
+
+// Every event on the case, most recent first
+List<CaseHistoryEvent> history = caseEventHistory.eventMetadata(caseReference);
+
+// Only the given event types, most recent first. No ids gives no events.
+List<CaseHistoryEvent> notes = caseEventHistory.eventMetadata(caseReference, List.of("caseworker-add-note"));
+```
+
+Each `CaseHistoryEvent` carries the event's id, event id and name, the resulting state, its summary and description, when
+it was recorded (an `Instant`) and the user it is attributed to, including any proxy. Only event metadata is read: the case data
+stored with each event is never loaded, so lookups stay cheap however long the history is.
+
+This is a system-level API: every event is returned with no access checks, unlike CCD's History, which filters events by
+the user's security classification. A service that shows these events to users is responsible for authorising what each
+user may see.
+
 ### Optimistic locking of legacy JSON blobs
 
 The SDK implements optimistic locking on the legacy JSON blob in `ccd.case_data` via the `version` column.
@@ -267,7 +291,19 @@ Supplementary data operations are implemented and persisted in the `ccd.case_dat
 
 ## Message publishing to Azure Service Bus
 
-A transactional outbox-based `message_queue_candidates` table is maintained and written to based on your CCD definition, mirroring CCD's implementation.
+Messaging is on by default: each event is written to the transactional outbox table, `message_queue_candidates`, based on your CCD definition, mirroring CCD's implementation.
+
+The definition comes from the snapshots in `build/cftlib/definition-snapshots`, which deployed services must ship in their image. With messaging on, the application fails to start if there are no snapshots, and an event whose case type has no snapshot fails and rolls back rather than committing without its message.
+
+A service that does not publish CCD messages must turn messaging off:
+
+```yaml
+ccd:
+  messaging:
+    enabled: false
+```
+
+The startup check is skipped for `generateCCDConfig`, cftlib tasks and Gradle `Test` tasks, which start the application before snapshots are written. The SDK plugin does this by setting `ccd.messaging.require-snapshots-on-startup` to false for those tasks.
 
 The SDK's `ccd-servicebus-support` module provides:
 
@@ -286,6 +322,8 @@ dependencies {
 This replaces the deprecated `ccd.caseEventServiceBus` flag.
 
 The validator runs during application boot and fails the service fast if the topic does not exist or the supplied credentials lack `Send` rights.
+
+Messages that are late being published are reported by [queue monitoring](queue-monitoring.md).
 
 ## External events
 

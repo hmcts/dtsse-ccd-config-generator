@@ -29,7 +29,8 @@ final class BuiltInConverters {
   }
 
   /**
-   * PDFs are copied unchanged; {@link DocumentConverter} checks the copy like any output.
+   * PDFs are copied; {@link DocumentConverter} checks the copy like any output, and saves a
+   * restricted one again without its encryption.
    */
   static final class Pdf implements PdfConverter, PrintsDirectly {
     @Override

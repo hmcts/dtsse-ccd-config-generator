@@ -30,7 +30,7 @@ function cloneMenuConfig(menuConfig: HeaderMenuConfig): HeaderMenuConfig {
   );
 }
 
-function mergeMenuConfigs(
+export function mergeMenuConfigs(
   baseConfig: HeaderMenuConfig,
   overlayConfig: HeaderMenuConfig
 ): HeaderMenuConfig {
@@ -42,18 +42,21 @@ function mergeMenuConfigs(
       continue;
     }
 
+    const existingItems = mergedConfig[rolePattern];
+
     for (const overlayItem of overlayItems) {
-      const baseItem = mergedConfig[rolePattern]?.find(
-        (item) => item.text === overlayItem.text && Array.isArray(item.roles)
+      const baseItem = existingItems.find(
+        (item): item is HeaderMenuItem & { roles: string[] } =>
+          item.text === overlayItem.text && Array.isArray(item.roles)
       );
 
       if (!baseItem) {
-        mergedConfig[rolePattern]?.push({ ...overlayItem });
+        existingItems.push({ ...overlayItem });
         continue;
       }
 
       const mergedRoles = new Set([
-        ...(baseItem.roles ?? []),
+        ...baseItem.roles,
         ...(overlayItem.roles ?? [])
       ]);
       baseItem.roles = [...mergedRoles];

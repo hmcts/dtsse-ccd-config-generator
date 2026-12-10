@@ -50,7 +50,7 @@ jobs:
       - name: Set up Node.js 20
         uses: actions/setup-node@v7
         with:
-          node-version: 26
+          node-version: 26.15.0
           cache: npm
           cache-dependency-path: frontend/ui-component-lib/package-lock.json
 

@@ -1,0 +1,35 @@
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+{% from "govuk/components/pagination/macro.njk" import govukPagination %}
+{% from "govuk/components/table/macro.njk" import govukTable %}
+{% from "workbasket-filters/macro.njk" import hmctsUiWorkbasketFilters %}
+
+{#
+  Design System layout: one-third filters + two-thirds results.
+  https://design-system.service.gov.uk/styles/layout/
+#}
+<div class="hmcts-ui-filters-results-page">
+  <h1 class="govuk-heading-xl">{{ params.heading }}</h1>
+
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-one-third">
+      {{ hmctsUiWorkbasketFilters(params.filters) }}
+    </div>
+    <div class="govuk-grid-column-two-thirds">
+      {% set hasResults = params.resultsTable and params.resultsTable.rows and params.resultsTable.rows.length > 0 %}
+
+      {% if hasResults %}
+        {% if params.resultsSummary %}
+          <p class="govuk-body hmcts-ui-filters-results-page__summary">{{ params.resultsSummary }}</p>
+        {% endif %}
+
+        {{ govukTable(params.resultsTable) }}
+
+        {% if params.pagination %}
+          {{ govukPagination(params.pagination) }}
+        {% endif %}
+      {% elif params.notificationBanner %}
+        {{ govukNotificationBanner(params.notificationBanner) }}
+      {% endif %}
+    </div>
+  </div>
+</div>

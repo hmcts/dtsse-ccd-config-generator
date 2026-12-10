@@ -24,9 +24,15 @@ import org.gradle.api.tasks.JavaExec;
 import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.SourceSetContainer;
 import org.gradle.api.tasks.compile.JavaCompile;
+import org.gradle.api.tasks.testing.Test;
 import org.gradle.jvm.toolchain.JavaLanguageVersion;
 
 public class CcdSdkPlugin implements Plugin<Project> {
+  // Must match the version ccd-runtime-indexing is compiled against: minor releases of the client are not
+  // binary compatible.
+  private static final String ELASTICSEARCH_CLIENT_VERSION = "9.4.5";
+
+  static final String SNAPSHOT_CHECK_ENV = "CCD_MESSAGING_REQUIRESNAPSHOTSONSTARTUP";
 
   public void apply(Project project) {
     project.getPlugins().apply(JavaPlugin.class);
@@ -39,6 +45,8 @@ public class CcdSdkPlugin implements Plugin<Project> {
     JavaExec generate = project.getTasks().create("generateCCDConfig", JavaExec.class);
     generate.setGroup("CCD tasks");
     generate.getMainClass().set("uk.gov.hmcts.ccd.sdk.Main");
+    // Generation starts the application before any definition snapshots exist.
+    generate.getEnvironment().put(SNAPSHOT_CHECK_ENV, "false");
 
     Configuration configGeneration = project.getConfigurations().maybeCreate("configGeneration");
     configGeneration.setCanBeConsumed(false);
@@ -116,8 +124,12 @@ public class CcdSdkPlugin implements Plugin<Project> {
         project.getTasks().withType(JavaExec.class).configureEach(t -> {
           if (t.getTaskIdentity().type.getName().equals("uk.gov.hmcts.rse.CftlibExec")) {
             t.getEnvironment().put("CCD_SDK_DECENTRALISED", "true");
+            // cftlib writes the definition snapshots after the application starts.
+            t.getEnvironment().put(SNAPSHOT_CHECK_ENV, "false");
           }
         });
+        project.getTasks().withType(Test.class).configureEach(t ->
+            t.getEnvironment().put(SNAPSHOT_CHECK_ENV, "false"));
       }
 
       if (config.caseEventServiceBus) {
@@ -273,7 +285,7 @@ public class CcdSdkPlugin implements Plugin<Project> {
   private void addElasticsearchClientDependency(Project project) {
     ExternalModuleDependency dependency = (ExternalModuleDependency) project.getDependencies()
         .create("co.elastic.clients:elasticsearch-java");
-    dependency.version(version -> version.strictly("[9, 10)"));
+    dependency.version(version -> version.strictly(ELASTICSEARCH_CLIENT_VERSION));
     project.getDependencies().add("implementation", dependency);
   }
 
