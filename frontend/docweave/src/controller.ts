@@ -270,7 +270,7 @@ export function createDocEditorController(
         ? {
           docChanged: transaction.docChanged,
           changedFacts: changedFacts(generatedDocument, target),
-          ...(resetError === undefined ? {} : { resetError }),
+          resetError,
         }
         : undefined;
       const snapshotChanged = transaction.docChanged ||

@@ -246,23 +246,27 @@ migrations of its own.
 | A clause added | It goes after the generated clause before it and the reader's content that follows that clause. |
 | A clause removed | It goes with any of the reader's content inside it. A removed top-level list takes the reader's clauses in it too. |
 | Clauses reordered within the document or a list | Each moves with the reader's content that follows it. |
-| A nested list added to or removed from a clause | The reader's subclauses of that clause are kept. |
+| A nested list added to or removed from a clause | The reader's subclauses of that clause are kept. Bullets the reader gave it become a clause of their own after it when a numbered list arrives. |
 | A clause's ID changed | Treated as one clause removed and another added, so the reader's edits to it are lost. Change an ID to start a clause afresh on purpose. |
 
 ### Not supported: the reader's document starts again
 
 A clause that keeps its ID but moves to another parent, such as from one list to
-another or into or out of a nested list, cannot be reconciled. Nor can a render
+another or into or out of a nested list, cannot be reconciled. Renaming a list
+moves every clause in it to a new parent, so it does the same. Nor can a render
 that fails for any other reason. The render then replaces the reader's document
-with the generated one, losing all of the reader's edits. The controller's
-`onRender` change carries the error as `resetError`, and `createDocEditor` calls
-`onReset` with it and announces that the edits could not be kept. Give a moved
+with the generated one, losing all of the reader's edits. `createDocEditor`
+calls `onReset` with the error, mounted or headless, and a mounted editor
+announces that the edits could not be kept. The new document is reported to
+`onChange`, and the render is not undoable, so a host that saves on change
+overwrites the saved edits: log what `onReset` is given, as a reconciliation bug
+also shows up there. Give a moved
 clause a new ID to lose only the edits to that clause.
 
 ### Not supported: errors
 
-- A generated document that is invalid, such as one with duplicate IDs, makes
-  `render` throw. That is a bug in the application, for its tests to find.
+- An invalid generated document, such as one with duplicate IDs, makes
+  `buildDoc` or `render` throw. That is a bug in the application, for its tests to find.
 - A snapshot Docweave cannot read makes `parseSnapshot`, `renderHtml` and
   `describeChanges` throw an `InvalidSnapshotError`, and `createDocEditor` with
   a `field` reports it to `onError`. That includes a snapshot of another
@@ -274,7 +278,7 @@ clause a new ID to lose only the edits to that clause.
 
 Behaviour tests that build documents afresh do not exercise any of this. Keep
 snapshots saved by the previous release as test fixtures, and check that the
-new build renders each one without a `resetError`.
+new build renders each one without calling `onReset`.
 
 ## Template search
 

@@ -147,6 +147,22 @@ describe("createDocEditor's field", () => {
     assert.deepEqual(JSON.parse(textarea.value), json(controller.getSnapshot()));
   });
 
+  it("tells a headless host when a saved draft cannot keep the reader's edits", () => {
+    const lists = (listId: string) => buildDoc((doc) => {
+      doc.orderedList(listId, (list) => list.item("pay", "Pay the rent."));
+    });
+    const saved = createDocEditor();
+    saved.render(lists("clauses"));
+    const resets: unknown[] = [];
+    const controller = createDocEditor({ initialSnapshot: saved.getSnapshot(), onReset: (error) => resets.push(error) });
+
+    controller.render(lists("orders"));
+
+    assert.equal(resets.length, 1);
+    assert.match(String(resets[0]), /changed parent: item:pay/);
+    assert.equal(renderText(controller.getSnapshot()), "Pay the rent.");
+  });
+
   it("keeps the saved document when given an initialSnapshot it refuses", () => {
     const saved = JSON.stringify(generatedOrder());
     const textarea = field(saved);

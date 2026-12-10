@@ -199,8 +199,12 @@ export function createDocEditor(
     throw new Error("Templates require an editor mount");
   }
   const { initialSnapshot, onChange } = bindField(options);
+  const reportReset = (change: RenderChange): void => {
+    if (change.resetError !== undefined) options.onReset?.(change.resetError);
+  };
   if (options.mount === undefined) {
-    return createDocEditorController({ initialSnapshot, onChange }).controller;
+    return createDocEditorController({ initialSnapshot, onChange, onRender: reportReset })
+      .controller;
   }
 
   const ownerDocument = typeof options.mount === "string"
@@ -272,9 +276,7 @@ export function createDocEditor(
       return transaction;
     },
     onRender(change) {
-      if (change.resetError !== undefined) {
-        options.onReset?.(change.resetError);
-      }
+      reportReset(change);
       const message = describeRenderChange(
         options.label ?? DEFAULT_LABEL,
         change,
