@@ -141,6 +141,38 @@ class CaseSubmissionServiceTest {
   }
 
   @Test
+  void leavesTheContextSavedWithTheEventWhenTheSubmittedCallbackDoesNotChangeIt() {
+    RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
+    String context = Base64.getEncoder().encodeToString("{\"client_context\":{}}".getBytes());
+    DecentralisedCaseEvent event = event();
+    Event<?, ?, ?> eventConfig = mock(Event.class);
+    doReturn(eventConfig).when(resolvedConfigRegistry).getRequiredEvent("TestCase", "submit");
+    when(eventConfig.hasSubmitHandler()).thenReturn(false);
+    when(eventConfig.isConcurrent()).thenReturn(true);
+    when(idam.retrieveUser("raw-token")).thenReturn(user());
+    when(legacyHandler.apply(eq(event), any())).thenAnswer(invocation -> {
+      // About-to-submit returns a context before the event commits, and the submitted callback returns none.
+      ClientContextPassthrough.returned(context);
+      return new CaseSubmissionHandler.CaseSubmissionHandlerResult(
+          Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+          () -> SubmitResponse.builder().build()
+      );
+    });
+    when(transactionCoordinator.execute(eq(123456789L), eq(IDEMPOTENCY_KEY), any(), any()))
+        .thenAnswer(invocation -> CaseEventTransactionCoordinator.TransactionResult.created(
+            42L,
+            savedCaseDetails(),
+            invocation
+                .<Supplier<CaseEventTransactionCoordinator.CaseEventWrite<Supplier<SubmitResponse<?>>>>>getArgument(3)
+                .get().result()
+        ));
+
+    service.submit(event, "raw-token", IDEMPOTENCY_KEY);
+
+    verify(caseDataRepository, never()).saveClientContext(anyLong(), any());
+  }
+
+  @Test
   void replayReturnsTheClientContextTheSubmissionReturned() {
     RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
     Event<?, ?, ?> eventConfig = mock(Event.class);

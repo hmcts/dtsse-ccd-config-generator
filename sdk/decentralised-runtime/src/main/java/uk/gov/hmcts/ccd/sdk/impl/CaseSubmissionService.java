@@ -66,9 +66,12 @@ public class CaseSubmissionService {
       }
 
       var created = transactionResult.created().orElseThrow();
+      // The transaction saved the context as it stood before the submitted callback.
+      var savedWithEvent = ClientContextPassthrough.returned();
       var response = buildSuccessResponse(new SubmissionOutcome(created.savedCase(), created.result()));
-      // The submitted callback has run, so the context is final. Keep it for a replay of this submission.
+      // The submitted callback has run, so the context is final. Keep it for a replay if the callback changed it.
       ClientContextPassthrough.returned()
+          .filter(clientContext -> !savedWithEvent.equals(Optional.of(clientContext)))
           .ifPresent(clientContext -> saveClientContext(transactionResult.eventId(), clientContext));
       return response;
 
@@ -121,7 +124,8 @@ public class CaseSubmissionService {
     try {
       caseDataRepository.saveClientContext(eventId, clientContext);
     } catch (RuntimeException e) {
-      // The event is committed; failing now would only make CCD retry it. A replay then returns no context.
+      // The event is committed; failing now would only make CCD retry it. A replay then returns the context as it
+      // stood before the submitted callback.
       log.error("Could not save the Client-Context of case event {}", eventId, e);
     }
   }

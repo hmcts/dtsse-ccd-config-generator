@@ -232,7 +232,10 @@ carries it as data-store does for centralised callbacks:
   is ignored. A merged context is sent on base64-encoded, as data-store sends it.
 * The submit response carries the merged context back for data-store to merge and return to the frontend. If no
   callback returned one, no header is sent.
-* The final context is saved with the event, so an idempotent replay of the submission returns the same context.
+* The context is saved with the event, so an idempotent replay of the submission returns the same context. The
+  submitted callback runs after the event commits, so the context is saved first as the earlier callbacks left it, in
+  the event's transaction, and again if the submitted callback changes it. A replay that arrives while the submitted
+  callback is still running returns the context as it stood before that callback.
 
 This needs data-store to forward and merge the header for decentralised submissions
 ([hmcts/ccd-data-store-api#3077](https://github.com/hmcts/ccd-data-store-api/pull/3077)).

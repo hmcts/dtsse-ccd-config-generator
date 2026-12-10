@@ -9,6 +9,8 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -33,6 +35,11 @@ public abstract class BaseJsonLegacyController {
   public static final String EXTERNAL_CONFIRMATION_HEADER = "# JSON legacy external submitted";
   public static final String EXTERNAL_CONFIRMATION_BODY = "hello from external endpoint";
   public static final String CLIENT_CONTEXT_NOTE = "json-legacy-client-context";
+  // As CLIENT_CONTEXT_NOTE, but the submitted callback waits for releaseSubmitted, then returns a context of its own.
+  public static final String HELD_SUBMITTED_NOTE = "json-legacy-held-submitted";
+  public static final String SUBMITTED_CLIENT_CONTEXT = "{\"submitted_ran\":true}";
+  public static volatile CountDownLatch submittedStarted = new CountDownLatch(1);
+  public static volatile CountDownLatch releaseSubmitted = new CountDownLatch(0);
   public static final String RETURNED_CLIENT_CONTEXT = Base64.getEncoder().encodeToString(
       "{\"client_context\":{\"user_task\":{\"complete_task\":true}}}".getBytes(StandardCharsets.UTF_8));
   public static volatile String aboutToSubmitClientContext;
@@ -78,7 +85,7 @@ public abstract class BaseJsonLegacyController {
     aboutToSubmitSawAuthorisation = authorisation != null && !authorisation.isBlank();
     aboutToSubmitSawServiceAuthorisation = serviceAuthorisation != null && !serviceAuthorisation.isBlank();
     String override = "json-legacy-empty-override".equals(data.get("note")) ? "" : null;
-    if (CLIENT_CONTEXT_NOTE.equals(data.get("note"))) {
+    if (CLIENT_CONTEXT_NOTE.equals(data.get("note")) || HELD_SUBMITTED_NOTE.equals(data.get("note"))) {
       // As a service asks ExUI to complete a WA task, in brackets as CCD tolerates.
       return ResponseEntity.ok()
           .header("Client-Context", "[" + RETURNED_CLIENT_CONTEXT + "]")
@@ -146,10 +153,10 @@ public abstract class BaseJsonLegacyController {
   }
 
   @PostMapping("/submitted")
-  public Map<String, Object> submitted(
+  public ResponseEntity<Map<String, Object>> submitted(
       @RequestHeader(value = "Client-Context", required = false) String clientContext,
       @RequestBody Map<String, Object> request
-  ) {
+  ) throws InterruptedException {
     int attempt = ++submittedAttempts;
     submittedClientContext = clientContext;
     Map<String, Object> data = caseData(request);
@@ -158,10 +165,19 @@ public abstract class BaseJsonLegacyController {
     }
 
     submittedSawCommittedData = storedDataContainsMarker(caseReference(request));
-    return Map.of(
+    Map<String, Object> confirmation = Map.of(
         "confirmation_header", CONFIRMATION_HEADER,
         "confirmation_body", CONFIRMATION_BODY
     );
+    if (HELD_SUBMITTED_NOTE.equals(data.get("note"))) {
+      submittedStarted.countDown();
+      if (!releaseSubmitted.await(30, TimeUnit.SECONDS)) {
+        throw new IllegalStateException("submitted callback was never released");
+      }
+      // Plain JSON, which data-store also accepts.
+      return ResponseEntity.ok().header("Client-Context", SUBMITTED_CLIENT_CONTEXT).body(confirmation);
+    }
+    return ResponseEntity.ok(confirmation);
   }
 
   private Map<String, Object> aboutToSubmitResponse(Map<String, Object> data, List<String> errors) {
@@ -199,6 +215,8 @@ public abstract class BaseJsonLegacyController {
     aboutToSubmitSawAuthorisation = false;
     aboutToSubmitSawServiceAuthorisation = false;
     submittedSawCommittedData = false;
+    submittedStarted = new CountDownLatch(1);
+    releaseSubmitted = new CountDownLatch(0);
     externalSubmittedSawAuthorisation = false;
     externalSubmittedSawServiceAuthorisation = false;
   }
