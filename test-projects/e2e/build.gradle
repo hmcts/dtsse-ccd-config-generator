@@ -190,6 +190,8 @@ tasks.withType(Test).configureEach {
 test {
   dependsOn tasks.named('generateJsonLegacyDefinitions')
   failFast = true
+  // These tests run without definition snapshots; cftlibTest covers messaging.
+  environment 'CCD_MESSAGING_ENABLED', 'false'
 }
 
 tasks.named('check') {

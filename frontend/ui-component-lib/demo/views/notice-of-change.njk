@@ -1,0 +1,7 @@
+{% extends "layout.njk" %}
+
+{% from "notice-of-change/macro.njk" import hmctsUiNoticeOfChange %}
+
+{% block content %}
+  {{ hmctsUiNoticeOfChange(noticeOfChangeModel) }}
+{% endblock %}

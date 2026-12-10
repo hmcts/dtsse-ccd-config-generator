@@ -15,6 +15,7 @@ import uk.gov.hmcts.ccd.sdk.doctoolkit.cdam.JdbcCaseLocator;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.docmosis.DocmosisConnection;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.docmosis.DocmosisRenderService;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.docmosis.HttpDocmosisRenderService;
+import uk.gov.hmcts.ccd.sdk.doctoolkit.jobs.DocJobQueueProbe;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.ccd.document.am.feign.CaseDocumentClientApi;
 import uk.gov.hmcts.reform.idam.client.IdamClient;
@@ -33,6 +34,13 @@ import uk.gov.hmcts.reform.idam.client.IdamClient;
 @AutoConfiguration
 @EnableConfigurationProperties(DocToolkitProperties.class)
 public class DocToolkitAutoConfiguration {
+
+  // Wherever the toolkit is, whether or not this instance has document jobs on, so every instance of the service checks
+  // the same queues. The table is always created with the toolkit's migrations.
+  @Bean
+  public DocJobQueueProbe docJobQueueProbe() {
+    return new DocJobQueueProbe();
+  }
 
   @Bean
   @ConditionalOnMissingBean

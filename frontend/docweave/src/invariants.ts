@@ -105,7 +105,13 @@ export function assertValidGeneratedDocumentTransition(
   }
 
   for (const [parentId, previousChildren] of previous.childrenByParent) {
-    if (parentId !== null && !target.nodes.has(parentId)) continue;
+    // Reconciliation adds, removes and moves the clauses of the document and
+    // of its lists, and the nested list of a clause.
+    if (parentId === null) continue;
+    const previousParent = previous.nodes.get(parentId)!.node;
+    if (!target.nodes.has(parentId) || isManagedContainer(previousParent)) {
+      continue;
+    }
 
     const targetChildren = target.childrenByParent.get(parentId) ?? [];
     const previousChildSet = new Set(previousChildren);
@@ -118,18 +124,12 @@ export function assertValidGeneratedDocumentTransition(
     );
 
     if (!sameValues(retainedPreviousChildren, retainedTargetChildren)) {
-      const parentDescription = parentId ?? "document root";
       throw new Error(
-        `Managed children changed relative order under: ${parentDescription}`,
+        `Managed children changed relative order under: ${parentId}`,
       );
     }
 
-    if (sameValues(previousChildren, targetChildren)) continue;
-
-    if (parentId === null) continue;
-
-    const previousParent = previous.nodes.get(parentId)?.node;
-    if (previousParent && !isManagedContainer(previousParent)) {
+    if (!sameValues(previousChildren, targetChildren)) {
       throw new Error(
         `Managed children added or removed under non-container: ${parentId}`,
       );

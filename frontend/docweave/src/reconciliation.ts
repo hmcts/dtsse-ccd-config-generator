@@ -326,6 +326,38 @@ function reconcileModified(
   );
 }
 
+/**
+ * Puts the generated nodes into the order the render gives them. The reader's
+ * content that follows a generated node moves with it, as it stays with it
+ * when a node is added, and the reader's content ahead of them all stays put.
+ */
+function reorderManagedChildren(
+  transaction: Transaction,
+  parentPosition: number | null,
+  targetParent: ProseMirrorNode,
+): void {
+  const order = managedChildren(targetParent).map((child) => child.id);
+  const parent = parentPosition === null
+    ? transaction.doc
+    : transaction.doc.nodeAt(parentPosition)!;
+  const live = managedChildren(parent).map((child) => child.id);
+  if (order.every((id, index) => id === live[index])) return;
+
+  // Past the reader's content ahead of them all.
+  let position = afterReaderContent(transaction, contentPosition(parentPosition));
+  for (const id of order) {
+    const node = requireManagedNode(transaction, id);
+    const from = node.position;
+    const to = afterReaderContent(transaction, from + node.node.nodeSize);
+    if (from !== position) {
+      const content = transaction.doc.slice(from, to).content;
+      transaction.delete(from, to);
+      transaction.insert(position, content);
+    }
+    position += to - from;
+  }
+}
+
 function reconcileParent(
   transaction: Transaction,
   parentPosition: number | null,
@@ -375,6 +407,10 @@ function reconcileParent(
         break;
       }
     }
+  }
+
+  if (targetParent.type.name === "doc" || isList(targetParent)) {
+    reorderManagedChildren(transaction, parentPosition, targetParent);
   }
 }
 

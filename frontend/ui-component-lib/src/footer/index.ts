@@ -1,7 +1,8 @@
 export { buildFooterModel } from './model.js';
 export type {
   FooterContext,
-  FooterModel,
-  FooterNavigation,
-  FooterNavigationItem
+  FooterMeta,
+  FooterMetaItem,
+  FooterMetaItemAttributes,
+  FooterModel
 } from './types.js';

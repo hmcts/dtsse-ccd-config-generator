@@ -1,0 +1,43 @@
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/date-input/macro.njk" import govukDateInput %}
+{% from "govuk/components/details/macro.njk" import govukDetails %}
+{% from "govuk/components/input/macro.njk" import govukInput %}
+{% from "govuk/components/select/macro.njk" import govukSelect %}
+
+{#
+  Design System layout: two-thirds column for the search form.
+  https://design-system.service.gov.uk/styles/layout/
+#}
+<div class="hmcts-ui-search-cases">
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <h1 class="govuk-heading-xl">{{ params.heading }}</h1>
+
+      {{ govukDetails(params.details) }}
+
+      <p class="govuk-body">{{ params.intro }}</p>
+
+      <form
+        class="hmcts-ui-search-cases__form"
+        method="{{ params.form.method }}"
+        action="{{ params.form.action }}"
+      >
+        {{ govukInput(params.caseReference) }}
+        {{ govukInput(params.otherReference) }}
+        {{ govukInput(params.name) }}
+        {{ govukInput(params.addressLine1) }}
+        {{ govukInput(params.postcode) }}
+        {{ govukInput(params.email) }}
+        {{ govukDateInput(params.dateOfBirth) }}
+        {{ govukDateInput(params.dateOfDeath) }}
+        {{ govukSelect(params.services) }}
+
+        {{ govukButton({
+          text: params.searchButton.text,
+          type: params.searchButton.type,
+          attributes: params.searchButton.attributes
+        }) }}
+      </form>
+    </div>
+  </div>
+</div>

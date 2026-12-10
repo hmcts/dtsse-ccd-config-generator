@@ -8,8 +8,8 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -84,6 +84,11 @@ class AuditEventService {
       "ce.data",
       "and ce.id = :eventId"
   );
+  // Metadata only, like LOAD_HISTORY_SQL: CaseEventHistory promises never to load each event's case data.
+  private static final String LOAD_HISTORY_OF_EVENT_TYPES_SQL = LOAD_HISTORY_SQL_TEMPLATE.formatted(
+      "'{}'::jsonb",
+      "and ce.event_id in (:eventTypeIds)"
+  );
 
   private final NamedParameterJdbcTemplate ndb;
   private final ObjectMapper defaultMapper;
@@ -106,6 +111,14 @@ class AuditEventService {
 
   public List<DecentralisedAuditEvent> loadHistory(long caseRef) {
     return ndb.query(LOAD_HISTORY_SQL, Map.of("caseRef", caseRef), this::mapAuditEvent);
+  }
+
+  public List<DecentralisedAuditEvent> loadHistory(long caseRef, Collection<String> eventTypeIds) {
+    return ndb.query(
+        LOAD_HISTORY_OF_EVENT_TYPES_SQL,
+        Map.of("caseRef", caseRef, "eventTypeIds", eventTypeIds),
+        this::mapAuditEvent
+    );
   }
 
   public DecentralisedAuditEvent loadHistoryEvent(long caseRef, long eventId) {
@@ -321,7 +334,8 @@ class AuditEventService {
     auditEvent.setCaseTypeVersion(rs.getInt("case_type_version"));
     auditEvent.setStateId(rs.getString("state_id"));
     auditEvent.setStateName(rs.getString("state_name"));
-    auditEvent.setCreatedDate(rs.getTimestamp("created_date").toLocalDateTime());
+    // Read as stored: going through Timestamp applies the JVM's time zone and shifts times in a DST gap
+    auditEvent.setCreatedDate(rs.getObject("created_date", LocalDateTime.class));
     auditEvent.setProxiedBy(rs.getString("proxied_by"));
     auditEvent.setProxiedByFirstName(rs.getString("proxied_by_first_name"));
     auditEvent.setProxiedByLastName(rs.getString("proxied_by_last_name"));
@@ -352,9 +366,7 @@ class AuditEventService {
   }
 
   private InsertedAuditEvent mapInsertedAuditEvent(ResultSet rs, int rowNum) throws SQLException {
-    Timestamp created = rs.getTimestamp("created_date");
-    LocalDateTime createdDate = created.toLocalDateTime();
-    return new InsertedAuditEvent(rs.getLong("id"), createdDate);
+    return new InsertedAuditEvent(rs.getLong("id"), rs.getObject("created_date", LocalDateTime.class));
   }
 
   private record InsertedAuditEvent(long id, LocalDateTime createdDate) {}

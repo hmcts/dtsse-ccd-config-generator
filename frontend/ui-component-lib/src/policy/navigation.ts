@@ -1,4 +1,5 @@
-import type { HeaderMenuItem } from './types.js';
+import { resolveUrl } from '../urls.js';
+import type { HeaderMenuItem, HeaderNavItem } from './types.js';
 
 export function splitNavItems(items: HeaderMenuItem[]): {
   leftItems: HeaderMenuItem[];
@@ -19,6 +20,22 @@ export function filterNavItems(
     const excludesRole = matchesExcludedRoles(item, roles);
 
     return includesRole && excludesRole;
+  });
+}
+
+export function resolveNavItems(
+  items: HeaderMenuItem[],
+  xuiBaseUrl: string
+): HeaderNavItem[] {
+  return items.map((item) => {
+    if (!item.href) {
+      throw new Error(`Header menu item "${item.text}" must have an href.`);
+    }
+
+    return {
+      text: item.text,
+      href: resolveUrl(xuiBaseUrl, item.href)
+    };
   });
 }
 

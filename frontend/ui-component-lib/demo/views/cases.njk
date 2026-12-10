@@ -1,0 +1,8 @@
+{% extends "layout.njk" %}
+
+{% from "filters-results-page/macro.njk" import hmctsUiFiltersResultsPage %}
+
+{% block content %}
+  {{ hmctsUiFiltersResultsPage(pageModel) }}
+  {% include "partials/workbasket-filters-toggle.njk" %}
+{% endblock %}

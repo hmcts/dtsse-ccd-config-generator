@@ -1,97 +1,78 @@
-<hmcts-xui-header data-module="hmcts-xui-header">
-  <template shadowrootmode="open">
-    <link rel="stylesheet" href="{{ params.assetsPath }}/xui-header-shadow.css">
-    <header class="xui-header xui-header--{{ params.theme.key or 'default' }}">
-      <div class="xui-header__surface">
-        <a href="{{ params.skipLink.href }}" class="govuk-skip-link">
-          {{ params.skipLink.text }}
-        </a>
+{% from "govuk/components/skip-link/macro.njk" import govukSkipLink %}
+{% from "govuk/components/service-navigation/macro.njk" import govukServiceNavigation %}
+{% from "govuk/components/phase-banner/macro.njk" import govukPhaseBanner %}
+{% from "govuk/components/input/macro.njk" import govukInput %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
 
-        <div class="hmcts-header">
-          <div class="hmcts-header__container">
-            {% if params.theme.logo == "judicial" %}
-              <div class="judicial-header__logo">
-                <img
-                  class="img-responsive"
-                  alt=""
-                  src="{{ params.assetsPath }}/images/govuk-crest-jcm.png"
-                  width="83">
-              </div>
-              <div class="govuk-header__logo"></div>
-              <a class="hmcts-header__link" href="{{ params.title.href }}">
-                {{ params.title.text }}
-              </a>
-            {% elif params.theme.logo == "myhmcts" %}
-              <div class="govuk-header__logo">
-                <a href="{{ params.title.href }}" class="govuk-header__link govuk-header__link--homepage">
-                  <span class="govuk-header__logotype">
-                    <span class="govuk-header__logotype-text">MyHMCTS</span>
-                  </span>
-                </a>
-              </div>
-              <a class="hmcts-header__link" href="{{ params.title.href }}">
-                {{ params.title.text }}
-              </a>
-            {% else %}
-              <div class="hmcts-header__logo">
-                <a class="hmcts-header__link" href="{{ params.title.href }}">
-                  {{ params.title.text }}
-                </a>
-              </div>
-            {% endif %}
+{{ govukSkipLink({
+  text: params.skipLink.text,
+  href: params.skipLink.href
+}) }}
 
-            {% if params.accountNav.items.length %}
-              <div class="hmcts-header__content">
-                <nav class="hmcts-header__navigation" aria-label="{{ params.accountNav.label }}">
-                  <ul class="hmcts-header__navigation-list">
-                    {% for item in params.accountNav.items %}
-                      <li class="hmcts-header__navigation-item">
-                        <a class="hmcts-header__navigation-link" href="{{ item.href }}">
-                          {{ item.text }}
-                        </a>
-                      </li>
-                    {% endfor %}
-                  </ul>
-                </nav>
-              </div>
-            {% endif %}
-          </div>
-        </div>
+{% set caseReferenceSearchHtml %}
+  <form class="hmcts-xui-header__case-reference-search" method="{{ params.caseReferenceSearch.method }}" action="{{ params.caseReferenceSearch.action }}" role="search">
+    {{ govukInput({
+      id: params.caseReferenceSearch.input.id,
+      name: params.caseReferenceSearch.input.name,
+      label: {
+        text: params.caseReferenceSearch.input.label.text,
+        classes: "govuk-label--s"
+      },
+      classes: "govuk-input--width-10",
+      autocomplete: "off",
+      inputmode: "numeric",
+      spellcheck: false
+    }) }}
+    {{ govukButton({
+      text: params.caseReferenceSearch.button.text,
+      classes: params.caseReferenceSearch.button.classes
+    }) }}
+  </form>
+{% endset %}
 
-        {% if params.primaryNav.leftItems.length or params.primaryNav.rightItems.length %}
-          <div class="hmcts-primary-navigation transparent-background">
-            <div class="hmcts-primary-navigation__container">
-              {% if params.theme.logo != "none" %}
-                <div class="govuk-header__logo"></div>
-              {% endif %}
+{% set accountNavHtml %}
+  {% if params.accountNav.items.length %}
+    <nav class="hmcts-xui-header__account" aria-label="{{ params.accountNav.label }}">
+      <ul class="hmcts-xui-header__account-list">
+        {% for item in params.accountNav.items %}
+          <li class="hmcts-xui-header__account-item">
+            <a class="govuk-link govuk-link--inverse hmcts-xui-header__account-link" href="{{ item.href }}">
+              {{ item.text }}
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    </nav>
+  {% endif %}
+{% endset %}
 
-              <nav class="hmcts-primary-navigation__nav" aria-label="Primary navigation">
-                <ul class="hmcts-primary-navigation__list">
-                  {% for item in params.primaryNav.leftItems %}
-                    <li class="hmcts-primary-navigation__item">
-                      <a class="hmcts-primary-navigation__link" href="{{ item.href }}">
-                        {{ item.text }}
-                      </a>
-                    </li>
-                  {% endfor %}
-                </ul>
+{% set endSlotHtml %}
+  <div class="hmcts-xui-header__end">
+    {{ accountNavHtml | safe }}
+    {{ caseReferenceSearchHtml | safe }}
+  </div>
+{% endset %}
 
-                {% if params.primaryNav.rightItems.length %}
-                  <ul class="hmcts-primary-navigation__list hmcts-primary-navigation__list--right">
-                    {% for item in params.primaryNav.rightItems %}
-                      <li class="hmcts-primary-navigation__item">
-                        <a class="hmcts-primary-navigation__link" href="{{ item.href }}">
-                          {{ item.text }}
-                        </a>
-                      </li>
-                    {% endfor %}
-                  </ul>
-                {% endif %}
-              </nav>
-            </div>
-          </div>
-        {% endif %}
-      </div>
-    </header>
-  </template>
-</hmcts-xui-header>
+{#
+  Manage Cases-style chrome: service navigation only (no govukHeader / crown).
+  Inverse + overrides provide the black bar; end slot keeps Sign out (top-right)
+  and case-reference search (bottom-right) matching ExUI.
+  @see https://design-system.service.gov.uk/components/service-navigation/
+#}
+{{ govukServiceNavigation({
+  classes: "govuk-service-navigation--inverse hmcts-xui-header",
+  serviceName: params.serviceNavigation.serviceName,
+  serviceUrl: params.serviceNavigation.serviceUrl,
+  navigation: params.primaryNav.leftItems.concat(params.primaryNav.rightItems),
+  slots: {
+    end: {
+      html: endSlotHtml,
+      align: "inline"
+    }
+  }
+}) }}
+
+{{ govukPhaseBanner({
+  tag: params.phaseBanner.tag,
+  html: params.phaseBanner.html
+}) }}

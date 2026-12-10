@@ -1,0 +1,10 @@
+{% extends "layout.njk" %}
+
+{% from "create-case/macro.njk" import hmctsUiCreateCase %}
+
+{% block content %}
+  {{ hmctsUiCreateCase(createCaseModel) }}
+
+  {# Host snippet: load the packaged progressive-enhancement cascade module. #}
+  <script type="module" src="/assets/create-case-cascade.mjs"></script>
+{% endblock %}

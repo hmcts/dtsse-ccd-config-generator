@@ -1,0 +1,31 @@
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/select/macro.njk" import govukSelect %}
+
+<div class="hmcts-ui-create-case" data-module="hmcts-ui-create-case">
+  <h1 class="govuk-heading-l">{{ params.heading }}</h1>
+
+  <form
+    class="hmcts-ui-create-case__form"
+    method="{{ params.form.method }}"
+    action="{{ params.form.action }}"
+  >
+    {{ govukSelect(params.jurisdiction) }}
+    {{ govukSelect(params.caseType) }}
+    {{ govukSelect(params.event) }}
+
+    {{ govukButton({
+      text: params.startButton.text,
+      type: params.startButton.type,
+      disabled: params.startButton.disabled,
+      attributes: params.startButton.attributes
+    }) }}
+  </form>
+
+  {# Cascade maps for hosts / demo progressive enhancement (not rendered to users). #}
+  <script type="application/json" data-create-case-cascade>
+    {{- params.cascade | dump | safe -}}
+  </script>
+  <script type="application/json" data-create-case-placeholder>
+    {{- params.placeholderText | dump | safe -}}
+  </script>
+</div>

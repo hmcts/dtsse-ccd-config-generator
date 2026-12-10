@@ -1,6 +1,6 @@
 plugins {
     id 'hmcts.ccd.sdk' apply false
-    id 'com.github.hmcts.rse-cft-lib' version '0.19.2572' apply false
+    id 'com.github.hmcts.rse-cft-lib' version '0.19.2610' apply false
 }
 
 def cftlibFirst = providers.gradleProperty('cftlibFirst').isPresent()
@@ -75,9 +75,17 @@ tasks.register('verifySdkDependencies') {
         }
         assert !cftlibTasks.empty
         assert cftlibTasks.every { it.environment.CCD_SDK_DECENTRALISED == 'true' }
+        assert cftlibTasks.every { it.environment.CCD_MESSAGING_REQUIRESNAPSHOTSONSTARTUP == 'false' }
+        assert tasks.withType(Test).every { it.environment.CCD_MESSAGING_REQUIRESNAPSHOTSONSTARTUP == 'false' }
+        assert tasks.generateCCDConfig.environment.CCD_MESSAGING_REQUIRESNAPSHOTSONSTARTUP == 'false'
         def elasticsearch = configurations.implementation.dependencies.find {
             it.group == 'co.elastic.clients' && it.name == 'elasticsearch-java'
         }
-        assert elasticsearch.versionConstraint.strictVersion == '[9, 10)'
+        assert elasticsearch.versionConstraint.strictVersion == '9.4.5'
+        // Fails to resolve if the plugin and ccd-runtime-indexing ask for different client versions.
+        def resolvedClients = configurations.cftlibRuntimeClasspath.incoming.resolutionResult.allComponents
+            .collect { it.moduleVersion }
+            .findAll { it?.group == 'co.elastic.clients' && it.name == 'elasticsearch-java' }
+        assert resolvedClients*.version == ['9.4.5']
     }
 }

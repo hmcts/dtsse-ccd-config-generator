@@ -9,10 +9,6 @@ export function resolveTheme(
     return context.user.roles.some((role) => rolePattern.test(role));
   });
 
-  const fallbackTheme = DEFAULT_THEME_CONFIGS[DEFAULT_THEME_CONFIGS.length - 1];
-  if (!fallbackTheme) {
-    throw new Error('DEFAULT_THEME_CONFIGS must contain at least one theme');
-  }
-
-  return matchedTheme ?? fallbackTheme;
+  // DEFAULT_THEME_CONFIGS always ends with the `.+` fallback theme.
+  return matchedTheme ?? DEFAULT_THEME_CONFIGS.at(-1)!;
 }

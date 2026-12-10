@@ -73,6 +73,10 @@ def javaProjects = subprojects.findAll { it.name != 'ccd-sdk-bom' }
 
 configure(javaProjects) {
     apply plugin: 'java'
+    // SDK tests start the runtime without definition snapshots, as consumers' tests do under the SDK plugin.
+    tasks.withType(Test).configureEach {
+        environment 'CCD_MESSAGING_REQUIRESNAPSHOTSONSTARTUP', 'false'
+    }
     apply plugin: 'checkstyle'
     apply plugin: 'jacoco'
     apply plugin: 'io.freefair.lombok'

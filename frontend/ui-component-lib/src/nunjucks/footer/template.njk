@@ -1,25 +1,44 @@
-<footer class="ui-component-lib-footer govuk-footer" role="contentinfo">
-  <div class="govuk-width-container ">
-    <div class="govuk-footer__meta">
-      <div class="govuk-footer__meta-item govuk-footer__meta-item--grow">
-        <hr class="govuk-section-break govuk-section-break--l">
-        <ul class="hmcts-footer__list hmcts-footer__list--inline">
-          {% for item in params.navigation.items %}
-            <li class="hmcts-footer__list-item">
-              <a class="govuk-footer__link" href="{{ item.href }}"{% if item.target %} target="{{ item.target }}"{% endif %}{% if item.target == "_blank" %} rel="noopener noreferrer"{% endif %}>
-                {% if item.target == "_blank" %}<span class="visuallyhidden">{{ params.openInNewWindowText }}</span>{% endif %}{{ item.text }}
-              </a>
-            </li>
-          {% endfor %}
-        </ul>
-      </div>
-      <div class="govuk-footer__meta-item">
-        <a class="govuk-footer__link" href="{{ params.copyright.href }}">
-          {% include "./crown-copyright.svg" %}
-          <br />
-          <span>{{ params.copyright.text }}</span>
+{% from "govuk/components/footer/macro.njk" import govukFooter %}
+
+{#
+  Official govukFooter meta items only support escaped `text`. For many new-tab
+  links, GDS allows a shared notice plus visually hidden “(opens in new tab)”
+  inside each link: https://design-system.service.gov.uk/styles/links/#opening-links-in-a-new-tab
+
+  We still call govukFooter for crown/copyright chrome, and supply meta via `html`.
+#}
+{% set metaHtml %}
+  {% if params.meta.items and params.meta.items.length %}
+  <p class="govuk-body govuk-!-margin-bottom-2">The following links open in a new tab</p>
+  <ul class="govuk-footer__inline-list">
+    {% for item in params.meta.items %}
+      <li class="govuk-footer__inline-list-item">
+        <a class="govuk-footer__link" href="{{ item.href }}"
+          {%- if item.attributes %}
+            {%- for name, value in item.attributes %} {{ name }}="{{ value }}"{% endfor %}
+          {%- endif %}>
+          {{ item.text }}{% if item.attributes and item.attributes.target == "_blank" %}<span class="govuk-visually-hidden"> (opens in new tab)</span>{% endif %}
         </a>
-      </div>
-    </div>
+      </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if params.meta.text or params.meta.html %}
+  <div class="govuk-footer__meta-custom">
+    {{ params.meta.html | safe | trim if params.meta.html else params.meta.text }}
   </div>
-</footer>
+  {% endif %}
+{% endset %}
+
+{{ govukFooter({
+  meta: {
+    visuallyHiddenTitle: params.meta.visuallyHiddenTitle if params.meta.visuallyHiddenTitle else "Support links",
+    html: metaHtml
+  },
+  contentLicence: params.contentLicence,
+  classes: params.classes,
+  containerClasses: params.containerClasses,
+  attributes: params.attributes,
+  navigation: params.navigation,
+  copyright: params.copyright
+}) }}

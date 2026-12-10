@@ -1,0 +1,43 @@
+{% extends "layout.njk" %}
+
+{% block content %}
+  <h1 class="govuk-heading-xl">GOV.UK Frontend components</h1>
+  <p class="govuk-body-l">
+    Every non-hidden fixture from
+    <code class="govuk-!-font-size-19">govuk-frontend@{{ govukVersion }}</code>,
+    rendered with the official Nunjucks macros.
+  </p>
+  <p class="govuk-body">
+    Opened from the Manage Cases shell via <strong>Gallery</strong> in the primary navigation.
+  </p>
+
+  <nav class="govuk-!-margin-bottom-8" aria-label="Component index">
+    <h2 class="govuk-heading-m">Components</h2>
+    <ul class="govuk-list">
+      {% for component in components %}
+        <li>
+          <a class="govuk-link" href="#{{ component.name }}">{{ component.name }}</a>
+          ({{ component.fixtures.length }})
+        </li>
+      {% endfor %}
+    </ul>
+  </nav>
+
+  {% for component in components %}
+    <section class="fixture-gallery__component" id="{{ component.name }}">
+      <h2 class="govuk-heading-l">{{ component.name }}</h2>
+
+      {% for fixture in component.fixtures %}
+        <article class="fixture-gallery__fixture">
+          <h3 class="govuk-heading-m fixture-gallery__fixture-title">{{ fixture.name }}</h3>
+          {% if fixture.description %}
+            <p class="govuk-body">{{ fixture.description }}</p>
+          {% endif %}
+          <div class="fixture-gallery__canvas">
+            {{ fixture.html | safe }}
+          </div>
+        </article>
+      {% endfor %}
+    </section>
+  {% endfor %}
+{% endblock %}

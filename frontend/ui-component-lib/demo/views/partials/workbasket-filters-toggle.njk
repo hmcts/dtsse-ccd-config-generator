@@ -1,0 +1,30 @@
+<script type="module">
+  const root = document.querySelector('.hmcts-ui-workbasket-filters');
+  if (!root) {
+    throw new Error('Workbasket filters root not found');
+  }
+
+  const panel = root.querySelector('.hmcts-ui-workbasket-filters__panel');
+  const hideWrap = root.querySelector('.hmcts-ui-workbasket-filters__hide');
+  const showWrap = root.querySelector('.hmcts-ui-workbasket-filters__show');
+  const hideButton = hideWrap?.querySelector('button');
+  const showButton = showWrap?.querySelector('button');
+
+  function setVisible(visible) {
+    if (!panel || !hideWrap || !showWrap || !hideButton || !showButton) {
+      return;
+    }
+
+    panel.hidden = !visible;
+    hideWrap.hidden = !visible;
+    showWrap.hidden = visible;
+    hideButton.setAttribute('aria-expanded', visible ? 'true' : 'false');
+    showButton.setAttribute('aria-expanded', visible ? 'true' : 'false');
+
+    // Keep keyboard/AT focus on a visible control after the toggle swaps.
+    (visible ? hideButton : showButton).focus();
+  }
+
+  hideButton?.addEventListener('click', () => setVisible(false));
+  showButton?.addEventListener('click', () => setVisible(true));
+</script>
