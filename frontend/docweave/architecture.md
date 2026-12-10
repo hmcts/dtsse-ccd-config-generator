@@ -119,10 +119,9 @@ Generated documents obey these invariants:
 
 - Managed IDs are globally unique.
 - An existing managed ID retains its node type and managed parent.
-- Existing managed siblings retain their relative order, except under the
-  document root, managed lists and managed list items. Reconciliation moves a
-  generated clause to its new place with the reader's content that follows it,
-  and a list item's or paragraph's facts take their order from its new wording.
+- Reconciliation moves a generated clause to its new place with the reader's
+  content that follows it, and a list item's or paragraph's facts take their
+  order from its new wording.
 - A paragraph whose generated wording changes, including its facts being added,
   removed or reordered, is rebuilt from the new wording, replacing any edits
   the reader made to it.

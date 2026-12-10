@@ -85,8 +85,6 @@ export function assertValidGeneratedDocumentTransition(
       throw new Error(`Managed node changed parent: ${id}`);
     }
   }
-  // Reconciliation adds, removes and moves the clauses of the document and its
-  // lists, and rebuilds a paragraph whose facts are added, removed or reordered.
 }
 
 export function hasSameManagedStructure(
