@@ -232,10 +232,8 @@ carries it as data-store does for centralised callbacks:
   is ignored. A merged context is sent on base64-encoded, as data-store sends it.
 * The submit response carries the merged context back for data-store to merge and return to the frontend. If no
   callback returned one, no header is sent.
-* The context is saved with the event, so an idempotent replay of the submission returns the same context. The
-  submitted callback runs after the event commits, so the context is saved first as the earlier callbacks left it, in
-  the event's transaction, and again if the submitted callback changes it. A replay that arrives while the submitted
-  callback is still running returns the context as it stood before that callback.
+* An idempotent replay of a submission runs no callbacks, so it returns no context, and data-store returns the
+  frontend's own context. Centralised CCD returns none either: it rejects the resubmission with a 409.
 
 This needs data-store to forward and merge the header for decentralised submissions
 ([hmcts/ccd-data-store-api#3077](https://github.com/hmcts/ccd-data-store-api/pull/3077)).
@@ -271,7 +269,7 @@ Covered behaviour includes:
 * ET-style shared domain model projection via explicit case type IDs
 * definitions read from subfolders, single-row files, excluded variants and classpath jars
 * `JsonCallbackHandler` precedence and ambiguity
-* `Client-Context` carry and merge through data-store, callbacks and idempotent replays
+* `Client-Context` carry and merge through data-store and callbacks
 
 [rcr]: ../sdk/ccd-config-generator/src/main/java/uk/gov/hmcts/ccd/sdk/ResolvedConfigRegistry.java
 [jch]: ../sdk/decentralised-runtime/src/main/java/uk/gov/hmcts/ccd/sdk/json/JsonCallbackHandler.java

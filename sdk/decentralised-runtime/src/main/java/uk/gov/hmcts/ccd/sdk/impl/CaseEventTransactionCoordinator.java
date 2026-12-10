@@ -64,10 +64,6 @@ class CaseEventTransactionCoordinator {
         idempotencyKey,
         write.significantItem()
     );
-    // Saved with the event, so a replay that arrives while the submitted callback is still running returns the
-    // context the earlier callbacks left. The submission overwrites it if the submitted callback changes it.
-    ClientContextPassthrough.returned()
-        .ifPresent(clientContext -> caseDataRepository.saveClientContext(caseEventId, clientContext));
 
     return TransactionResult.created(caseEventId, savedCase, write.result());
   }

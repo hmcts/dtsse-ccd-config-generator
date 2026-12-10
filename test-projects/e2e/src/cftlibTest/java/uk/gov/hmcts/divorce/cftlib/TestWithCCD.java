@@ -36,13 +36,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
-import java.util.function.Supplier;
 import java.util.HashMap;
 import feign.FeignException;
 import java.util.stream.StreamSupport;
@@ -4456,64 +4451,6 @@ public class TestWithCCD extends CftlibTest {
                 decodedContext(BaseJsonLegacyController.submittedClientContext), equalTo(merged));
             assertThat("the frontend gets the merged context back",
                 decodedContext(response.getFirstHeader("Client-Context").getValue()), equalTo(merged));
-        }
-    }
-
-    @SneakyThrows
-    @Order(220)
-    @Test
-    void replayWhileTheSubmittedCallbackRunsReturnsTheContextTheEarlierCallbacksLeft() {
-        String user = "TEST_CASE_WORKER_USER@mailinator.com";
-        long reference = jsonLegacyCaseRef(JsonLegacyCcdConfig.CASE_TYPE_A);
-        String frontend = Base64.getEncoder().encodeToString("{\"selectedPartyId\":\"party-1\"}".getBytes());
-        var beforeSubmitted = mapper.readTree(
-            "{\"selectedPartyId\":\"party-1\",\"client_context\":{\"user_task\":{\"complete_task\":true}}}");
-        var afterSubmitted = mapper.readTree("{\"selectedPartyId\":\"party-1\","
-            + "\"client_context\":{\"user_task\":{\"complete_task\":true}},\"submitted_ran\":true}");
-        BaseJsonLegacyController.reset();
-        BaseJsonLegacyController.releaseSubmitted = new CountDownLatch(1);
-
-        var startEvent = ccdApi.startEvent(
-            getAuthorisation(user), getServiceAuth(), String.valueOf(reference), JSON_LEGACY_EVENT_ID);
-        Map<String, Object> data = new LinkedHashMap<>(
-            mapper.convertValue(startEvent.getCaseDetails().getData(), new TypeReference<Map<String, Object>>() {}));
-        data.put("note", BaseJsonLegacyController.HELD_SUBMITTED_NOTE);
-        Supplier<HttpPost> submission = () -> {
-            var request = prepareEventRequestWithToken(
-                user, JSON_LEGACY_EVENT_ID, data, startEvent.getToken(), reference);
-            request.addHeader("Client-Context", frontend);
-            return request;
-        };
-
-        var executor = Executors.newSingleThreadExecutor();
-        try {
-            Future<JsonNode> first = executor.submit(() -> {
-                try (var response = HttpClientBuilder.create().build().execute(submission.get())) {
-                    assertThat(response.getStatusLine().getStatusCode(), equalTo(201));
-                    return decodedContext(response.getFirstHeader("Client-Context").getValue());
-                }
-            });
-            assertThat("the submitted callback starts",
-                BaseJsonLegacyController.submittedStarted.await(30, TimeUnit.SECONDS), is(true));
-
-            try (var replay = HttpClientBuilder.create().build().execute(submission.get())) {
-                assertThat(replay.getStatusLine().getStatusCode(), equalTo(201));
-                assertThat("a replay while the submitted callback runs returns the context about-to-submit left",
-                    decodedContext(replay.getFirstHeader("Client-Context").getValue()), equalTo(beforeSubmitted));
-            }
-
-            BaseJsonLegacyController.releaseSubmitted.countDown();
-            assertThat("the first submission returns the submitted callback's context too",
-                first.get(30, TimeUnit.SECONDS), equalTo(afterSubmitted));
-        } finally {
-            BaseJsonLegacyController.releaseSubmitted.countDown();
-            executor.shutdownNow();
-        }
-
-        try (var replay = HttpClientBuilder.create().build().execute(submission.get())) {
-            assertThat(replay.getStatusLine().getStatusCode(), equalTo(201));
-            assertThat("a later replay returns the final context",
-                decodedContext(replay.getFirstHeader("Client-Context").getValue()), equalTo(afterSubmitted));
         }
     }
 
