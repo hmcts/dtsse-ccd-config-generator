@@ -1,7 +1,5 @@
 import { type Node as ProseMirrorNode } from "prosemirror-model";
 
-import { isList } from "./schema.js";
-
 interface ManagedNodeSnapshot {
   node: ProseMirrorNode;
   parentId: string | null;
@@ -12,7 +10,6 @@ interface ManagedNodeSnapshot {
 
 interface ManagedDocumentSnapshot {
   nodes: ReadonlyMap<string, ManagedNodeSnapshot>;
-  childrenByParent: ReadonlyMap<string | null, readonly string[]>;
 }
 
 function managedId(node: ProseMirrorNode): string | undefined {
@@ -24,7 +21,6 @@ function snapshotManagedDocument(
   document: ProseMirrorNode,
 ): ManagedDocumentSnapshot {
   const nodes = new Map<string, ManagedNodeSnapshot>();
-  const childrenByParent = new Map<string | null, readonly string[]>();
 
   function visit(parent: ProseMirrorNode, parentId: string | null): void {
     const children: Array<
@@ -43,8 +39,6 @@ function snapshotManagedDocument(
     }
     collect(parent, "");
 
-    childrenByParent.set(parentId, children.map((child) => child.id));
-
     children.forEach((child, index) => {
       if (nodes.has(child.id)) {
         throw new Error(`Duplicate managed node ID: ${child.id}`);
@@ -61,19 +55,7 @@ function snapshotManagedDocument(
   }
 
   visit(document, null);
-  return { nodes, childrenByParent };
-}
-
-function sameValues(
-  left: readonly string[],
-  right: readonly string[],
-): boolean {
-  return left.length === right.length &&
-    left.every((value, index) => value === right[index]);
-}
-
-function isManagedContainer(node: ProseMirrorNode): boolean {
-  return isList(node) || node.type.name === "list_item";
+  return { nodes };
 }
 
 export function assertValidGeneratedDocument(
@@ -101,38 +83,6 @@ export function assertValidGeneratedDocumentTransition(
     }
     if (previousNode.parentId !== targetNode.parentId) {
       throw new Error(`Managed node changed parent: ${id}`);
-    }
-  }
-
-  for (const [parentId, previousChildren] of previous.childrenByParent) {
-    // Reconciliation adds, removes and moves the clauses of the document and
-    // of its lists, and the nested list of a clause.
-    if (parentId === null) continue;
-    const previousParent = previous.nodes.get(parentId)!.node;
-    if (!target.nodes.has(parentId) || isManagedContainer(previousParent)) {
-      continue;
-    }
-
-    const targetChildren = target.childrenByParent.get(parentId) ?? [];
-    const previousChildSet = new Set(previousChildren);
-    const targetChildSet = new Set(targetChildren);
-    const retainedPreviousChildren = previousChildren.filter(
-      (id) => targetChildSet.has(id),
-    );
-    const retainedTargetChildren = targetChildren.filter(
-      (id) => previousChildSet.has(id),
-    );
-
-    if (!sameValues(retainedPreviousChildren, retainedTargetChildren)) {
-      throw new Error(
-        `Managed children changed relative order under: ${parentId}`,
-      );
-    }
-
-    if (!sameValues(previousChildren, targetChildren)) {
-      throw new Error(
-        `Managed children added or removed under non-container: ${parentId}`,
-      );
     }
   }
 }

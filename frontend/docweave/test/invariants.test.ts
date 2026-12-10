@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { EditorState } from "prosemirror-state";
-
 import {
   buildDoc as buildDocWeaveDocument,
   getDocumentNode,
@@ -12,7 +10,6 @@ import {
   assertValidGeneratedDocument,
   assertValidGeneratedDocumentTransition,
 } from "../src/invariants.js";
-import { reconcileDocument } from "../src/reconciliation.js";
 import { editorSchema } from "../src/schema.js";
 
 const buildDoc = (
@@ -130,55 +127,28 @@ describe("generated document invariants", () => {
     );
   });
 
-  it("rejects reordering facts within a paragraph", () => {
+  it("allows a paragraph's facts to be reordered, added or removed", () => {
     const paragraphWithFacts = (ids: readonly string[]) =>
       buildDoc((doc) => {
         doc.paragraph("terms", (content) => {
           for (const id of ids) content.fact(id, id);
         });
       });
+    const transitions = [
+      [["first", "second"], ["second", "first"]],
+      [["first"], ["first", "second"]],
+      [["first", "second"], ["second"]],
+      [[], ["first"]],
+    ] as const;
 
-    const previous = paragraphWithFacts(["first", "second"]);
-    const target = paragraphWithFacts(["second", "first"]);
-    const transaction = EditorState.create({
-      schema: editorSchema,
-      doc: previous,
-    }).tr;
-
-    assert.throws(
-      () => reconcileDocument(transaction, previous, target),
-      {
-        message:
-          "Managed children changed relative order under: paragraph:terms",
-      },
-    );
-    assert.equal(transaction.steps.length, 0);
-  });
-
-  it("rejects adding or removing managed children below an existing non-container", () => {
-    const previous = buildDoc((doc) => {
-      doc.paragraph("deadline", "Payment is due soon");
-    });
-    const target = buildDoc((doc) => {
-      doc.paragraph("deadline", (content) => {
-        content.text("Payment is due by ").fact("date", "1 October");
-      });
-    });
-
-    assert.throws(
-      () => assertValidGeneratedDocumentTransition(previous, target),
-      {
-        message:
-          "Managed children added or removed under non-container: paragraph:deadline",
-      },
-    );
-    assert.throws(
-      () => assertValidGeneratedDocumentTransition(target, previous),
-      {
-        message:
-          "Managed children added or removed under non-container: paragraph:deadline",
-      },
-    );
+    for (const [from, to] of transitions) {
+      assert.doesNotThrow(() =>
+        assertValidGeneratedDocumentTransition(
+          paragraphWithFacts(from),
+          paragraphWithFacts(to),
+        )
+      );
+    }
   });
 
   it("allows managed children to change at the root and in managed containers", () => {

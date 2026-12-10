@@ -119,14 +119,12 @@ Generated documents obey these invariants:
 
 - Managed IDs are globally unique.
 - An existing managed ID retains its node type and managed parent.
-- Existing managed siblings retain their relative order, except under the
-  document root, managed lists and managed list items. Reconciliation moves a
-  generated clause to its new place with the reader's content that follows it,
-  and a list item's facts take their order from its new wording.
-- Only the document root, managed lists and managed list items may gain or lose
-  direct managed children.
-- The managed descendants of an existing non-container are structurally stable;
-  they may be modified, but may not be added or removed.
+- Reconciliation moves a generated clause to its new place with the reader's
+  content that follows it, and a list item's or paragraph's facts take their
+  order from its new wording.
+- A paragraph whose generated wording changes, including its facts being added,
+  removed or reordered, is rebuilt from the new wording, replacing any edits
+  the reader made to it.
 
 ProseMirror's schema validates every generated and restored document.
 `buildDoc` additionally rejects duplicate managed IDs. Before reconciliation,
@@ -227,6 +225,50 @@ the list if the reader's additions must survive changes to its optional items.
 
 When only a nested generated list is removed and its parent clause remains,
 user-authored subclauses remain under that parent in an unmanaged list.
+
+## Changing how documents are built
+
+A stored snapshot holds the reader's document and the generated document it was
+last reconciled against. When an application changes how it builds a document,
+each stored snapshot is reconciled with the new output the next time it is
+rendered, so treat the change as a data migration of every saved document. Docweave runs no
+migrations of its own.
+
+### Supported: the reader's document follows the change
+
+| Change to the generated document | What happens to the reader's edits |
+| --- | --- |
+| A fact's value | Kept. The fact shows the new value and keeps the reader's formatting. |
+| A clause's or paragraph's wording, including its facts being added, removed or reordered | The clause's wording is rebuilt from the new wording, and the reader's edits to it are lost. A list item keeps the reader's subclauses. |
+| A clause added | It goes after the generated clause before it and the reader's content that follows that clause. |
+| A clause removed | It goes with any of the reader's content inside it. A removed top-level list takes the reader's clauses in it too. |
+| Clauses reordered within the document or a list | Each moves with the reader's content that follows it. |
+| A nested list added to or removed from a clause | The reader's subclauses of that clause are kept. Bullets the reader gave it become a clause of their own after it when a numbered list arrives. |
+| A clause's ID changed | Treated as one clause removed and another added, so the reader's edits to it are lost. Change an ID to start a clause afresh on purpose. Subclauses that keep their IDs move to a new parent, which is an error (below). |
+
+### Not supported: errors
+
+- A clause that keeps its ID but moves to another parent, such as from one list
+  to another or into or out of a nested list, makes `render` throw "Managed node
+  changed parent". Renaming a list, or a clause with subclauses, moves the
+  clauses in it to a new parent, so it does the same. The saved document cannot be rendered with the new build, so
+  the application has to let the reader abandon it and start again. Give a moved
+  clause a new ID instead, so the reader loses only their edits to that clause.
+- An invalid generated document, such as one with duplicate IDs, makes
+  `buildDoc` or `render` throw. That is a bug in the application, for its tests
+  to find.
+- A snapshot Docweave cannot read makes `parseSnapshot`, `renderHtml` and
+  `describeChanges` throw an `InvalidSnapshotError`, and `createDocEditor` with
+  a `field` reports it to `onError`. That includes a snapshot of another
+  version, and one with nodes or attributes the current schema refuses. A
+  Docweave release that changes the snapshot version or the schema in a way
+  older snapshots fail needs stored snapshots migrated before it is used.
+
+### Checking a change
+
+Behaviour tests that build documents afresh do not exercise any of this. Keep
+snapshots saved by the previous release as test fixtures, and check that the
+new build renders each one without throwing.
 
 ## Template search
 

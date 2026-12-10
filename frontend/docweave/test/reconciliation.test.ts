@@ -906,3 +906,78 @@ describe("reordered generated clauses", () => {
     );
   });
 });
+
+describe("a paragraph whose facts change", () => {
+  const madeBy = (order: "date-court" | "court-date", withCourt = true) =>
+    buildDocWeaveDocument((doc) => {
+      doc.paragraph("before", (content) => {
+        content.text("Made by the judge");
+        if (order === "date-court") {
+          content.text(" on ").fact("date", "1 May");
+          if (withCourt) content.text(" at ").fact("court", "Bristol");
+        } else {
+          if (withCourt) content.text(" sitting at ").fact("court", "Bristol");
+          content.text(" on ").fact("date", "1 May");
+        }
+        content.text(".");
+      });
+      doc.paragraph("ordered", "IT IS ORDERED THAT:");
+    });
+  const text = (runtime: ReturnType<typeof createDocEditorController>) =>
+    runtime.state.doc.children.map((node) => node.textContent);
+  const facts = (runtime: ReturnType<typeof createDocEditorController>) => {
+    const found: string[] = [];
+    runtime.state.doc.descendants((node) => {
+      if (node.type.name === "generated_text") found.push(node.attrs.id as string);
+    });
+    return found;
+  };
+
+  it("renders a saved draft whose facts now come in another order", () => {
+    const saved = createDocEditorController({});
+    saved.controller.render(madeBy("date-court"));
+    const runtime = createDocEditorController({
+      initialSnapshot: saved.controller.getSnapshot(),
+    });
+
+    runtime.controller.render(madeBy("court-date"));
+
+    assert.deepEqual(text(runtime), [
+      "Made by the judge sitting at Bristol on 1 May.",
+      "IT IS ORDERED THAT:",
+    ]);
+    assert.equal(facts(runtime).length, 2);
+    assert.deepEqual(
+      describeChanges(runtime.controller.getSnapshot()),
+      { inserted: 0, modified: 0 },
+    );
+    assert.doesNotThrow(() => renderHtml(runtime.controller.getSnapshot()));
+  });
+
+  it("rebuilds the paragraph from the new wording when the reader had edited it", () => {
+    const runtime = createDocEditorController({});
+    runtime.controller.render(madeBy("date-court"));
+    runtime.dispatch(runtime.state.tr.insertText("Edited: ", 1));
+
+    runtime.controller.render(madeBy("court-date"));
+
+    assert.deepEqual(text(runtime), [
+      "Made by the judge sitting at Bristol on 1 May.",
+      "IT IS ORDERED THAT:",
+    ]);
+  });
+
+  it("adds and removes a paragraph's facts", () => {
+    const runtime = createDocEditorController({});
+    runtime.controller.render(madeBy("date-court"));
+
+    runtime.controller.render(madeBy("date-court", false));
+    assert.deepEqual(text(runtime)[0], "Made by the judge on 1 May.");
+    assert.equal(facts(runtime).length, 1);
+
+    runtime.controller.render(madeBy("court-date"));
+    assert.deepEqual(text(runtime)[0], "Made by the judge sitting at Bristol on 1 May.");
+    assert.equal(facts(runtime).length, 2);
+    assert.doesNotThrow(() => renderHtml(runtime.controller.getSnapshot()));
+  });
+});
