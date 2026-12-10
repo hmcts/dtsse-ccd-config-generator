@@ -319,6 +319,55 @@ class JsonCallbackBridgeTest {
   }
 
   @Test
+  void mergesABase64ContextIntoAPlainJsonOneTheSubmissionArrivedWith() {
+    MockHttpServletRequest submission = new MockHttpServletRequest();
+    submission.addHeader("Client-Context", "{\"selectedPartyId\":\"party-1\"}");
+    RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(submission));
+    RecordingCallbackHandler handler = new RecordingCallbackHandler("/cases/callbacks/");
+    handler.returnClientContext = encoded("{\"client_context\":{\"user_task\":{\"complete_task\":true}}}");
+
+    bridgeWith(
+        new MockEnvironment().withProperty("decentralisation.local-callback-placeholder", "CIVIL_URL"),
+        handler
+    ).invoke("${CIVIL_URL}/cases/callbacks/about-to-submit", Map.of("event_id", "SEND_AND_REPLY"));
+
+    assertThat(handler.headers.getFirst("Client-Context")).isEqualTo("{\"selectedPartyId\":\"party-1\"}");
+    assertThat(ClientContextPassthrough.returned()).contains(encoded(
+        "{\"selectedPartyId\":\"party-1\",\"client_context\":{\"user_task\":{\"complete_task\":true}}}"));
+  }
+
+  @Test
+  void mergesAPlainJsonContextACallbackReturns() {
+    MockHttpServletRequest submission = new MockHttpServletRequest();
+    submission.addHeader("Client-Context", FROM_THE_FRONTEND);
+    RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(submission));
+    RecordingCallbackHandler handler = new RecordingCallbackHandler("/cases/callbacks/");
+    handler.returnClientContext = "[{\"client_context\":{\"user_task\":{\"complete_task\":true}}}]";
+
+    bridgeWith(
+        new MockEnvironment().withProperty("decentralisation.local-callback-placeholder", "CIVIL_URL"),
+        handler
+    ).invoke("${CIVIL_URL}/cases/callbacks/about-to-submit", Map.of("event_id", "SEND_AND_REPLY"));
+
+    assertThat(ClientContextPassthrough.returned()).contains(encoded(
+        "{\"selectedPartyId\":\"party-1\",\"client_context\":{\"user_task\":{\"complete_task\":true}}}"));
+  }
+
+  @Test
+  void returnsAPlainJsonContextAsItIsWhenTheSubmissionHadNone() {
+    RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
+    RecordingCallbackHandler handler = new RecordingCallbackHandler("/cases/callbacks/");
+    handler.returnClientContext = "{\"client_context\":{}}";
+
+    bridgeWith(
+        new MockEnvironment().withProperty("decentralisation.local-callback-placeholder", "CIVIL_URL"),
+        handler
+    ).invoke("${CIVIL_URL}/cases/callbacks/submitted", Map.of("event_id", "SEND_AND_REPLY"));
+
+    assertThat(ClientContextPassthrough.returned()).contains("{\"client_context\":{}}");
+  }
+
+  @Test
   void returnsNoClientContextWhenACallbackReturnsOneThatIsNotJsonAndTheSubmissionHadNone() {
     RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
     RecordingCallbackHandler handler = new RecordingCallbackHandler("/cases/callbacks/");

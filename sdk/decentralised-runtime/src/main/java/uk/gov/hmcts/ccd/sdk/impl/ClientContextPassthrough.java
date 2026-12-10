@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -24,6 +25,7 @@ public final class ClientContextPassthrough {
 
   private static final String RETURNED = ClientContextPassthrough.class.getName() + ".returned";
   private static final ObjectMapper MAPPER = new ObjectMapper();
+  private static final Pattern BASE64 = Pattern.compile("^[A-Za-z0-9+/]*={0,2}$");
 
   private ClientContextPassthrough() {
   }
@@ -41,8 +43,8 @@ public final class ClientContextPassthrough {
   }
 
   /**
-   * Merges a context a callback returned into the current one. A callback that returns none, or one that is not a
-   * base64-encoded JSON object, leaves it as it was.
+   * Merges a context a callback returned into the current one. A context is a JSON object, base64-encoded or plain, as
+   * data-store accepts it. A callback that returns none, or one that is not a JSON object, leaves it as it was.
    */
   public static void returned(String clientContext) {
     if (present(clientContext)) {
@@ -78,7 +80,11 @@ public final class ClientContextPassthrough {
       return null;
     }
     try {
-      String json = new String(Base64.getDecoder().decode(unbracketed(context)), StandardCharsets.UTF_8);
+      // As data-store's ClientContextUtil: base64 if it looks like base64, otherwise plain JSON.
+      String json = unbracketed(context);
+      if (json.length() % 4 == 0 && BASE64.matcher(json).matches()) {
+        json = new String(Base64.getDecoder().decode(json), StandardCharsets.UTF_8);
+      }
       JsonNode node = MAPPER.readTree(json);
       return node instanceof ObjectNode object ? object : null;
     } catch (Exception e) {

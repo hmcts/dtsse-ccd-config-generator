@@ -228,7 +228,8 @@ carries it as data-store does for centralised callbacks:
 * Every JSON callback is sent the current context: service handlers, local controllers and external URLs.
 * A context a callback returns is merged into the one it was sent, replacing top-level fields, as data-store's
   `ClientContextUtil` does. Later callbacks are sent the merged context.
-* A returned context that is not a base64-encoded JSON object is ignored.
+* A context is a JSON object, base64-encoded or plain, as data-store accepts it. A returned context that is neither
+  is ignored. A merged context is sent on base64-encoded, as data-store sends it.
 * The submit response carries the merged context back for data-store to merge and return to the frontend. If no
   callback returned one, no header is sent.
 * The final context is saved with the event, so an idempotent replay of the submission returns the same context.
