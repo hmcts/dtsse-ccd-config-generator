@@ -75,6 +75,9 @@ tasks.register('verifySdkDependencies') {
         }
         assert !cftlibTasks.empty
         assert cftlibTasks.every { it.environment.CCD_SDK_DECENTRALISED == 'true' }
+        assert cftlibTasks.every { it.environment.CCD_MESSAGING_REQUIRESNAPSHOTSONSTARTUP == 'false' }
+        assert tasks.withType(Test).every { it.environment.CCD_MESSAGING_REQUIRESNAPSHOTSONSTARTUP == 'false' }
+        assert tasks.generateCCDConfig.environment.CCD_MESSAGING_REQUIRESNAPSHOTSONSTARTUP == 'false'
         def elasticsearch = configurations.implementation.dependencies.find {
             it.group == 'co.elastic.clients' && it.name == 'elasticsearch-java'
         }

@@ -39,6 +39,7 @@ class DefinitionRegistry {
       throw new IllegalStateException(
           "CCD messaging is enabled but no definition snapshots were found in "
               + snapshotDirectory.getAbsolutePath()
+              + ". Set ccd.messaging.enabled=false if this service does not publish CCD messages."
       );
     }
   }
