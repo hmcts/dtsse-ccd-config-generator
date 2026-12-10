@@ -122,11 +122,10 @@ Generated documents obey these invariants:
 - Existing managed siblings retain their relative order, except under the
   document root, managed lists and managed list items. Reconciliation moves a
   generated clause to its new place with the reader's content that follows it,
-  and a list item's facts take their order from its new wording.
-- Only the document root, managed lists and managed list items may gain or lose
-  direct managed children.
-- The managed descendants of an existing non-container are structurally stable;
-  they may be modified, but may not be added or removed.
+  and a list item's or paragraph's facts take their order from its new wording.
+- A paragraph whose generated wording changes, including its facts being added,
+  removed or reordered, is rebuilt from the new wording, replacing any edits
+  the reader made to it.
 
 ProseMirror's schema validates every generated and restored document.
 `buildDoc` additionally rejects duplicate managed IDs. Before reconciliation,
