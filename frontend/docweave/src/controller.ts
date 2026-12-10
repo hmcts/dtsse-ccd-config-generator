@@ -86,6 +86,11 @@ export interface RenderChange {
   docChanged: boolean;
   /** Facts whose value differs from the previous generated document. */
   changedFacts: ReadonlyArray<{ id: string; value: string }>;
+  /**
+   * Why the reader's document could not be reconciled with this render, which
+   * replaced it with the generated document, losing the reader's edits.
+   */
+  resetError?: unknown;
 }
 
 function factValues(doc: ProseMirrorNode): Map<string, string> {
@@ -235,19 +240,25 @@ export function createDocEditorController(
       const target = getDocumentNode(nextDocument);
       assertValidGeneratedDocument(target);
       let transaction = state.tr;
+      let resetError: unknown;
+      const replaceWithTarget = () =>
+        state.tr.replaceWith(0, state.doc.content.size, target.content);
 
       if (hasGeneratedDocument) {
-        transaction = reconcileDocument(
-          transaction,
-          generatedDocument,
-          target,
-        );
+        try {
+          transaction = reconcileDocument(
+            transaction,
+            generatedDocument,
+            target,
+          );
+        } catch (error) {
+          // A change reconciliation cannot follow, such as a clause moving to
+          // another list, starts again from the generated document.
+          resetError = error;
+          transaction = replaceWithTarget();
+        }
       } else {
-        transaction.replaceWith(
-          0,
-          transaction.doc.content.size,
-          target.content,
-        );
+        transaction = replaceWithTarget();
       }
 
       transaction = options.prepareGeneratedTransaction?.(
@@ -259,6 +270,7 @@ export function createDocEditorController(
         ? {
           docChanged: transaction.docChanged,
           changedFacts: changedFacts(generatedDocument, target),
+          ...(resetError === undefined ? {} : { resetError }),
         }
         : undefined;
       const snapshotChanged = transaction.docChanged ||

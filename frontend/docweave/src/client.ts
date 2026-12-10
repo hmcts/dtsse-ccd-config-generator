@@ -84,6 +84,11 @@ export interface CreateDocEditorOptions {
   /** Called when field holds something other than a valid snapshot. */
   onError?: (error: InvalidSnapshotError) => void;
   /**
+   * Called when a render could not keep the reader's edits and replaced their
+   * document with the generated one, so the host can tell them and log why.
+   */
+  onReset?: (error: unknown) => void;
+  /**
    * Called with the new snapshot whenever getSnapshot would return something
    * different: after the reader's edit, a render that changes it, or a load.
    */
@@ -119,6 +124,9 @@ export function describeRenderChange(
   change: RenderChange,
   labelOf: (factId: string) => string | undefined,
 ): string | undefined {
+  if (change.resetError !== undefined) {
+    return `${name} updated from the form. Your edits to it could not be kept.`;
+  }
   if (!change.docChanged) return undefined;
   const [first] = change.changedFacts;
   if (!first) return `${name} updated.`;
@@ -264,6 +272,9 @@ export function createDocEditor(
       return transaction;
     },
     onRender(change) {
+      if (change.resetError !== undefined) {
+        options.onReset?.(change.resetError);
+      }
       const message = describeRenderChange(
         options.label ?? DEFAULT_LABEL,
         change,

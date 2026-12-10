@@ -125,6 +125,9 @@ Generated documents obey these invariants:
 - A paragraph whose generated wording changes, including its facts being added,
   removed or reordered, is rebuilt from the new wording, replacing any edits
   the reader made to it.
+- A render that cannot be reconciled, such as one moving a clause to another
+  parent, replaces the reader's document with the generated one and reports
+  why (see [Changing how documents are built](#changing-how-documents-are-built)).
 
 ProseMirror's schema validates every generated and restored document.
 `buildDoc` additionally rejects duplicate managed IDs. Before reconciliation,
@@ -225,6 +228,53 @@ the list if the reader's additions must survive changes to its optional items.
 
 When only a nested generated list is removed and its parent clause remains,
 user-authored subclauses remain under that parent in an unmanaged list.
+
+## Changing how documents are built
+
+A stored snapshot holds the reader's document and the generated document it was
+last reconciled against. When an application changes how it builds a document,
+the next render reconciles every stored snapshot with the new output, so treat
+the change as a data migration of every saved document. Docweave runs no
+migrations of its own.
+
+### Supported: the reader's document follows the change
+
+| Change to the generated document | What happens to the reader's edits |
+| --- | --- |
+| A fact's value | Kept. The fact shows the new value and keeps the reader's formatting. |
+| A clause's or paragraph's wording, including its facts being added, removed or reordered | The clause's wording is rebuilt from the new wording, and the reader's edits to it are lost. A list item keeps the reader's subclauses. |
+| A clause added | It goes after the generated clause before it and the reader's content that follows that clause. |
+| A clause removed | It goes with any of the reader's content inside it. A removed top-level list takes the reader's clauses in it too. |
+| Clauses reordered within the document or a list | Each moves with the reader's content that follows it. |
+| A nested list added to or removed from a clause | The reader's subclauses of that clause are kept. |
+| A clause's ID changed | Treated as one clause removed and another added, so the reader's edits to it are lost. Change an ID to start a clause afresh on purpose. |
+
+### Not supported: the reader's document starts again
+
+A clause that keeps its ID but moves to another parent, such as from one list to
+another or into or out of a nested list, cannot be reconciled. Nor can a render
+that fails for any other reason. The render then replaces the reader's document
+with the generated one, losing all of the reader's edits. The controller's
+`onRender` change carries the error as `resetError`, and `createDocEditor` calls
+`onReset` with it and announces that the edits could not be kept. Give a moved
+clause a new ID to lose only the edits to that clause.
+
+### Not supported: errors
+
+- A generated document that is invalid, such as one with duplicate IDs, makes
+  `render` throw. That is a bug in the application, for its tests to find.
+- A snapshot Docweave cannot read makes `parseSnapshot`, `renderHtml` and
+  `describeChanges` throw an `InvalidSnapshotError`, and `createDocEditor` with
+  a `field` reports it to `onError`. That includes a snapshot of another
+  version, and one with nodes or attributes the current schema refuses. A
+  Docweave release that changes the snapshot version or the schema in a way
+  older snapshots fail needs stored snapshots migrated before it is used.
+
+### Checking a change
+
+Behaviour tests that build documents afresh do not exercise any of this. Keep
+snapshots saved by the previous release as test fixtures, and check that the
+new build renders each one without a `resetError`.
 
 ## Template search
 
