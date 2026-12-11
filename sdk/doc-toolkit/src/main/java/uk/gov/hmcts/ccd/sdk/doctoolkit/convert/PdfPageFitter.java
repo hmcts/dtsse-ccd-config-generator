@@ -5,14 +5,28 @@ import java.awt.geom.Rectangle2D;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSStream;
 import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.documentinterchange.markedcontent.PDPropertyList;
 import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream;
@@ -103,14 +117,19 @@ final class PdfPageFitter {
     fitted.setTrimBox(paper);
     // How the page's content blends, if it has transparency, is the page's own.
     fitted.getCOSObject().setItem(COSName.GROUP, page.getCOSObject().getItem(COSName.GROUP));
+    List<PDAnnotation> annotations = page.getAnnotations();
     try (PDPageContentStream contents = new PDPageContentStream(out, fitted)) {
+      // Send-letter tells letters apart by their pages' outer content streams alone, which here
+      // differ only in geometry: name what the page draws, or different evidence of the same
+      // size would be dropped as a duplicate.
+      contents.addComment("page sha256 " + digest(page, annotations));
       contents.saveGraphicsState();
       contents.addRect(placement.x(), placement.y(), placement.width(), placement.height());
       contents.clip();
       contents.transform(new Matrix(toPrintedArea(placement, crop, rotation, shownWidth,
           shownHeight)));
       contents.drawForm(content);
-      for (PDAnnotation annotation : page.getAnnotations()) {
+      for (PDAnnotation annotation : annotations) {
         drawAnnotation(contents, source, annotation);
       }
       contents.restoreGraphicsState();
@@ -175,9 +194,99 @@ final class PdfPageFitter {
         AffineTransform.getTranslateInstance(rect.getLowerLeftX(), rect.getLowerLeftY());
     toRect.scale(rect.getWidth() / shape.getWidth(), rect.getHeight() / shape.getHeight());
     toRect.translate(-shape.getX(), -shape.getY());
+    // An annotation on a layer keeps the layer's visibility, for print as for view.
+    PDPropertyList layer = annotation.getOptionalContent();
+    if (layer != null) {
+      contents.beginMarkedContent(COSName.OC, layer);
+    }
     contents.saveGraphicsState();
     contents.transform(new Matrix(toRect));
     contents.drawForm(appearance);
     contents.restoreGraphicsState();
+    if (layer != null) {
+      contents.endMarkedContent();
+    }
+  }
+
+  /**
+   * A SHA-256 of everything the page draws: its boxes, rotation, content, resources and
+   * annotations, followed through every object they refer to. Streams contribute their bytes
+   * as stored, so nothing is decoded. Dictionary keys are taken in order and an object met again
+   * is named by when it was first met, so the same page always gives the same digest.
+   */
+  private static String digest(PDPage page, List<PDAnnotation> annotations)
+      throws IOException {
+    try {
+      MessageDigest digest = MessageDigest.getInstance("SHA-256");
+      Map<COSBase, Integer> seen = new IdentityHashMap<>();
+      update(digest, page.getCropBox().getCOSArray(), seen);
+      update(digest, page.getMediaBox().getCOSArray(), seen);
+      text(digest, "rotate " + page.getRotation());
+      update(digest, page.getCOSObject().getItem(COSName.CONTENTS), seen);
+      update(digest, page.getResources() == null ? null : page.getResources().getCOSObject(),
+          seen);
+      update(digest, page.getCOSObject().getItem(COSName.GROUP), seen);
+      for (PDAnnotation annotation : annotations) {
+        update(digest, annotation.getCOSObject(), seen);
+      }
+      return HexFormat.of().formatHex(digest.digest());
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException("SHA-256 is unavailable", e);
+    }
+  }
+
+  private static void update(MessageDigest digest, COSBase value, Map<COSBase, Integer> seen)
+      throws IOException {
+    COSBase object = value instanceof COSObject reference ? reference.getObject() : value;
+    if (object == null) {
+      text(digest, "null");
+      return;
+    }
+    if (!(object instanceof COSDictionary) && !(object instanceof COSArray)) {
+      text(digest, object.getClass().getSimpleName() + " " + object);
+      return;
+    }
+    Integer first = seen.get(object);
+    if (first != null) {
+      text(digest, "seen " + first);
+      return;
+    }
+    seen.put(object, seen.size());
+    if (object instanceof COSArray array) {
+      text(digest, "array " + array.size());
+      for (int i = 0; i < array.size(); i++) {
+        update(digest, array.get(i), seen);
+      }
+      return;
+    }
+    COSDictionary dictionary = (COSDictionary) object;
+    List<COSName> keys = new ArrayList<>(dictionary.keySet());
+    keys.sort(null);
+    text(digest, "dictionary " + keys.size());
+    for (COSName key : keys) {
+      text(digest, "/" + key.getName());
+      if (COSName.PARENT.equals(key) || COSName.P.equals(key)) {
+        // Up to the page tree or the page: not what is drawn.
+        continue;
+      }
+      update(digest, dictionary.getItem(key), seen);
+    }
+    if (dictionary instanceof COSStream stream) {
+      text(digest, "stream");
+      try (InputStream in = stream.createRawInputStream()) {
+        byte[] buffer = new byte[8192];
+        for (int read = in.read(buffer); read != -1; read = in.read(buffer)) {
+          digest.update(buffer, 0, read);
+        }
+      }
+    }
+  }
+
+  private static void text(MessageDigest digest, String text) {
+    byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+    for (int shift = 24; shift >= 0; shift -= 8) {
+      digest.update((byte) (bytes.length >>> shift));
+    }
+    digest.update(bytes);
   }
 }

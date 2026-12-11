@@ -8,10 +8,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.cos.COSStream;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -27,11 +29,17 @@ import org.apache.pdfbox.pdmodel.graphics.color.PDColor;
 import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceGray;
 import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB;
 import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
+import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentGroup;
+import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentProperties;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationSquare;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
 import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
 import org.apache.pdfbox.pdmodel.interactive.form.PDTextField;
+import org.apache.pdfbox.rendering.ImageType;
+import org.apache.pdfbox.rendering.PDFRenderer;
+import org.apache.pdfbox.rendering.RenderDestination;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +50,7 @@ import uk.gov.hmcts.ccd.sdk.doctoolkit.PrintOptions;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.ConversionWarning.Code;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.testsupport.Fixtures;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.testsupport.PrintFacts;
+import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.testsupport.SendLetterReplay;
 
 /**
  * Fitted PDF pages land on portrait print pages inside the margins, the same way up as
@@ -208,6 +217,68 @@ class FittedPagesTest {
     }
   }
 
+  /**
+   * Send-letter drops a document as a duplicate when its pages' outer content streams match,
+   * and a fitted page's outer stream is otherwise only geometry. Different evidence of the same
+   * size, whether text or a scan drawn the same way, must not match; the same evidence must.
+   */
+  @Test
+  void differentEvidenceOfTheSameSizeIsNotADuplicate() throws Exception {
+    Path first = textPdf("first.pdf", "Rent statement for tenancy 1001");
+    Path second = textPdf("second.pdf", "Rent statement for tenancy 2002");
+    Path firstScan = scanPdf("first-scan.pdf", 0x20);
+    Path secondScan = scanPdf("second-scan.pdf", 0x40);
+
+    assertThat(checksum(first)).isEqualTo(checksum(first));
+    assertThat(checksum(second)).isNotEqualTo(checksum(first));
+    assertThat(checksum(firstScan)).isEqualTo(checksum(firstScan));
+    assertThat(checksum(secondScan)).isNotEqualTo(checksum(firstScan));
+  }
+
+  /**
+   * An annotation, or page content, on a layer that does not print stays unprinted: the
+   * layer's visibility, for print as for view, goes with it.
+   */
+  @ParameterizedTest(name = "hidden {0}")
+  @CsvSource({"annotation", "content"})
+  void whatALayerHidesFromPrintStaysHidden(String hidden) throws Exception {
+    Path source = inputs.resolve("layered-" + hidden + ".pdf");
+    try (PDDocument document = new PDDocument()) {
+      PDPage page = new PDPage(PDRectangle.A4);
+      document.addPage(page);
+      PDOptionalContentGroup layer = new PDOptionalContentGroup("Draft notes");
+      // Shown on screen, not printed.
+      COSDictionary print = new COSDictionary();
+      print.setItem(COSName.getPDFName("PrintState"), COSName.OFF);
+      COSDictionary usage = new COSDictionary();
+      usage.setItem(COSName.PRINT, print);
+      layer.getCOSObject().setItem(COSName.getPDFName("Usage"), usage);
+      PDOptionalContentProperties properties = new PDOptionalContentProperties();
+      properties.addGroup(layer);
+      document.getDocumentCatalog().setOCProperties(properties);
+      if (hidden.equals("annotation")) {
+        PDAnnotationSquare square = square(document, new PDRectangle(200, 300, 200, 200), true);
+        square.setOptionalContent(layer);
+        page.getAnnotations().add(square);
+      } else {
+        try (PDPageContentStream contents = new PDPageContentStream(document, page)) {
+          contents.beginMarkedContent(COSName.OC, layer);
+          contents.setNonStrokingColor(0f);
+          contents.addRect(200, 300, 200, 200);
+          contents.fill();
+          contents.endMarkedContent();
+        }
+      }
+      document.save(source.toFile());
+    }
+
+    assertThat(inkRatio(printed(source, false))).as("on screen").isPositive();
+    assertThat(inkRatio(printed(source, true))).as("printed, as given").isZero();
+    try (ConvertedPdf letter = fit(source)) {
+      assertThat(inkRatio(printed(letter.file(), true))).as("printed, fitted").isZero();
+    }
+  }
+
   @Test
   void otherTypesAreConvertedAsUsual() throws Exception {
     try (ConvertedPdf letter = converter.toPrintReadyLetter("Letter", List.of(PrintPart.fit(
@@ -215,6 +286,59 @@ class FittedPagesTest {
         PrintOptions.bulkPrint())) {
       assertThat(letter.warnings()).extracting(ConversionWarning::code)
           .doesNotContain(Code.STANDARD_NOT_CLAIMED);
+    }
+  }
+
+  private String checksum(Path pdf) throws Exception {
+    try (ConvertedPdf letter = fit(pdf)) {
+      return SendLetterReplay.duplicateChecksum(Files.readAllBytes(letter.file()));
+    }
+  }
+
+  private Path textPdf(String name, String text) throws IOException {
+    Path file = inputs.resolve(name);
+    try (PDDocument document = new PDDocument()) {
+      PDPage page = new PDPage(PDRectangle.A4);
+      document.addPage(page);
+      try (PDPageContentStream contents = new PDPageContentStream(document, page)) {
+        contents.beginText();
+        contents.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+        contents.newLineAtOffset(72, 760);
+        contents.showText(text);
+        contents.endText();
+      }
+      document.save(file.toFile());
+    }
+    return file;
+  }
+
+  /** A page that draws one full-page grey image, as a scanner writes it. */
+  private Path scanPdf(String name, int grey) throws IOException {
+    Path file = inputs.resolve(name);
+    BufferedImage scan = new BufferedImage(50, 70, BufferedImage.TYPE_BYTE_GRAY);
+    for (int y = 0; y < scan.getHeight(); y++) {
+      for (int x = 0; x < scan.getWidth(); x++) {
+        scan.getRaster().setSample(x, y, 0, grey + x);
+      }
+    }
+    try (PDDocument document = new PDDocument()) {
+      PDPage page = new PDPage(PDRectangle.A4);
+      document.addPage(page);
+      PDImageXObject image =
+          LosslessFactory.createFromImage(document, scan);
+      try (PDPageContentStream contents = new PDPageContentStream(document, page)) {
+        contents.drawImage(image, 0, 0, PDRectangle.A4.getWidth(), PDRectangle.A4.getHeight());
+      }
+      document.save(file.toFile());
+    }
+    return file;
+  }
+
+  /** The first page rendered for print, honouring what layers say about printing. */
+  private static BufferedImage printed(Path pdf, boolean forPrint) throws IOException {
+    try (PDDocument document = Loader.loadPDF(pdf.toFile())) {
+      return new PDFRenderer(document).renderImage(0, DPI / 72, ImageType.GRAY,
+          forPrint ? RenderDestination.PRINT : RenderDestination.VIEW);
     }
   }
 
