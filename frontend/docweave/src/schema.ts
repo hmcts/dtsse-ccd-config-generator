@@ -21,12 +21,12 @@ export function validHeadingLevel(value: unknown): void {
 }
 
 /**
- * What a list item holds, in the editor and in a final document: its wording,
- * then its subclauses or bullets. Rich text that holds more, such as wording
- * after a clause's subclauses, is fitted to it by ProseMirror's parser, which
- * makes that wording the next clause.
+ * What a list item holds: its wording, then its subclauses or bullets, then
+ * any closing paragraph generated after them. Rich text has no closing
+ * paragraphs: ProseMirror's parser makes wording after a clause's subclauses
+ * the next clause.
  */
-export const LIST_ITEM_CONTENT = "paragraph+ (ordered_list | bullet_list)?";
+const LIST_ITEM_CONTENT = "paragraph+ ((ordered_list | bullet_list) closing_paragraph?)?";
 
 /** Whether a node is a list: numbered, whose items are clauses, or bulleted. */
 export function isList(node: ProseMirrorNode): boolean {
@@ -40,6 +40,13 @@ const nodes = {
     attrs: {
       id: { default: null, validate: "string|null" },
     },
+  },
+  closing_paragraph: {
+    content: "inline*",
+    attrs: {
+      id: { validate: "string" },
+    },
+    toDOM: () => ["p", 0],
   },
   heading: {
     ...basicNodes.heading,

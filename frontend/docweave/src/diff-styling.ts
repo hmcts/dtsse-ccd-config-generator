@@ -18,6 +18,7 @@ import {
   clauseMatchesGenerated,
   clauseNodesById,
   isClauseNode,
+  ownContent,
 } from "./changes.js";
 import { isElement } from "./dom.js";
 import { createUndoIcon } from "./icons.js";
@@ -90,18 +91,14 @@ export function restoreGeneratedNode(
     node.type.name === "list_item" &&
     generatedNode.type === node.type
   ) {
-    const ownContentSize = node.children
-      .filter((child) => !isList(child))
+    const ownContentSize = ownContent(node)
       .reduce((size, child) => size + child.nodeSize, 0);
-    const generatedOwnContent = generatedNode.children.filter(
-      (child) => !isList(child),
-    );
 
     return state.tr
       .replaceWith(
         position + 1,
         position + 1 + ownContentSize,
-        generatedOwnContent,
+        ownContent(generatedNode),
       )
       .scrollIntoView();
   }

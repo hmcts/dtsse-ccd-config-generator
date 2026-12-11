@@ -39,6 +39,8 @@ export interface ListItemBuilder {
     id: string,
     define: (list: OrderedListBuilder) => void,
   ): void;
+  /** A paragraph after the item's nested list, under the item's own number. */
+  closingParagraph(id: string, content: ClauseContent): void;
 }
 
 export interface DocBuilder {
@@ -239,7 +241,7 @@ export function buildDoc(
             ownContent,
           ),
         ];
-        let childClauses: readonly DocWeaveClause[] = [];
+        let childClauses: DocWeaveClause[] = [];
         const itemBuilder: ListItemBuilder = {
           orderedList(
             nestedListId: string,
@@ -256,8 +258,24 @@ export function buildDoc(
             );
             if (nestedList) {
               children.push(nestedList.node);
-              childClauses = nestedList.clauses;
+              childClauses = [...nestedList.clauses];
             }
+          },
+          closingParagraph(closingId: string, closingContent: ClauseContent): void {
+            if (children.length !== 2) {
+              throw new Error(
+                `List item "${itemId}" may contain only one closing paragraph, after its nested ordered list`,
+              );
+            }
+            assertUniqueClauseId(closingId);
+            const managedClosingId = `paragraph:${closingId}`;
+            const inlineNodes = buildContent(managedClosingId, closingContent);
+            children.push(
+              editorSchema.node("closing_paragraph", { id: managedClosingId }, inlineNodes),
+            );
+            childClauses.push(
+              createClause(closingId, inlineNodes.map((node) => node.textContent).join("")),
+            );
           },
         };
 

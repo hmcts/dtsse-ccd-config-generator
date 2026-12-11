@@ -21,6 +21,7 @@ function buildCurrentDocument(inputs: Inputs): DocWeaveDocument {
         item.orderedList("subclauses", (subclauses) => {
           subclauses.item("first-subclause", "First subclause");
         });
+        item.closingParagraph("parent-closing", "Wording after the subclauses");
       });
     });
   });
@@ -47,7 +48,8 @@ Paragraphs and list items are logical clauses. Their public IDs are exactly the
 IDs supplied to `paragraph()` and `item()`, and must be globally unique within
 the document. Ordered-list containers are omitted from the public hierarchy:
 top-level list items appear in `document.children`, and nested list items appear
-in their parent clause's `children`.
+in their parent clause's `children`, followed by its closing paragraph if it has
+one.
 
 A clause's `textContent` contains its own wording and excludes nested clauses.
 `document.textContent` contains the wording of the complete generated target,
