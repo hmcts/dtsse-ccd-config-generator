@@ -25,6 +25,16 @@ public sealed interface PrintPart {
   }
 
   /**
+   * A document whose pages are fitted onto print pages without being rendered, when it is a PDF:
+   * each page's content, with its text, fonts, colours and images as they are, is scaled to fit
+   * the printable area, centred, and turned when landscape, as a converted page is placed.
+   * Annotations that print are drawn on. Any other type is converted, as by {@link #convert}.
+   */
+  static PrintPart fit(ConversionSource source) {
+    return new Fit(source);
+  }
+
+  /**
    * See {@link #asIs}.
    */
   record AsIs(Path pdf, String name) implements PrintPart {
@@ -46,6 +56,16 @@ public sealed interface PrintPart {
   record Convert(ConversionSource source) implements PrintPart {
     /** Validates the part. */
     public Convert {
+      Objects.requireNonNull(source, "source must be provided");
+    }
+  }
+
+  /**
+   * See {@link #fit}.
+   */
+  record Fit(ConversionSource source) implements PrintPart {
+    /** Validates the part. */
+    public Fit {
       Objects.requireNonNull(source, "source must be provided");
     }
   }

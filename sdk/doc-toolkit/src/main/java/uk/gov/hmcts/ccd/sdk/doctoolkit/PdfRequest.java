@@ -325,6 +325,11 @@ public final class PdfRequest {
         throw new IllegalArgumentException("Unchanged parts apply only to a printed plain join:"
             + " a bundle is printed as a whole, and without printing nothing is changed");
       }
+      boolean anyFitted = request.allParts().stream().anyMatch(PdfPart::fitted);
+      if (anyFitted && (request.print == null || request.assembled())) {
+        throw new IllegalArgumentException("Fitted parts apply only to a printed plain join:"
+            + " a bundle is printed as a whole, and without printing nothing is fitted");
+      }
       if (request.print != null && !request.assembled()
           && request.missingDocuments == MissingDocuments.PLACEHOLDER) {
         throw new IllegalArgumentException("A printed plain join cannot have placeholder pages:"
