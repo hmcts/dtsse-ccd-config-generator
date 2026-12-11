@@ -50,13 +50,16 @@ class UndecodableImageTest {
   }
 
   @Test
-  void imageInAFormatWithNoReaderIsRefused() throws Exception {
+  void jpeg2000ImageIsRefusedAsAFormatThatCannotBePrinted() throws Exception {
+    // No JPEG 2000 decoder is installed: the only one, jai-imageio-jpeg2000, is JJ2000 licensed.
     Path pdf = pdfWithImage("not really jpeg 2000".getBytes(StandardCharsets.US_ASCII),
         COSName.JPX_DECODE);
 
-    ConversionException failure = refusal(pdf, "jpx.pdf");
+    ConversionException failure = refusal(pdf, "jpx.pdf", Reason.UNSUPPORTED_MEDIA_TYPE);
 
-    assertThat(failure.getMessage()).contains("jpx.pdf", "page 2", "JPEG2000");
+    assertThat(failure.getMessage())
+        .contains("jpx.pdf: page 2 has an image in a format that cannot be printed", "JPEG2000");
+    assertThat(failure.mediaType()).contains("application/pdf");
   }
 
   @Test
@@ -64,7 +67,7 @@ class UndecodableImageTest {
     Path pdf = pdfWithImage(new byte[] {(byte) 0xFF, (byte) 0xD8, 1, 2, 3, 4},
         COSName.DCT_DECODE);
 
-    ConversionException failure = refusal(pdf, "corrupt.pdf");
+    ConversionException failure = refusal(pdf, "corrupt.pdf", Reason.INVALID_CONTENT);
 
     assertThat(failure.getMessage()).contains("corrupt.pdf", "page 2", "could not be drawn");
   }
@@ -75,11 +78,11 @@ class UndecodableImageTest {
         PrintOptions.bulkPrint());
   }
 
-  private ConversionException refusal(Path file, String name) {
+  private ConversionException refusal(Path file, String name, Reason reason) {
     ConversionException failure =
         catchThrowableOfType(ConversionException.class, () -> convert(file, name).close());
     assertThat(failure).isNotNull();
-    assertThat(failure.reason()).isEqualTo(Reason.INVALID_CONTENT);
+    assertThat(failure.reason()).isEqualTo(reason);
     assertThat(failure.isTransientFailure()).isFalse();
     return failure;
   }

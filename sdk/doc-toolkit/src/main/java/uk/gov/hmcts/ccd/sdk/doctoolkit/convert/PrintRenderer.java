@@ -73,11 +73,12 @@ final class PrintRenderer {
   /**
    * Renders each page of an open PDF; returns the page count.
    *
-   * @param name the source's name, for failures
-   * @throws ConversionException if a page has content that cannot be decoded, such as an image
-   *     in a format no reader is installed for
+   * @param from what the PDF was converted from, for failures
+   * @throws ConversionException {@link Reason#UNSUPPORTED_MEDIA_TYPE} if a page has an image in
+   *     a format no decoder is installed for, such as JPEG 2000, and {@link Reason#INVALID_CONTENT}
+   *     if a page has content that cannot be decoded
    */
-  int renderPdf(PDDocument source, String name, String title, Path output)
+  int renderPdf(PDDocument source, ConversionSource from, String title, Path output)
       throws ConversionException, IOException {
     try (PDDocument out = newDocument()) {
       PDFRenderer renderer = new StrictRenderer(source);
@@ -104,13 +105,24 @@ final class PrintRenderer {
         try {
           rendered = renderer.renderImage(i, scale, ImageType.RGB, RenderDestination.PRINT);
         } catch (UndecodableContent e) {
-          throw new ConversionException(Reason.INVALID_CONTENT, name + ": page " + (i + 1)
-              + " could not be drawn: " + e.getCause().getMessage(), e.getCause());
+          throw undecodable(from, i + 1, e.getCause());
         }
         addPage(out, rendered, placement);
       }
       return save(out, title, output);
     }
+  }
+
+  private static ConversionException undecodable(ConversionSource from, int page,
+      Throwable cause) {
+    String what = from.fileName() + ": page " + page;
+    if (cause instanceof MissingImageReaderException) {
+      // Refused like a file type that cannot be converted, which is what it is to the reader.
+      return new ConversionException(Reason.UNSUPPORTED_MEDIA_TYPE, what + " has an image in a"
+          + " format that cannot be printed: " + cause.getMessage(), cause, from.mediaType());
+    }
+    return new ConversionException(Reason.INVALID_CONTENT,
+        what + " could not be drawn: " + cause, false, cause);
   }
 
   /**

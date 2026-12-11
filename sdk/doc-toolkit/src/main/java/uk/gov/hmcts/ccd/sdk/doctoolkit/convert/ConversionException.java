@@ -10,7 +10,10 @@ public class ConversionException extends Exception {
 
   /** Why the conversion failed. */
   public enum Reason {
-    /** No converter is registered for the media type. */
+    /**
+     * No converter is registered for the media type, or the document has an image in a format
+     * that cannot be printed, such as JPEG 2000.
+     */
     UNSUPPORTED_MEDIA_TYPE,
     /** The content contradicts its declared media type and matches nothing that would explain it. */
     MEDIA_TYPE_CONFLICT,
@@ -53,6 +56,13 @@ public class ConversionException extends Exception {
   /** For a failure about the media type itself, naming the type the source was routed as. */
   ConversionException(Reason reason, String message, String mediaType) {
     this(reason, message, false, null, mediaType);
+  }
+
+  /**
+   * For an image in a format that cannot be printed, naming the type the source was routed as.
+   */
+  ConversionException(Reason reason, String message, Throwable cause, String mediaType) {
+    this(reason, message, false, cause, mediaType);
   }
 
   private ConversionException(Reason reason, String message, boolean transientFailure,
