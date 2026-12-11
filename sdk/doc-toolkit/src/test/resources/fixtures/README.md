@@ -13,3 +13,6 @@ oversized photos, encrypted PDFs) are generated deterministically by
 viewer. They are made-up text, saved by PDFBox with an owner password and an empty user password, so
 they open without a password but may not be edited or copied from. The first may be printed; the
 second may not.
+
+`jbig2-scan.pdf` is one synthetic page (black shapes and "SYNTHETIC JBIG2 TEST PAGE" text) whose
+only image is `/JBIG2Decode`, encoded by jbig2enc; see `UndecodableImageTest` for how it was made.

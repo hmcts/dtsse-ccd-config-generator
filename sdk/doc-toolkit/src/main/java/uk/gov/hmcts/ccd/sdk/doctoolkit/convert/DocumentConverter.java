@@ -276,7 +276,7 @@ public final class DocumentConverter {
       }
     }
     try (PDDocument document = openUsableOutput(converter, routed, pdf, work)) {
-      return new Converted(renderer.renderPdf(document, title, output), type);
+      return new Converted(renderer.renderPdf(document, routed.fileName(), title, output), type);
     } finally {
       if (!keep) {
         Files.deleteIfExists(pdf);

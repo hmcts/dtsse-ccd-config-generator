@@ -10,8 +10,14 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.List;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.contentstream.operator.OperatorName;
+import org.apache.pdfbox.cos.COSBase;
 import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.filter.MissingImageReaderException;
 import org.apache.pdfbox.io.MemoryUsageSetting;
+import org.apache.pdfbox.pdmodel.MissingResourceException;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -23,10 +29,13 @@ import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceGray;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
+import org.apache.pdfbox.rendering.PageDrawer;
+import org.apache.pdfbox.rendering.PageDrawerParameters;
 import org.apache.pdfbox.rendering.RenderDestination;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PdfStandard;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PrintColour;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PrintOptions;
+import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.ConversionException.Reason;
 
 /**
  * Builds print-ready PDFs. Every output page carries exactly one opaque image in the printable
@@ -61,10 +70,17 @@ final class PrintRenderer {
     }
   }
 
-  /** Renders each page of an open PDF; returns the page count. */
-  int renderPdf(PDDocument source, String title, Path output) throws IOException {
+  /**
+   * Renders each page of an open PDF; returns the page count.
+   *
+   * @param name the source's name, for failures
+   * @throws ConversionException if a page has content that cannot be decoded, such as an image
+   *     in a format no reader is installed for
+   */
+  int renderPdf(PDDocument source, String name, String title, Path output)
+      throws ConversionException, IOException {
     try (PDDocument out = newDocument()) {
-      PDFRenderer renderer = new PDFRenderer(source);
+      PDFRenderer renderer = new StrictRenderer(source);
       // Embedded images denser than the output are subsampled as they are decoded, rather than
       // decoded whole and scaled down; the output resolution is unaffected.
       renderer.setSubsamplingAllowed(true);
@@ -84,11 +100,60 @@ final class PrintRenderer {
         if (height * scale > pixelsDown + 1) {
           scale = pixelsDown / height;
         }
-        BufferedImage rendered =
-            renderer.renderImage(i, scale, ImageType.RGB, RenderDestination.PRINT);
+        BufferedImage rendered;
+        try {
+          rendered = renderer.renderImage(i, scale, ImageType.RGB, RenderDestination.PRINT);
+        } catch (UndecodableContent e) {
+          throw new ConversionException(Reason.INVALID_CONTENT, name + ": page " + (i + 1)
+              + " could not be drawn: " + e.getCause().getMessage(), e.getCause());
+        }
         addPage(out, rendered, placement);
       }
       return save(out, title, output);
+    }
+  }
+
+  /**
+   * Fails a page instead of drawing it without content PDFBox cannot decode. PDFBox only logs
+   * an image it has no reader for (JBIG2 or JPEG 2000 without their plugins) or cannot decode,
+   * and leaves it out, which prints a blank page with no error.
+   */
+  private static final class StrictRenderer extends PDFRenderer {
+    StrictRenderer(PDDocument document) {
+      super(document);
+    }
+
+    @Override
+    protected PageDrawer createPageDrawer(PageDrawerParameters parameters) throws IOException {
+      PageDrawer drawer = new PageDrawer(parameters) {
+        @Override
+        protected void operatorException(Operator operator, List<COSBase> operands,
+            IOException exception) throws IOException {
+          if (exception instanceof UndecodableContent) {
+            // From a form or pattern drawn within this page: already the cause, as it was.
+            throw exception;
+          }
+          String op = operator.getName();
+          boolean drawsObject = op.equals(OperatorName.DRAW_OBJECT)
+              || op.equals(OperatorName.BEGIN_INLINE_IMAGE);
+          // A missing resource is left out by every viewer alike, so it is not a decoding
+          // failure; PDFBox's handling of it, and of other operators, is kept.
+          if (exception instanceof MissingImageReaderException
+              || (drawsObject && !(exception instanceof MissingResourceException))) {
+            throw new UndecodableContent(exception);
+          }
+          super.operatorException(operator, operands, exception);
+        }
+      };
+      drawer.setAnnotationFilter(getAnnotationsFilter());
+      return drawer;
+    }
+  }
+
+  /** Content of a page could not be decoded; the cause says what. */
+  private static final class UndecodableContent extends IOException {
+    UndecodableContent(IOException cause) {
+      super(cause);
     }
   }
 

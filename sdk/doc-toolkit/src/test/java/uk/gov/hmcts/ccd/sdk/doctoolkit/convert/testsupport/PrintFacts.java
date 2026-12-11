@@ -106,6 +106,35 @@ public final class PrintFacts {
     }
   }
 
+  /**
+   * The share of each page's pixels that are ink (darker than mid grey) when rendered in
+   * greyscale at {@code dpi}: 0 for a blank white page.
+   */
+  public static List<Double> inkRatios(Path pdf, float dpi) throws IOException {
+    List<Double> ratios = new ArrayList<>();
+    for (BufferedImage page : render(pdf, dpi)) {
+      ratios.add(inkRatio(page));
+    }
+    return ratios;
+  }
+
+  /** The share of the image's pixels that are darker than mid grey. */
+  public static double inkRatio(BufferedImage image) {
+    long ink = 0;
+    int[] row = new int[image.getWidth()];
+    for (int y = 0; y < image.getHeight(); y++) {
+      image.getRGB(0, y, row.length, 1, row, 0, row.length);
+      for (int rgb : row) {
+        int luminance = (299 * (rgb >> 16 & 0xFF) + 587 * (rgb >> 8 & 0xFF)
+            + 114 * (rgb & 0xFF)) / 1000;
+        if (luminance < 128) {
+          ink++;
+        }
+      }
+    }
+    return (double) ink / ((long) image.getWidth() * image.getHeight());
+  }
+
   private static String describe(Page page) {
     StringBuilder out = new StringBuilder();
     out.append(String.format(Locale.ROOT, "%.1f x %.1f mm, trim %s, text %s", page.widthMm(),
