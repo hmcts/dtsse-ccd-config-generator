@@ -235,6 +235,27 @@ class FittedPagesTest {
     assertThat(checksum(secondScan)).isNotEqualTo(checksum(firstScan));
   }
 
+  /** Scans whose images are named /P, as a page's back-reference to its parent is. */
+  @Test
+  void scansWhoseImagesHaveAnyNameAreToldApart() throws Exception {
+    Path first = scanPdf("first-p.pdf", 0x20, COSName.P);
+    Path second = scanPdf("second-p.pdf", 0x40, COSName.P);
+
+    assertThat(checksum(second)).isNotEqualTo(checksum(first));
+  }
+
+  /**
+   * The same page, with an annotation on a layer that one copy prints and the other does not,
+   * prints differently, so it is not a duplicate.
+   */
+  @Test
+  void documentsThatDifferOnlyInWhichLayersPrintAreToldApart() throws Exception {
+    Path shown = layeredAnnotationPdf("shown.pdf", true);
+    Path hidden = layeredAnnotationPdf("hidden.pdf", false);
+
+    assertThat(checksum(hidden)).isNotEqualTo(checksum(shown));
+  }
+
   /**
    * An annotation, or page content, on a layer that does not print stays unprinted: the
    * layer's visibility, for print as for view, goes with it.
@@ -312,8 +333,15 @@ class FittedPagesTest {
     return file;
   }
 
-  /** A page that draws one full-page grey image, as a scanner writes it. */
   private Path scanPdf(String name, int grey) throws IOException {
+    return scanPdf(name, grey, null);
+  }
+
+  /**
+   * A page that draws one full-page grey image, as a scanner writes it, named {@code resource}
+   * in the page's resources when given.
+   */
+  private Path scanPdf(String name, int grey, COSName resource) throws IOException {
     Path file = inputs.resolve(name);
     BufferedImage scan = new BufferedImage(50, 70, BufferedImage.TYPE_BYTE_GRAY);
     for (int y = 0; y < scan.getHeight(); y++) {
@@ -326,9 +354,41 @@ class FittedPagesTest {
       document.addPage(page);
       PDImageXObject image =
           LosslessFactory.createFromImage(document, scan);
-      try (PDPageContentStream contents = new PDPageContentStream(document, page)) {
-        contents.drawImage(image, 0, 0, PDRectangle.A4.getWidth(), PDRectangle.A4.getHeight());
+      if (resource == null) {
+        try (PDPageContentStream contents = new PDPageContentStream(document, page)) {
+          contents.drawImage(image, 0, 0, PDRectangle.A4.getWidth(),
+              PDRectangle.A4.getHeight());
+        }
+      } else {
+        PDResources resources = new PDResources();
+        resources.put(resource, image);
+        page.setResources(resources);
+        PDStream contents = new PDStream(document);
+        try (OutputStream out = contents.createOutputStream()) {
+          out.write(("q 595 0 0 842 0 0 cm /" + resource.getName() + " Do Q")
+              .getBytes(StandardCharsets.US_ASCII));
+        }
+        page.setContents(contents);
       }
+      document.save(file.toFile());
+    }
+    return file;
+  }
+
+  /** A page with a printable annotation on a layer that is on or off. */
+  private Path layeredAnnotationPdf(String name, boolean on) throws IOException {
+    Path file = inputs.resolve(name);
+    try (PDDocument document = new PDDocument()) {
+      PDPage page = new PDPage(PDRectangle.A4);
+      document.addPage(page);
+      PDOptionalContentGroup layer = new PDOptionalContentGroup("Notes");
+      PDOptionalContentProperties properties = new PDOptionalContentProperties();
+      properties.addGroup(layer);
+      properties.setGroupEnabled(layer, on);
+      document.getDocumentCatalog().setOCProperties(properties);
+      PDAnnotationSquare square = square(document, new PDRectangle(200, 300, 200, 200), true);
+      square.setOptionalContent(layer);
+      page.getAnnotations().add(square);
       document.save(file.toFile());
     }
     return file;

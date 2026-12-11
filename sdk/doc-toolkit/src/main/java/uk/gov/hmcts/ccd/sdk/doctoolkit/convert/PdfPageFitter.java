@@ -5,21 +5,12 @@ import java.awt.geom.Rectangle2D;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.ArrayList;
 import java.util.HexFormat;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import org.apache.pdfbox.cos.COSArray;
-import org.apache.pdfbox.cos.COSBase;
-import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSName;
-import org.apache.pdfbox.cos.COSObject;
-import org.apache.pdfbox.cos.COSStream;
 import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -53,12 +44,18 @@ final class PdfPageFitter {
    * Writes the fitted pages to {@code output}; returns the page count. The output refers to the
    * source's content, so {@code source} must stay open until this returns.
    *
+   * @param sourceFile the file {@code source} was read from
    * @param name the source's name, for failures
    * @throws ConversionException with {@link Reason#INVALID_CONTENT} if a page's content or a
    *     form's fields cannot be read
    */
-  static int fit(PDDocument source, String name, PrintOptions options, Path scratchDirectory,
-      Path output) throws ConversionException, IOException {
+  static int fit(PDDocument source, Path sourceFile, String name, PrintOptions options,
+      Path scratchDirectory, Path output) throws ConversionException, IOException {
+    // Send-letter tells letters apart by their pages' outer content streams alone, which here
+    // differ only in geometry: name the source and page each draws, or different evidence of the
+    // same size would be dropped as a duplicate. The source's bytes decide everything a fitted
+    // page shows, so nothing in them can be missed.
+    String sourceDigest = sha256(sourceFile);
     PrintRenderer layout = new PrintRenderer(options, scratchDirectory);
     PDAcroForm form = source.getDocumentCatalog().getAcroForm(null);
     if (form != null && form.getNeedAppearances()) {
@@ -80,7 +77,8 @@ final class PdfPageFitter {
       for (PDPage page : source.getPages()) {
         number++;
         try {
-          out.addPage(fitted(out, source, page, layout, options));
+          out.addPage(fitted(out, source, page, layout, options,
+              sourceDigest + " page " + number));
         } catch (IOException e) {
           // Reading the source, not local disk: the page's content is damaged.
           throw new ConversionException(Reason.INVALID_CONTENT,
@@ -94,7 +92,7 @@ final class PdfPageFitter {
   }
 
   private static PDPage fitted(PDDocument out, PDDocument source, PDPage page,
-      PrintRenderer layout, PrintOptions options) throws IOException {
+      PrintRenderer layout, PrintOptions options, String identity) throws IOException {
     PDRectangle crop = page.getCropBox();
     int rotation = page.getRotation();
     boolean quarterTurned = rotation % 180 != 0;
@@ -117,19 +115,15 @@ final class PdfPageFitter {
     fitted.setTrimBox(paper);
     // How the page's content blends, if it has transparency, is the page's own.
     fitted.getCOSObject().setItem(COSName.GROUP, page.getCOSObject().getItem(COSName.GROUP));
-    List<PDAnnotation> annotations = page.getAnnotations();
     try (PDPageContentStream contents = new PDPageContentStream(out, fitted)) {
-      // Send-letter tells letters apart by their pages' outer content streams alone, which here
-      // differ only in geometry: name what the page draws, or different evidence of the same
-      // size would be dropped as a duplicate.
-      contents.addComment("page sha256 " + digest(page, annotations));
+      contents.addComment("source sha256 " + identity);
       contents.saveGraphicsState();
       contents.addRect(placement.x(), placement.y(), placement.width(), placement.height());
       contents.clip();
       contents.transform(new Matrix(toPrintedArea(placement, crop, rotation, shownWidth,
           shownHeight)));
       contents.drawForm(content);
-      for (PDAnnotation annotation : annotations) {
+      for (PDAnnotation annotation : page.getAnnotations()) {
         drawAnnotation(contents, source, annotation);
       }
       contents.restoreGraphicsState();
@@ -208,85 +202,17 @@ final class PdfPageFitter {
     }
   }
 
-  /**
-   * A SHA-256 of everything the page draws: its boxes, rotation, content, resources and
-   * annotations, followed through every object they refer to. Streams contribute their bytes
-   * as stored, so nothing is decoded. Dictionary keys are taken in order and an object met again
-   * is named by when it was first met, so the same page always gives the same digest.
-   */
-  private static String digest(PDPage page, List<PDAnnotation> annotations)
-      throws IOException {
-    try {
+  /** The SHA-256 of the file's bytes, as given. */
+  private static String sha256(Path file) throws IOException {
+    try (InputStream in = Files.newInputStream(file)) {
       MessageDigest digest = MessageDigest.getInstance("SHA-256");
-      Map<COSBase, Integer> seen = new IdentityHashMap<>();
-      update(digest, page.getCropBox().getCOSArray(), seen);
-      update(digest, page.getMediaBox().getCOSArray(), seen);
-      text(digest, "rotate " + page.getRotation());
-      update(digest, page.getCOSObject().getItem(COSName.CONTENTS), seen);
-      update(digest, page.getResources() == null ? null : page.getResources().getCOSObject(),
-          seen);
-      update(digest, page.getCOSObject().getItem(COSName.GROUP), seen);
-      for (PDAnnotation annotation : annotations) {
-        update(digest, annotation.getCOSObject(), seen);
+      byte[] buffer = new byte[64 * 1024];
+      for (int read = in.read(buffer); read != -1; read = in.read(buffer)) {
+        digest.update(buffer, 0, read);
       }
       return HexFormat.of().formatHex(digest.digest());
     } catch (NoSuchAlgorithmException e) {
       throw new IllegalStateException("SHA-256 is unavailable", e);
     }
-  }
-
-  private static void update(MessageDigest digest, COSBase value, Map<COSBase, Integer> seen)
-      throws IOException {
-    COSBase object = value instanceof COSObject reference ? reference.getObject() : value;
-    if (object == null) {
-      text(digest, "null");
-      return;
-    }
-    if (!(object instanceof COSDictionary) && !(object instanceof COSArray)) {
-      text(digest, object.getClass().getSimpleName() + " " + object);
-      return;
-    }
-    Integer first = seen.get(object);
-    if (first != null) {
-      text(digest, "seen " + first);
-      return;
-    }
-    seen.put(object, seen.size());
-    if (object instanceof COSArray array) {
-      text(digest, "array " + array.size());
-      for (int i = 0; i < array.size(); i++) {
-        update(digest, array.get(i), seen);
-      }
-      return;
-    }
-    COSDictionary dictionary = (COSDictionary) object;
-    List<COSName> keys = new ArrayList<>(dictionary.keySet());
-    keys.sort(null);
-    text(digest, "dictionary " + keys.size());
-    for (COSName key : keys) {
-      text(digest, "/" + key.getName());
-      if (COSName.PARENT.equals(key) || COSName.P.equals(key)) {
-        // Up to the page tree or the page: not what is drawn.
-        continue;
-      }
-      update(digest, dictionary.getItem(key), seen);
-    }
-    if (dictionary instanceof COSStream stream) {
-      text(digest, "stream");
-      try (InputStream in = stream.createRawInputStream()) {
-        byte[] buffer = new byte[8192];
-        for (int read = in.read(buffer); read != -1; read = in.read(buffer)) {
-          digest.update(buffer, 0, read);
-        }
-      }
-    }
-  }
-
-  private static void text(MessageDigest digest, String text) {
-    byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
-    for (int shift = 24; shift >= 0; shift -= 8) {
-      digest.update((byte) (bytes.length >>> shift));
-    }
-    digest.update(bytes);
   }
 }

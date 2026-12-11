@@ -199,7 +199,8 @@ public final class DocumentConverter {
           if (SupportedMediaTypes.PDF.equals(type)) {
             try (PDDocument document =
                 named(source, () -> PdfChecks.openUsablePdf(source.file(), dir))) {
-              pages = PdfPageFitter.fit(document, source.fileName(), options, dir, piece);
+              pages = PdfPageFitter.fit(document, source.file(), source.fileName(), options, dir,
+                  piece);
             }
             allPrintReady = false;
           } else {
