@@ -139,6 +139,10 @@ public final class Renderer {
     if (!failures.isEmpty() && request.missingDocuments() == MissingDocuments.FAIL) {
       throw documentsFailed(request.fileName(), failures);
     }
+    if (failures.stream().anyMatch(failure -> failure.reason().forbidsPlaceholder())) {
+      // Auth faults are for the service to fix; a placeholder would publish them as missing docs.
+      throw documentsFailed(request.fileName(), failures);
+    }
     if (failures.stream().anyMatch(failure -> failure.reason().isTransient())) {
       // Worth trying again; a placeholder would publish an outage as if the document were gone.
       DocToolkitException failedRender = documentsFailed(request.fileName(), failures);

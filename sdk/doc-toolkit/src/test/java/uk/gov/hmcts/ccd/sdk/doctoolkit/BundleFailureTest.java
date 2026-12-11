@@ -62,17 +62,53 @@ class BundleFailureTest {
         .section(PdfSection.builder("Evidence")
             .document(PdfPart.builder(DocSource.cdam(present)).title("Present").build())
             .document(PdfPart.builder(DocSource.cdam(cdam.failing(404))).title("Deleted").build())
-            .document(PdfPart.builder(DocSource.cdam(cdam.failing(403))).title("Forbidden").build())
             .build())
         .build();
 
     try (PdfResult result = toolkit.render(request); PDDocument document = load(result)) {
       assertThat(result.failures()).extracting(DocFailure::title, DocFailure::reason).containsExactly(
-          tuple("Deleted", Reason.NOT_FOUND), tuple("Forbidden", Reason.ACCESS_DENIED));
-      assertThat(text(document)).contains(Reason.NOT_FOUND.message(),
-          Reason.ACCESS_DENIED.message());
-      assertThat(outline(document)).contains("Present", "Deleted (missing)", "Forbidden (missing)");
+          tuple("Deleted", Reason.NOT_FOUND));
+      assertThat(text(document)).contains(Reason.NOT_FOUND.message());
+      assertThat(outline(document)).contains("Present", "Deleted (missing)");
     }
+    assertNothingLeftBehind(work);
+  }
+
+  @Test
+  void aDocumentTheServiceMayNotReadFailsTheBundleEvenWhenPlaceholdersAreAllowed() {
+    PdfRequest request = bundle("Bundle")
+        .section(PdfSection.builder("Evidence")
+            .document(PdfPart.builder(DocSource.cdam(present)).title("Present").build())
+            .document(PdfPart.builder(DocSource.cdam(cdam.failing(403))).title("Forbidden").build())
+            .build())
+        .build();
+
+    assertThatThrownBy(() -> toolkit.render(request))
+        .isInstanceOfSatisfying(DocToolkitException.class, e -> {
+          assertThat(e.reason()).isEqualTo(DocToolkitException.Reason.DOCUMENTS_FAILED);
+          assertThat(e.isTransient()).isFalse();
+          assertThat(e.failures()).extracting(DocFailure::title, DocFailure::reason)
+              .containsExactly(tuple("Forbidden", Reason.ACCESS_DENIED));
+        });
+    assertNothingLeftBehind(work);
+  }
+
+  @Test
+  void rejectedServiceCredentialsFailTheBundleAsATransientFault() {
+    PdfRequest request = bundle("Bundle")
+        .section(PdfSection.builder("Evidence")
+            .document(PdfPart.builder(DocSource.cdam(present)).title("Present").build())
+            .document(PdfPart.builder(DocSource.cdam(cdam.failing(401))).title("Unauthorised").build())
+            .build())
+        .build();
+
+    assertThatThrownBy(() -> toolkit.render(request))
+        .isInstanceOfSatisfying(DocToolkitException.class, e -> {
+          assertThat(e.reason()).isEqualTo(DocToolkitException.Reason.DOCUMENTS_FAILED);
+          assertThat(e.isTransient()).isTrue();
+          assertThat(e.failures()).extracting(DocFailure::title, DocFailure::reason)
+              .containsExactly(tuple("Unauthorised", Reason.CREDENTIALS_REJECTED));
+        });
     assertNothingLeftBehind(work);
   }
 

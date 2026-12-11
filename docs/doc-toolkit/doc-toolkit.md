@@ -135,12 +135,18 @@ record DocFailure(Optional<String> id, String title, List<String> sectionPath, O
 ```
 
 `sectionPath` starts with the request's title; `page` is where the placeholder is. `reason` is
-one of `NOT_FOUND`, `ACCESS_DENIED`, `UNSUPPORTED_FORMAT`, `CONVERSION_FAILED`, `UNREADABLE`,
-`TOO_LARGE`; `reason().message()` is fit to show, `detail` is for logs.
+one of `NOT_FOUND`, `ACCESS_DENIED`, `CREDENTIALS_REJECTED`, `UNSUPPORTED_FORMAT`,
+`CONVERSION_FAILED`, `UNREADABLE`, `TOO_LARGE`; `reason().message()` is fit to show, `detail` is
+for logs.
 
 Placeholders are for documents that will not come back. A document only temporarily
 `UNAVAILABLE` (CDAM or Docmosis down, timing out or throttling) fails the render under either
 policy, with `isTransient()` true, so it can be tried again rather than published with a gap.
+So does a document the service may not read (`ACCESS_DENIED`, for example a CDAM 403) or a
+provider rejecting the service's own credentials (`CREDENTIALS_REJECTED`, for example a CDAM
+401 after a fresh system-user token was tried): bundling runs as a system process, so these are
+faults to fix, never placeholders. A durable job retries `CREDENTIALS_REJECTED` and
+`UNAVAILABLE`, but not `ACCESS_DENIED`.
 
 ### Bulk print
 
