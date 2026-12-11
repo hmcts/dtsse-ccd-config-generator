@@ -2,6 +2,9 @@ package uk.gov.hmcts.ccd.sdk.impl;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -9,25 +12,42 @@ import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.DefaultResourceLoader;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.ResourceLoader;
+import org.springframework.core.io.support.ResourcePatternResolver;
+import org.springframework.core.io.support.ResourcePatternUtils;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.domain.model.definition.CaseTypeDefinition;
 
+/**
+ * The service's case type definitions, one snapshot file per case type. They are read from the Spring resource
+ * location {@code ccd.definition-snapshots.location}, such as {@code classpath:definition-snapshots/}, and by default
+ * from {@code build/cftlib/definition-snapshots}, where cftlib's dumpCCDDefinitions task writes them.
+ */
 @Component
 @Slf4j
 class DefinitionRegistry {
 
+  static final String DEFAULT_LOCATION = "file:build/cftlib/definition-snapshots/";
+
   private final ObjectMapper mapper;
-  private final File snapshotDirectory;
+  private final String location;
+  private final ResourcePatternResolver resolver;
   private Map<String, CaseTypeDefinition> definitions = Map.of();
 
   @Autowired
-  DefinitionRegistry(@Qualifier("ccd_mapper") ObjectMapper definitionMapper) {
-    this(definitionMapper, new File("build/cftlib/definition-snapshots"));
+  DefinitionRegistry(@Qualifier("ccd_mapper") ObjectMapper definitionMapper,
+                     @Value("${ccd.definition-snapshots.location:" + DEFAULT_LOCATION + "}") String location,
+                     ResourceLoader resourceLoader) {
+    this.mapper = definitionMapper;
+    this.location = location.endsWith("/") ? location : location + "/";
+    this.resolver = ResourcePatternUtils.getResourcePatternResolver(resourceLoader);
   }
 
   DefinitionRegistry(ObjectMapper definitionMapper, File snapshotDirectory) {
-    this.mapper = definitionMapper;
-    this.snapshotDirectory = snapshotDirectory;
+    this(definitionMapper, snapshotDirectory.toURI().toString(), new DefaultResourceLoader());
   }
 
   Optional<CaseTypeDefinition> find(String caseTypeId) {
@@ -38,14 +58,15 @@ class DefinitionRegistry {
     if (loadDefinitions().isEmpty()) {
       throw new IllegalStateException(
           "CCD messaging is enabled but no definition snapshots were found in "
-              + snapshotDirectory.getAbsolutePath()
-              + ". Set ccd.messaging.enabled=false if this service does not publish CCD messages."
+              + location
+              + ". Set ccd.definition-snapshots.location to where they are,"
+              + " or ccd.messaging.enabled=false if this service does not publish CCD messages."
       );
     }
   }
 
   /**
-   * Lazily loads case type definitions from the generated snapshot directory.
+   * Lazily loads the case type definitions from the snapshot location.
    */
   @SneakyThrows
   synchronized Map<String, CaseTypeDefinition> loadDefinitions() {
@@ -53,24 +74,30 @@ class DefinitionRegistry {
       return this.definitions;
     }
     var loaded = new HashMap<String, CaseTypeDefinition>();
-    File[] jsonFiles = snapshotDirectory.listFiles((dir, name) -> name.endsWith(".json"));
-
-    if (jsonFiles != null) {
-      for (File file : jsonFiles) {
-        String fileNameWithoutExtension = file.getName().substring(0, file.getName().lastIndexOf("."));
-        CaseTypeDefinition definition = mapper.readValue(file, CaseTypeDefinition.class);
-        loaded.put(fileNameWithoutExtension, definition);
+    for (Resource snapshot : snapshots()) {
+      String fileName = snapshot.getFilename();
+      try (InputStream json = snapshot.getInputStream()) {
+        loaded.put(fileName.substring(0, fileName.lastIndexOf('.')), mapper.readValue(json, CaseTypeDefinition.class));
       }
     }
 
     if (loaded.isEmpty()) {
-      log.warn("DefinitionRegistry: no definition snapshots found");
+      log.warn("DefinitionRegistry: no definition snapshots found in {}", location);
       this.definitions = Map.of();
       return this.definitions;
     }
 
     this.definitions = Map.copyOf(loaded);
-    log.info("DefinitionRegistry loaded {} case type definitions", this.definitions.size());
+    log.info("DefinitionRegistry loaded {} case type definitions from {}", this.definitions.size(), location);
     return this.definitions;
+  }
+
+  private Resource[] snapshots() throws IOException {
+    try {
+      return resolver.getResources(location + "*.json");
+    } catch (FileNotFoundException missing) {
+      // A classpath: location that does not exist. A file: location that does not exist gives no resources.
+      return new Resource[0];
+    }
   }
 }

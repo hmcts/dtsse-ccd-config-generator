@@ -29,7 +29,7 @@ class MessagePublisherTest {
         .getFailure()
         .rootCause()
         .hasMessageContaining("CCD messaging is enabled but no definition snapshots were found")
-        .hasMessageContaining("Set ccd.messaging.enabled=false"));
+        .hasMessageContaining("or ccd.messaging.enabled=false"));
   }
 
   @Test
