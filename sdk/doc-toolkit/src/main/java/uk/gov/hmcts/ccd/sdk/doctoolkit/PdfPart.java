@@ -22,8 +22,13 @@ public final class PdfPart {
   private final LocalDate date;
   private final boolean confidential;
   private final boolean unchanged;
+  private final boolean fitted;
 
   private PdfPart(Builder builder) {
+    if (builder.unchanged && builder.fitted) {
+      throw new IllegalArgumentException("PdfPart '" + builder.source.name()
+          + "' cannot be both unchanged and fitted");
+    }
     this.source = builder.source;
     this.id = builder.id;
     this.title = builder.title == null || builder.title.isBlank()
@@ -31,6 +36,7 @@ public final class PdfPart {
     this.date = builder.date;
     this.confidential = builder.confidential;
     this.unchanged = builder.unchanged;
+    this.fitted = builder.fitted;
   }
 
   /** A CDAM document listed under its file name. */
@@ -84,6 +90,17 @@ public final class PdfPart {
   }
 
   /**
+   * Whether, when printing, a PDF part's pages are fitted to the printable area without being
+   * rendered: each page's content, with its text, fonts, colours and images exactly as they
+   * are, is scaled to fit, centred, and turned when landscape. Annotations that print, such as
+   * filled-in form fields, are drawn on. For documents such as uploaded evidence, which should
+   * reach the reader as they were given. A part of another type is converted as usual.
+   */
+  public boolean fitted() {
+    return fitted;
+  }
+
+  /**
    * Builds a {@link PdfPart}.
    */
   public static final class Builder {
@@ -93,6 +110,7 @@ public final class PdfPart {
     private LocalDate date;
     private boolean confidential;
     private boolean unchanged;
+    private boolean fitted;
 
     private Builder(DocSource source) {
       this.source = Validate.requireNonNull(source, "PdfPart.source");
@@ -125,6 +143,12 @@ public final class PdfPart {
     /** Passes the part's pages through exactly as they are. */
     public Builder unchanged() {
       this.unchanged = true;
+      return this;
+    }
+
+    /** Fits a PDF part's pages to the printable area without rendering them; see fitted(). */
+    public Builder fitted() {
+      this.fitted = true;
       return this;
     }
 

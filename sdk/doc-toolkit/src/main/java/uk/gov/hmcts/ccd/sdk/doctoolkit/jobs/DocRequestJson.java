@@ -129,7 +129,7 @@ public final class DocRequestJson {
   private static PartJson part(PdfPart part) {
     return new PartJson(part.id().orElse(null), part.title(),
         part.date().map(LocalDate::toString).orElse(null), part.confidential(),
-        part.unchanged(), source(part.source()));
+        part.unchanged(), part.fitted() ? Boolean.TRUE : null, source(part.source()));
   }
 
   private static PdfPart part(PartJson stored) {
@@ -142,6 +142,9 @@ public final class DocRequestJson {
     }
     if (stored.unchanged()) {
       builder.unchanged();
+    }
+    if (Boolean.TRUE.equals(stored.fitted())) {
+      builder.fitted();
     }
     return builder.build();
   }
@@ -238,8 +241,12 @@ public final class DocRequestJson {
       List<SectionJson> sections) {
   }
 
+  /**
+   * A stored part. {@code fitted} is null rather than false when unset, so requests stored before
+   * it existed keep their JSON, and their fingerprints.
+   */
   record PartJson(String id, String title, String date, boolean confidential, boolean unchanged,
-      SourceJson source) {
+      Boolean fitted, SourceJson source) {
   }
 
   record SourceJson(String kind, UUID cdam, String name, String content, String mediaType,

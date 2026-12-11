@@ -2,6 +2,7 @@ package uk.gov.hmcts.ccd.sdk.doctoolkit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 import static uk.gov.hmcts.ccd.sdk.doctoolkit.support.ToolkitFixtures.assertNothingLeftBehind;
 import static uk.gov.hmcts.ccd.sdk.doctoolkit.support.ToolkitFixtures.fixture;
 import static uk.gov.hmcts.ccd.sdk.doctoolkit.support.ToolkitFixtures.load;
@@ -13,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -88,6 +90,28 @@ class DocConversionTest {
       assertThat(text(document, 3)).isBlank();
       assertThat(document.getDocumentInformation().getTitle())
           .isEqualTo("CPC-01 1234-5678-9012-3456");
+    }
+  }
+
+  @Test
+  void printedLetterCanFitEvidenceWithoutRenderingIt() throws Exception {
+    PdfRequest request = PdfRequest.builder("CPC-01 1234-5678-9012-3456")
+        .document(PdfPart.builder(DocSource.file(Fixtures.mixedLayoutPdf(sources)))
+            .fitted().build())
+        .print(PrintOptions.bulkPrint())
+        .build();
+
+    try (PdfResult result = toolkit.render(request); PDDocument document = load(result)) {
+      assertThat(result.pageCount()).isEqualTo(4);
+      // Still text, not a picture of it.
+      assertThat(text(document, 1)).contains("Claim for possession: bleed to edge");
+      // Turned onto portrait, so extracted a few letters per line.
+      assertThat(text(document, 2).replaceAll("\\s", ""))
+          .contains("Rentarrearsschedule(landscape)");
+      for (PDPage page : document.getPages()) {
+        assertThat(page.getMediaBox().getWidth()).isCloseTo(595.3f, within(0.5f));
+        assertThat(page.getMediaBox().getHeight()).isCloseTo(841.9f, within(0.5f));
+      }
     }
   }
 

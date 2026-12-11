@@ -93,7 +93,7 @@ PdfRequest.builder("CPC-01 1234")
 | `classification(...)` | `PUBLIC` |
 
 Top-level documents come before sections, and sections nest. `build()` rejects a request that
-would produce nothing, `unchanged()` parts anywhere but a printed plain join, and a printed plain
+would produce nothing, `unchanged()` or `fitted()` parts anywhere but a printed plain join, and a printed plain
 join with placeholders (a letter is sent complete or not at all) or the confidential marking (it
 prints each part as it is; a printed bundle carries the marking).
 
@@ -148,6 +148,14 @@ policy, with `isTransient()` true, so it can be tried again rather than publishe
 turned, even page counts, a 20 MiB limit and greyscale above 80% of it; change any of it with
 `toBuilder()`. A printed plain join prints each part on its own sheets, `unchanged()` parts as they
 are; a printed bundle is assembled, then printed whole.
+
+Printing renders each page to an image, which changes how it looks: resolution, colour and text
+all become pixels. For documents that should reach the reader as they were given, such as
+uploaded evidence, mark the part `fitted()`: each page of a PDF is scaled into the margins,
+centred and turned to portrait, with its content passed through untouched. Nothing in it is
+decoded, so the printer decodes it, colour stays colour and text stays text. Annotations that
+print, and form field values, are drawn on. Other types are converted as usual. A letter with
+fitted pages is not identified as PDF/X-1a.
 
 ## Making a document now
 
