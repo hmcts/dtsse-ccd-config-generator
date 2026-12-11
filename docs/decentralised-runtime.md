@@ -50,7 +50,7 @@ fully structured set of tables; the CaseView is now an API contract rather than 
 Case views can also inject dynamically rendered HTML/Markdown at runtime, avoiding the need to store presentation
 fragments in the database.
 
-If configured in your CCD definition, the SDK computes and sets `SearchCriteria` for Global Search following CaseView loading, based on your CCD definition and the data returned by your view, which will subsequently be indexed into Elasticsearch.
+If configured in your CCD definition, the SDK computes and sets `SearchCriteria` for Global Search following CaseView loading, based on your CCD definition and the data returned by your view, which will subsequently be indexed into Elasticsearch. The SDK reads your CCD definition from its definition snapshots (see [Definition snapshots](#definition-snapshots)), so a case type with no snapshot gets no `SearchCriteria`.
 
 > **Mandatory:** Every decentralised case type must have an associated `CaseView`. Register separate beans per case type;
 > the runtime fails fast if it cannot match a case type to a view or if multiple views match the same case type.
@@ -289,11 +289,26 @@ A decentralised event's handler registers work the same way, through `EventPaylo
 
 Supplementary data operations are implemented and persisted in the `ccd.case_data` table via [`SupplementaryDataService`](../sdk/decentralised-runtime/src/main/java/uk/gov/hmcts/ccd/sdk/impl/SupplementaryDataService.java), using PostgreSQL’s JSON functions to apply `$set`/`$inc` style updates atomically.
 
+## Definition snapshots
+
+Global Search's `SearchCriteria` and message publishing both need your CCD definition at runtime. The SDK reads it from definition snapshots: one JSON file per case type, named after it, such as `CIVIL.json`. cftlib's `dumpCCDDefinitions` task writes them to `build/cftlib/definition-snapshots`: it starts your application with CCD, imports your definition and writes what CCD's definition store holds.
+
+By default the SDK reads them from `build/cftlib/definition-snapshots`, relative to the application's working directory. Set `ccd.definition-snapshots.location` to read them from another Spring resource location:
+
+```yaml
+ccd:
+  definition-snapshots:
+    # Snapshots packaged into the jar, under definition-snapshots/
+    location: classpath:definition-snapshots/
+```
+
+A test can point this at snapshots of its own in its test resources. A location that does not exist, or has no `.json` files, gives no snapshots.
+
 ## Message publishing to Azure Service Bus
 
 Messaging is on by default: each event is written to the transactional outbox table, `message_queue_candidates`, based on your CCD definition, mirroring CCD's implementation.
 
-The definition comes from the snapshots in `build/cftlib/definition-snapshots`, which deployed services must ship in their image. With messaging on, the application fails to start if there are no snapshots, and an event whose case type has no snapshot fails and rolls back rather than committing without its message.
+The definition comes from the [definition snapshots](#definition-snapshots), which deployed services must ship. With messaging on, the application fails to start if there are no snapshots, and an event whose case type has no snapshot fails and rolls back rather than committing without its message.
 
 A service that does not publish CCD messages must turn messaging off:
 
