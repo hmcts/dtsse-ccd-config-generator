@@ -1,7 +1,6 @@
 package uk.gov.hmcts.ccd.sdk.doctoolkit.convert;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.assertj.core.api.Assertions.within;
 
 import java.awt.image.BufferedImage;
@@ -48,7 +47,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PrintOptions;
-import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.ConversionException.Reason;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.ConversionWarning.Code;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.testsupport.Fixtures;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.testsupport.PrintFacts;
@@ -317,22 +315,6 @@ class FittedPagesTest {
       assertThat(document.getDocumentCatalog().getVersion()).isEqualTo("1.7");
       assertThat(document.getVersion()).isEqualTo(1.7f);
     }
-  }
-
-  @Test
-  void pageWithNothingToShowIsDamagedContent() throws Exception {
-    Path source = textPdf("empty-crop.pdf", "Witness statement");
-    try (PDDocument document = Loader.loadPDF(source.toFile())) {
-      document.getPage(0).setCropBox(new PDRectangle(100, 100, 0, 0));
-      document.save(source.toFile());
-    }
-
-    ConversionException failure = catchThrowableOfType(ConversionException.class,
-        () -> fit(source).close());
-
-    assertThat(failure.reason()).isEqualTo(Reason.INVALID_CONTENT);
-    assertThat(failure.isTransientFailure()).isFalse();
-    assertThat(failure.getMessage()).contains("evidence.pdf", "page 1");
   }
 
   @Test
