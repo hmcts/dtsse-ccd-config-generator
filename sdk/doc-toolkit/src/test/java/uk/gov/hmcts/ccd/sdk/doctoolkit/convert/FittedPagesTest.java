@@ -1,6 +1,7 @@
 package uk.gov.hmcts.ccd.sdk.doctoolkit.convert;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.assertj.core.api.Assertions.within;
 
 import java.awt.image.BufferedImage;
@@ -47,6 +48,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PrintOptions;
+import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.ConversionException.Reason;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.ConversionWarning.Code;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.testsupport.Fixtures;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.testsupport.PrintFacts;
@@ -298,6 +300,39 @@ class FittedPagesTest {
     try (ConvertedPdf letter = fit(source)) {
       assertThat(inkRatio(printed(letter.file(), true))).as("printed, fitted").isZero();
     }
+  }
+
+  /** The fitted pages are the source's own objects, so the letter declares their version. */
+  @Test
+  void theLetterDeclaresTheSourcesPdfVersion() throws Exception {
+    Path source = textPdf("v17.pdf", "Inspection report");
+    try (PDDocument document = Loader.loadPDF(source.toFile())) {
+      document.setVersion(1.7f);
+      document.save(source.toFile());
+    }
+
+    try (ConvertedPdf letter = fit(source);
+        PDDocument document = Loader.loadPDF(letter.file().toFile())) {
+      // The catalog's /Version, which a reader takes over the header's when later.
+      assertThat(document.getDocumentCatalog().getVersion()).isEqualTo("1.7");
+      assertThat(document.getVersion()).isEqualTo(1.7f);
+    }
+  }
+
+  @Test
+  void pageWithNothingToShowIsDamagedContent() throws Exception {
+    Path source = textPdf("empty-crop.pdf", "Witness statement");
+    try (PDDocument document = Loader.loadPDF(source.toFile())) {
+      document.getPage(0).setCropBox(new PDRectangle(100, 100, 0, 0));
+      document.save(source.toFile());
+    }
+
+    ConversionException failure = catchThrowableOfType(ConversionException.class,
+        () -> fit(source).close());
+
+    assertThat(failure.reason()).isEqualTo(Reason.INVALID_CONTENT);
+    assertThat(failure.isTransientFailure()).isFalse();
+    assertThat(failure.getMessage()).contains("evidence.pdf", "page 1");
   }
 
   @Test

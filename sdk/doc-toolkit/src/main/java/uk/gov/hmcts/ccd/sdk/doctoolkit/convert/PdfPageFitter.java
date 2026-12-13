@@ -2,6 +2,7 @@ package uk.gov.hmcts.ccd.sdk.doctoolkit.convert;
 
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Rectangle2D;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -86,14 +87,93 @@ final class PdfPageFitter {
         }
       }
       out.getDocumentInformation().setTitle(source.getDocumentInformation().getTitle());
-      out.save(output.toFile());
+      // The pages refer to the source's own objects, written as the source has them: a later
+      // version's features (object streams, JPEG 2000, layers) need its version declared.
+      float version = Math.max(out.getVersion(), source.getVersion());
+      out.getDocument().setVersion(version);
+      out.setVersion(version);
+      save(out, name, output);
       return out.getNumberOfPages();
+    }
+  }
+
+  /**
+   * Saves the fitted pages. The source's objects are first read here, so a failure reading them
+   * is damaged content; only a failure writing {@code output} is local disk trouble.
+   */
+  private static void save(PDDocument out, String name, Path output)
+      throws ConversionException, IOException {
+    try (OutputStream file = new LocalOutput(Files.newOutputStream(output))) {
+      out.save(file);
+    } catch (LocalWriteFailure e) {
+      throw e.getCause();
+    } catch (IOException e) {
+      throw new ConversionException(Reason.INVALID_CONTENT,
+          name + ": its content could not be read: " + e, e);
+    }
+  }
+
+  /** A write to local disk that failed. */
+  private static final class LocalWriteFailure extends IOException {
+    LocalWriteFailure(IOException cause) {
+      super(cause);
+    }
+
+    @Override
+    public synchronized IOException getCause() {
+      return (IOException) super.getCause();
+    }
+  }
+
+  /** Marks failures of the underlying stream, so they are not taken for damaged content. */
+  private static final class LocalOutput extends FilterOutputStream {
+    LocalOutput(OutputStream out) {
+      super(out);
+    }
+
+    @Override
+    public void write(int b) throws LocalWriteFailure {
+      try {
+        out.write(b);
+      } catch (IOException e) {
+        throw new LocalWriteFailure(e);
+      }
+    }
+
+    @Override
+    public void write(byte[] b, int off, int len) throws LocalWriteFailure {
+      try {
+        out.write(b, off, len);
+      } catch (IOException e) {
+        throw new LocalWriteFailure(e);
+      }
+    }
+
+    @Override
+    public void flush() throws LocalWriteFailure {
+      try {
+        out.flush();
+      } catch (IOException e) {
+        throw new LocalWriteFailure(e);
+      }
+    }
+
+    @Override
+    public void close() throws LocalWriteFailure {
+      try {
+        out.close();
+      } catch (IOException e) {
+        throw new LocalWriteFailure(e);
+      }
     }
   }
 
   private static PDPage fitted(PDDocument out, PDDocument source, PDPage page,
       PrintRenderer layout, PrintOptions options, String identity) throws IOException {
     PDRectangle crop = page.getCropBox();
+    if (!(crop.getWidth() > 0 && crop.getHeight() > 0)) {
+      throw new IOException("its crop box " + crop + " has no area");
+    }
     int rotation = page.getRotation();
     boolean quarterTurned = rotation % 180 != 0;
     float shownWidth = quarterTurned ? crop.getHeight() : crop.getWidth();
