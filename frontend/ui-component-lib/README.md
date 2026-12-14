@@ -174,13 +174,40 @@ entry and the PCS consumer Webpack Sass build. Selective component imports
 are a later host optimisation once you no longer need the full Design System
 surface.
 
-Pass an XUI base URL when the links should resolve directly to XUI. The support
-links are Accessibility, Terms and conditions, Cookies, Privacy, Get help, then
-Site map (`/sitemap`). They open in the same tab, as in the Design System
-example, and use its link text (“Privacy”, “Accessibility”, “Cookies”, “Terms
-and conditions”). The Privacy link still points at `/privacy-policy`. Before upgrading consuming services,
-deploy an XUI version with the `/sitemap` page from
+The support links are Accessibility, Terms and conditions, Cookies, Privacy,
+Get help, then Site map (`/sitemap`). They open in the same tab, as in the
+Design System example, and use its link text (“Privacy”, “Accessibility”,
+“Cookies”, “Terms and conditions”). The Privacy link still points at
+`/privacy-policy`. XUI serves all six pages; `/sitemap` arrived with
 [EXUI-5193](https://github.com/hmcts/rpx-xui-webapp/pull/5483).
+
+### Use in PCS frontend
+
+PCS frontend takes the footer the same way as the header: it builds both models
+per request, resolving their links against XUI (`xui.uri`), and renders both
+package macros from the package's Nunjucks path. PCS has no `/sitemap` page of
+its own, so the footer must get the XUI base URL, just as the header does.
+
+```ts
+import { buildFooterModel, buildHeaderModel } from '@hmcts-cft/cft-ui-component-lib';
+
+const xuiBaseUri: string = config.get('xui.uri');
+res.locals.headerModel = buildHeaderModel({ xuiBaseUrl: xuiBaseUri, user: { roles } });
+res.locals.footerModel = buildFooterModel({ baseUrl: xuiBaseUri });
+```
+
+```njk
+{% from "xui-header/macro.njk" import hmctsXuiHeader %}
+{% from "footer/macro.njk" import hmctsUiFooter %}
+
+{% block header %}{{ hmctsXuiHeader(headerModel) }}{% endblock %}
+{% block footer %}{{ hmctsUiFooter(footerModel) }}{% endblock %}
+```
+
+`./gradlew :ui-component-lib:pcsConsumerCheck` builds both models this way,
+renders PCS's real `stepsTemplate.njk`, and fails unless the footer is
+byte-identical to `govukFooter`, every support link points at XUI, and none
+opens a new tab.
 
 ### `FooterContext` input
 
