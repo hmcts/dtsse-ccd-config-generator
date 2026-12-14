@@ -93,8 +93,8 @@ public final class PdfPart {
    * Whether, when printing, a PDF part's pages are fitted to the printable area without being
    * rendered: each page's content, with its text, fonts, colours and images exactly as they
    * are, is scaled to fit, centred, and turned when landscape. Annotations that print, such as
-   * filled-in form fields, are drawn on. For documents such as uploaded evidence, which should
-   * reach the reader as they were given. A part of another type is converted as usual.
+   * filled-in form fields, are drawn on. An unusable printable appearance fails conversion.
+   * A part of another type is converted as usual.
    */
   public boolean fitted() {
     return fitted;

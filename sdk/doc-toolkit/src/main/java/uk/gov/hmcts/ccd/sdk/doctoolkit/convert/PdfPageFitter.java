@@ -21,7 +21,6 @@ import org.apache.pdfbox.pdmodel.documentinterchange.markedcontent.PDPropertyLis
 import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream;
-import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
 import org.apache.pdfbox.util.Matrix;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PrintOptions;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.ConversionException.Reason;
@@ -31,9 +30,8 @@ import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.PrintRenderer.Placement;
  * Fits each page of a PDF into the printable area of a print page without rendering it. The
  * page's own content, with its text, fonts, colours and images exactly as they are, is drawn as
  * one form, scaled to fit, centred, and turned when landscape, just as {@link PrintRenderer}
- * places a rendered page. Nothing is decoded or re-encoded: whatever the page holds reaches the
- * printer as it was given. Annotations that print, such as filled-in form fields and stamps,
- * are drawn on top, as a viewer prints them.
+ * places a rendered page. Images are passed through without decoding. Printable
+ * annotations, such as filled-in form fields and stamps, are drawn on top.
  */
 final class PdfPageFitter {
 
@@ -57,16 +55,7 @@ final class PdfPageFitter {
     // page shows, so nothing in them can be missed.
     String sourceDigest = sha256(sourceFile);
     PrintRenderer layout = new PrintRenderer(options, scratchDirectory);
-    PDAcroForm form = source.getDocumentCatalog().getAcroForm(null);
-    if (form != null && form.getNeedAppearances()) {
-      // The form asks viewers to draw its fields' values; do so, as they would.
-      try {
-        form.refreshAppearances();
-      } catch (IOException e) {
-        throw new ConversionException(Reason.INVALID_CONTENT,
-            name + ": its form fields could not be drawn: " + e, e);
-      }
-    }
+    PrintAnnotations.prepare(source, name);
     try (PDDocument out = new PDDocument(MemoryUsageSetting.setupMixed(
         PdfChecks.MAX_CACHE_HEAP_BYTES).setTempDir(scratchDirectory.toFile()).streamCache)) {
       // Optional content keeps its print visibility: without its definitions, a viewer would
@@ -76,8 +65,9 @@ final class PdfPageFitter {
       int number = 0;
       for (PDPage page : source.getPages()) {
         number++;
+        PrintAnnotations.checkPage(source, page, name, number);
         try {
-          out.addPage(fitted(out, source, page, layout, options,
+          out.addPage(fitted(out, page, layout, options,
               sourceDigest + " page " + number));
         } catch (IOException e) {
           // Reading the source, not local disk: the page's content is damaged.
@@ -96,7 +86,7 @@ final class PdfPageFitter {
     }
   }
 
-  private static PDPage fitted(PDDocument out, PDDocument source, PDPage page,
+  private static PDPage fitted(PDDocument out, PDPage page,
       PrintRenderer layout, PrintOptions options, String identity) throws IOException {
     PDRectangle crop = page.getCropBox();
     int rotation = page.getRotation();
@@ -129,7 +119,7 @@ final class PdfPageFitter {
           shownHeight)));
       contents.drawForm(content);
       for (PDAnnotation annotation : page.getAnnotations()) {
-        drawAnnotation(contents, source, annotation);
+        drawAnnotation(contents, out, page, annotation);
       }
       contents.restoreGraphicsState();
     }
@@ -172,23 +162,26 @@ final class PdfPageFitter {
    * Draws an annotation's appearance where a viewer prints it: its bounding box, transformed
    * by its matrix, fitted to the annotation's rectangle (PDF 32000-1, 12.5.5).
    */
-  private static void drawAnnotation(PDPageContentStream contents, PDDocument source,
+  private static void drawAnnotation(PDPageContentStream contents, PDDocument out, PDPage page,
       PDAnnotation annotation) throws IOException {
-    if (!annotation.isPrinted() || annotation.isHidden()) {
+    if (!PrintAnnotations.prints(annotation)) {
       return;
-    }
-    if (annotation.getNormalAppearanceStream() == null) {
-      annotation.constructAppearances(source);
     }
     PDAppearanceStream appearance = annotation.getNormalAppearanceStream();
+    if (appearance.getResources() == null && page.getResources() != null) {
+      // The source page now lives inside a sibling form. Bind its resources to a local
+      // copy: the same appearance can use different fonts or images on another page.
+      PDAppearanceStream local = new PDAppearanceStream(out);
+      local.getCOSObject().addAll(appearance.getCOSObject());
+      try (InputStream in = appearance.getCOSObject().createRawInputStream();
+          OutputStream copy = local.getCOSObject().createRawOutputStream()) {
+        in.transferTo(copy);
+      }
+      local.setResources(page.getResources());
+      appearance = local;
+    }
     PDRectangle rect = annotation.getRectangle();
-    if (appearance == null || appearance.getBBox() == null || rect == null) {
-      return;
-    }
     Rectangle2D shape = appearance.getBBox().transform(appearance.getMatrix()).getBounds2D();
-    if (shape.getWidth() <= 0 || shape.getHeight() <= 0) {
-      return;
-    }
     AffineTransform toRect =
         AffineTransform.getTranslateInstance(rect.getLowerLeftX(), rect.getLowerLeftY());
     toRect.scale(rect.getWidth() / shape.getWidth(), rect.getHeight() / shape.getHeight());
@@ -199,6 +192,12 @@ final class PdfPageFitter {
       contents.beginMarkedContent(COSName.OC, layer);
     }
     contents.saveGraphicsState();
+    if (annotation.isNoRotate() && page.getRotation() != 0) {
+      // Undo only the source page rotation about the upper-left anchor. The sheet's
+      // landscape turn still applies to both the annotation and the underlying page.
+      contents.transform(new Matrix(AffineTransform.getQuadrantRotateInstance(
+          page.getRotation() / 90, rect.getLowerLeftX(), rect.getUpperRightY())));
+    }
     contents.transform(new Matrix(toRect));
     contents.drawForm(appearance);
     contents.restoreGraphicsState();

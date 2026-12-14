@@ -157,22 +157,21 @@ is not identified as PDF/X-1a.
 
 #### Printing evidence
 
-Keep fitting opt-in. **A successful conversion does not guarantee that the print copy
-preserves the evidence.** A printable annotation can lose its font or image, or move to
-the wrong transaction on a rotated statement. Both conversion paths can omit a populated
-field that has no saved appearance. The PDF/X warning says nothing about these losses.
+Fitting is opt-in. The fitter keeps the source page resources available to annotations
+that rely on them, and honours `NoRotate` so a stamp stays on the right row of a rotated
+statement. Both print paths regenerate missing text and choice field appearances when
+the field has no saved appearances. If the form requests a refresh, they refresh the form.
 
-The following safeguards are required before relying on fitting for evidence. The toolkit
-does not yet enforce them all.
+Both paths reject printable annotations that still lack a usable appearance or placement
+with `INVALID_CONTENT`. Route those failures for manual review. Do not silently omit the
+document or retry it as an image. Pop-ups and zero-size signature widgets do not print.
 
-- Preserve the resources used by each printable annotation and honour `NoRotate` so the
-  annotation stays attached to the right content.
-- Regenerate missing field appearances from their values where possible and verify the result.
-- If the toolkit cannot reliably preserve printable content, fail the conversion and route
-  the document for manual review. Do not silently omit content or retry as an image.
-- Check the final assembled letter against the original with an independent renderer and
-  the downstream print renderer. Include signatures, corrections, cancellation stamps,
-  rotated pages and filled forms in regression tests.
+**A successful conversion does not guarantee that the print copy preserves the evidence.**
+These checks cannot detect every rendering error, such as a stale appearance that disagrees
+with a field value. The PDF/X warning concerns conformance only. Before using fitting for
+evidence, compare the final assembled letter with the original using an independent renderer
+and the downstream print renderer. Include signatures, corrections, cancellation stamps,
+rotated pages and filled forms.
 
 ## Making a document now
 

@@ -1,6 +1,7 @@
 package uk.gov.hmcts.ccd.sdk.doctoolkit.convert;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.assertj.core.api.Assertions.within;
 
 import java.awt.image.BufferedImage;
@@ -48,6 +49,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PrintOptions;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.ConversionWarning.Code;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.testsupport.Fixtures;
@@ -193,6 +195,46 @@ class FittedPagesTest {
   void reversalDoesNotMoveToThe12JuneTransfer() throws Exception {
     BufferedImage page = printEvidence("rotation", Route.FIT);
     assertThat(inkIn(page, 260, 267, 410, 296)).as("12 June transfer must be unmarked").isZero();
+  }
+
+  @ParameterizedTest
+  @EnumSource(Route.class)
+  void rejectsAnUnprintableWidgetInsteadOfDroppingIt(Route route) throws Exception {
+    Path pdf = inputs.resolve("widget.pdf");
+    try (PDDocument document = new PDDocument()) {
+      document.addPage(new PDPage(PDRectangle.A4));
+      PDPage second = new PDPage(PDRectangle.A4);
+      document.addPage(second);
+      PDAnnotationWidget widget = new PDAnnotationWidget();
+      widget.setPrinted(true);
+      widget.setRectangle(new PDRectangle(40, 500, 200, 60));
+      second.getAnnotations().add(widget);
+      document.save(pdf.toFile());
+    }
+
+    ConversionException failure = catchThrowableOfType(ConversionException.class,
+        () -> (route == Route.FIT ? fit(pdf) : convert(pdf)).close());
+    assertThat(failure).hasMessageContaining("evidence.pdf").hasMessageContaining("page 2")
+        .hasMessageContaining("Widget");
+    assertThat(failure.reason()).isEqualTo(ConversionException.Reason.INVALID_CONTENT);
+  }
+
+  @Test
+  void rejectsAnAppearanceWithNoDrawableArea() throws Exception {
+    Path pdf = inputs.resolve("stamp.pdf");
+    try (PDDocument document = new PDDocument()) {
+      PDPage page = new PDPage(PDRectangle.A4);
+      document.addPage(page);
+      PDAnnotationSquare stamp = square(document, new PDRectangle(50, 50, 40, 40), true);
+      stamp.getNormalAppearanceStream().setBBox(new PDRectangle(0, 40));
+      page.getAnnotations().add(stamp);
+      document.save(pdf.toFile());
+    }
+    ConversionException failure = catchThrowableOfType(ConversionException.class,
+        () -> fit(pdf).close());
+    assertThat(failure).hasMessageContaining("evidence.pdf").hasMessageContaining("page 1")
+        .hasMessageContaining("Square");
+    assertThat(failure.reason()).isEqualTo(ConversionException.Reason.INVALID_CONTENT);
   }
 
   private enum Route { FIT, CONVERT }
