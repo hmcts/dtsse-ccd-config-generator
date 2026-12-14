@@ -40,14 +40,30 @@ class DocJobQueueProbeTest {
   }
 
   @Test
+  void backgroundWorkCountsAsWaitingButNotAsOverdue() {
+    insertJob("rebuild", "5 hours", 1);
+    insertJob("letter", "5 minutes");
+
+    QueueStatus status = probe.measure(jdbc);
+
+    assertThat(status.waiting()).isEqualTo(2);
+    assertThat(status.oldestDue()).isBetween(Duration.ofMinutes(5), Duration.ofMinutes(6));
+  }
+
+  @Test
   void reportsNothingDueWhenEmpty() {
     assertThat(probe.measure(jdbc)).isEqualTo(new QueueStatus(0, Duration.ZERO, 0));
   }
 
   private void insertJob(String key, String ago) {
+    insertJob(key, ago, 0);
+  }
+
+  private void insertJob(String key, String ago, int priority) {
     jdbc.update("""
-        insert into bundling.doc_job (case_reference, job_key, case_revision, fingerprint, request, submitted_at)
-        values (?, ?, 1, gen_random_uuid(), '{}', now() - ?::interval)
-        """, REFERENCE, key, ago);
+        insert into bundling.doc_job
+          (case_reference, job_key, case_revision, fingerprint, request, submitted_at, priority)
+        values (?, ?, 1, gen_random_uuid(), '{}', now() - ?::interval, ?)
+        """, REFERENCE, key, ago, priority);
   }
 }
