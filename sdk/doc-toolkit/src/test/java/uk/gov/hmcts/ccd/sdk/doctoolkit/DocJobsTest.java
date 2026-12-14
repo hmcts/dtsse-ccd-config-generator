@@ -432,6 +432,16 @@ class DocJobsTest {
   }
 
   @Test
+  void anUnchangedBackgroundSubmitLeavesACaseEventsJobUrgent() {
+    insertCase(OTHER_CASE);
+    submit(CASE, bundleOf("one-page.pdf"), DocJobs.Priority.NORMAL);
+    submit(CASE, bundleOf("one-page.pdf"), DocJobs.Priority.BACKGROUND);
+    submit(OTHER_CASE, bundleOf("one-page.pdf"), DocJobs.Priority.NORMAL);
+
+    assertThat(claimedCases()).containsExactly(CASE, OTHER_CASE);
+  }
+
+  @Test
   void backgroundWorkDoesNotHoldBackACaseEventsJob() {
     insertCase(OTHER_CASE);
     submit(CASE, bundleOf("one-page.pdf"), DocJobs.Priority.NORMAL);

@@ -41,23 +41,16 @@ public class DocJobRepository {
   }
 
   /**
-   * Submits a case's document at the case's revision in this transaction. A request the same as
-   * the one last handed to the service cancels any pending work; one the same as the pending
-   * request leaves it, and its revision, as they are; anything else replaces the pending request.
-   * A row a worker holds stays held: the worker's result is refused, and the newer request runs
-   * once it lets go.
+   * Submits a case's document at the case's revision in this transaction, at {@code priority}: jobs
+   * are claimed lowest priority first, then oldest first. A request the same as the one last handed
+   * to the service cancels any pending work; one the same as the pending request leaves it, and its
+   * revision, as they are, apart from taking the more urgent priority; anything else replaces the
+   * pending request. A job keeps the most urgent priority it was submitted at, so a case event moves
+   * its case's pending background job forward. A row a worker holds stays held: the worker's result
+   * is refused, and the newer request runs once it lets go.
    *
    * @return whether this queued a render: false when the request is the one last handed over or
    *     the one already pending
-   */
-  public boolean submit(long caseReference, String key, String requestJson) {
-    return submit(caseReference, key, requestJson, 0);
-  }
-
-  /**
-   * Submits as {@link #submit(long, String, String)} does, at {@code priority}: jobs are claimed
-   * lowest priority first. A job keeps the most urgent priority it was submitted at, so a case event
-   * moves its case's pending background job forward even when the request is unchanged.
    */
   public boolean submit(long caseReference, String key, String requestJson, int priority) {
     MapSqlParameterSource params = params("case", caseReference, "key", key,

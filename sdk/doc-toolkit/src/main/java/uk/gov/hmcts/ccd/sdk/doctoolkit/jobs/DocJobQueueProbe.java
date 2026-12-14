@@ -9,9 +9,11 @@ import uk.gov.hmcts.ccd.sdk.monitoring.QueueStatus;
 public class DocJobQueueProbe implements QueueProbe {
 
   // A job that is given up on is removed from the queue and reported to the service's DocJobHandler.
+  // Only case events' jobs count towards how overdue the queue is: background work waits by design.
   private static final String SQL = """
       select count(*) as waiting,
-             extract(epoch from now() - min(submitted_at)) as oldest_due_seconds,
+             extract(epoch from now() - min(submitted_at) filter (where priority = 0))
+               as oldest_due_seconds,
              0 as failed
         from bundling.doc_job
       """;
