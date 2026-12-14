@@ -176,10 +176,11 @@ public final class DocJobWorker implements AutoCloseable {
       }
       return;
     } catch (RuntimeException e) {
-      log.error("Doc job {}: rendering failed unexpectedly", job, e);
       if (!finalAttempt) {
+        log.warn("Doc job {}: rendering failed unexpectedly", job, e);
         retry(claimed, e.toString());
       } else {
+        log.error("Doc job {}: rendering failed unexpectedly", job, e);
         fail(claimed, "RENDER_FAILED", "Rendering failed: " + e, List.of());
       }
       return;
@@ -223,10 +224,11 @@ public final class DocJobWorker implements AutoCloseable {
       Throwable cause = e instanceof HandlerFailed ? e.getCause() : e;
       boolean attaching = e instanceof DocToolkitException;
       String what = attaching ? "attaching the document" : "the DocJobHandler";
-      log.error("Doc job {}: {} failed", job, what, cause);
       if (claimed.attempts() < settings.maxAttempts()) {
+        log.warn("Doc job {}: {} failed", job, what, cause);
         retry(claimed, what + " failed: " + cause);
       } else {
+        log.error("Doc job {}: {} failed", job, what, cause);
         fail(claimed, attaching ? "UPLOAD_FAILED" : "HANDLER_FAILED",
             what + " failed " + claimed.attempts() + " time(s). Last failure: " + cause,
             List.of());

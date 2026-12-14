@@ -9,6 +9,10 @@ import static uk.gov.hmcts.ccd.sdk.doctoolkit.support.ToolkitFixtures.SERVICE_TO
 import static uk.gov.hmcts.ccd.sdk.doctoolkit.support.ToolkitFixtures.SYSTEM_USER;
 import static uk.gov.hmcts.ccd.sdk.doctoolkit.support.ToolkitFixtures.fixture;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -29,6 +33,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
@@ -57,6 +62,8 @@ class DocJobsTest {
   private final FakeCdam cdam = new FakeCdam();
   private final RecordingHandler handler = new RecordingHandler();
   private final Map<String, UUID> inCdam = new java.util.concurrent.ConcurrentHashMap<>();
+  private final Logger workerLog = (Logger) LoggerFactory.getLogger(DocJobWorker.class);
+  private final ListAppender<ILoggingEvent> logged = new ListAppender<>();
   private DocToolkit toolkit;
   private DocJobWorker worker;
 
@@ -74,11 +81,14 @@ class DocJobsTest {
     toolkit = DocToolkit.builder().tempDirectory(work)
         .cdam(cdam, SERVICE_TOKENS, SYSTEM_USER, ONE_CASE_TYPE).build();
     worker = new DocJobWorker(repository, toolkit, handler, tx, QUICK);
+    logged.start();
+    workerLog.addAppender(logged);
   }
 
   @AfterEach
   void tearDown() {
     worker.close();
+    workerLog.detachAppender(logged);
   }
 
   @Test
@@ -282,6 +292,9 @@ class DocJobsTest {
     assertThat(cdam.uploads).hasSize(2);
     assertThat(cdam.attached()).containsExactly(cdam.uploads.getLast().id());
     assertThat(handled()).containsExactly("one-page.pdf");
+    // A failure that is retried is a warning; only giving the job up is an error.
+    assertThat(loggedAt(Level.WARN)).anyMatch(m -> m.contains("attaching the document failed"));
+    assertThat(loggedAt(Level.ERROR)).isEmpty();
   }
 
   @Test
@@ -390,6 +403,15 @@ class DocJobsTest {
       assertThat(failure.reason()).isEqualTo("HANDLER_FAILED");
       assertThat(failure.message()).contains("the service's database is down");
     });
+    assertThat(loggedAt(Level.WARN)).filteredOn(m -> m.endsWith(": the DocJobHandler failed"))
+        .hasSize(QUICK.maxAttempts() - 1);
+    assertThat(loggedAt(Level.ERROR)).filteredOn(m -> m.endsWith(": the DocJobHandler failed"))
+        .hasSize(1);
+  }
+
+  private List<String> loggedAt(Level level) {
+    return logged.list.stream().filter(event -> event.getLevel() == level)
+        .map(ILoggingEvent::getFormattedMessage).toList();
   }
 
   @Test
