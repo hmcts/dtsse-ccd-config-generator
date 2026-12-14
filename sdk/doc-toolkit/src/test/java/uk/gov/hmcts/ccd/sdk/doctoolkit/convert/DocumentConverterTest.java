@@ -13,7 +13,11 @@ import java.util.List;
 import java.util.stream.Stream;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
+import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,6 +56,47 @@ class DocumentConverterTest {
     docmosis = StubDocmosis.returning(Fixtures.pdfSaying("Converted by Docmosis"),
         inputs.resolve("docmosis-out"));
     converter = DocumentConverter.builder().docmosis(docmosis).tempDirectory(work).build();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"missing", "normal"})
+  void printsPaymentWithOrWithoutASavedAppearance(String fixture) throws Exception {
+    Path pdf = Path.of(getClass().getResource("/fixtures/evidence/" + fixture + ".pdf").toURI());
+    try (ConvertedPdf result = converter.toPrintReadyPdf(ConversionSource.of(pdf, "rent.pdf"),
+        PrintOptions.bulkPrint());
+        PDDocument letter = Loader.loadPDF(result.file().toFile())) {
+      // Inside the payment box at 72 dpi, excluding the border and surrounding labels.
+      var page = new PDFRenderer(letter).renderImage(0);
+      int ink = 0;
+      for (int y = 293; y < 317; y++) {
+        for (int x = 105; x < 310; x++) {
+          if ((page.getRGB(x, y) & 255) < 128) {
+            ink++;
+          }
+        }
+      }
+      assertThat(ink).as("GBP 950 payment").isGreaterThan(100);
+    }
+  }
+
+  @Test
+  void rejectsAnUnprintableWidgetInsteadOfDroppingIt() throws Exception {
+    Path pdf = inputs.resolve("widget.pdf");
+    try (PDDocument document = new PDDocument()) {
+      PDPage page = new PDPage(PDRectangle.A4);
+      document.addPage(page);
+      PDAnnotationWidget widget = new PDAnnotationWidget();
+      widget.setPrinted(true);
+      widget.setRectangle(new PDRectangle(40, 500, 200, 60));
+      page.getAnnotations().add(widget);
+      document.save(pdf.toFile());
+    }
+    ConversionException failure = catchThrowableOfType(ConversionException.class,
+        () -> converter.toPrintReadyPdf(ConversionSource.of(pdf, "widget.pdf"),
+            PrintOptions.bulkPrint()).close());
+    assertThat(failure).hasMessageContaining("widget.pdf").hasMessageContaining("page 1")
+        .hasMessageContaining("Widget");
+    assertThat(failure.reason()).isEqualTo(Reason.INVALID_CONTENT);
   }
 
   /**
