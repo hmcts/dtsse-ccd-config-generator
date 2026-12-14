@@ -161,10 +161,21 @@ content. The colour comes from CSS only: add `theme.bodyClass` to `<body>` and
 `govuk-overrides.css` colours the header from it. A page with no theme class
 gets `#202020`.
 
+The host is PCS frontend. Its layouts extend GOV.UK Frontend's
+`template.njk`, so they pass the class through `bodyClasses`
+([hmcts/pcs-frontend#2477](https://github.com/hmcts/pcs-frontend/pull/2477)):
+
 ```njk
-<body class="govuk-template__body {{ headerModel.theme.bodyClass }}">
-  {{ hmctsManageCasesHeader(headerModel) }}
+{% extends "govuk/template.njk" %}
+{% set bodyClasses = headerModel.theme.bodyClass if headerModel and headerModel.theme %}
+
+{% block header %}
+  {{ hmctsXuiHeader(headerModel) }}
+{% endblock %}
 ```
+
+ExUI is the visual reference for the themes only; this package does not change
+ExUI.
 
 The judicial crest is served from `/assets/ui-component-lib/images/` (the
 package `src/styles/images` directory, copied with the styles) and has empty
