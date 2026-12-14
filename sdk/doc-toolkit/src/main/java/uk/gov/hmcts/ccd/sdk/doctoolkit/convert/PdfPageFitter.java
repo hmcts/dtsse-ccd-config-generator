@@ -55,7 +55,7 @@ final class PdfPageFitter {
     // page shows, so nothing in them can be missed.
     String sourceDigest = sha256(sourceFile);
     PrintRenderer layout = new PrintRenderer(options, scratchDirectory);
-    PrintAnnotations.prepare(source, name);
+    PrintAnnotations.prepare(source);
     try (PDDocument out = new PDDocument(MemoryUsageSetting.setupMixed(
         PdfChecks.MAX_CACHE_HEAP_BYTES).setTempDir(scratchDirectory.toFile()).streamCache)) {
       // Optional content keeps its print visibility: without its definitions, a viewer would
@@ -164,7 +164,8 @@ final class PdfPageFitter {
    */
   private static void drawAnnotation(PDPageContentStream contents, PDDocument out, PDPage page,
       PDAnnotation annotation) throws IOException {
-    if (!PrintAnnotations.prints(annotation)) {
+    // Marks with nothing to print (hyperlinks, unticked boxes) passed the page check undrawn.
+    if (!PrintAnnotations.prints(annotation) || !PrintAnnotations.drawable(annotation)) {
       return;
     }
     PDAppearanceStream appearance = annotation.getNormalAppearanceStream();

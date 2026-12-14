@@ -64,7 +64,7 @@ final class PrintRenderer {
   /** Renders each page of an open PDF; returns the page count. */
   int renderPdf(PDDocument source, String name, String title, Path output)
       throws IOException, ConversionException {
-    PrintAnnotations.prepare(source, name);
+    PrintAnnotations.prepare(source);
     try (PDDocument out = newDocument()) {
       PDFRenderer renderer = new PDFRenderer(source);
       // Embedded images denser than the output are subsampled as they are decoded, rather than

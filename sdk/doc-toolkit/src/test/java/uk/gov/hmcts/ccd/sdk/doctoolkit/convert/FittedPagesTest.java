@@ -34,9 +34,15 @@ import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentGroup;
 import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentProperties;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationSquare;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream;
 import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
+import org.apache.pdfbox.pdmodel.interactive.form.PDCheckBox;
+import org.apache.pdfbox.pdmodel.interactive.form.PDField;
+import org.apache.pdfbox.pdmodel.interactive.form.PDSignatureField;
 import org.apache.pdfbox.pdmodel.interactive.form.PDTextField;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
@@ -197,26 +203,129 @@ class FittedPagesTest {
     assertThat(inkIn(page, 260, 267, 410, 296)).as("12 June transfer must be unmarked").isZero();
   }
 
+  /** A filled-in value that cannot be drawn would vanish from the print, so the part fails. */
   @ParameterizedTest
   @EnumSource(Route.class)
-  void rejectsAnUnprintableWidgetInsteadOfDroppingIt(Route route) throws Exception {
-    Path pdf = inputs.resolve("widget.pdf");
-    try (PDDocument document = new PDDocument()) {
-      document.addPage(new PDPage(PDRectangle.A4));
-      PDPage second = new PDPage(PDRectangle.A4);
-      document.addPage(second);
-      PDAnnotationWidget widget = new PDAnnotationWidget();
-      widget.setPrinted(true);
-      widget.setRectangle(new PDRectangle(40, 500, 200, 60));
-      second.getAnnotations().add(widget);
-      document.save(pdf.toFile());
-    }
+  void rejectsAFilledFieldThatCannotBeDrawn(Route route) throws Exception {
+    Path pdf = formPdf("filled.pdf", (document, form, page) -> {
+      PDTextField field = new PDTextField(form);
+      field.setPartialName("name");
+      // No default appearance and no form resources: PDFBox has no font to draw it with.
+      field.getCOSObject().setString(COSName.V, "Filled in");
+      add(form, field, page, new PDRectangle(40, 500, 200, 30));
+    }, 2);
 
     ConversionException failure = catchThrowableOfType(ConversionException.class,
         () -> (route == Route.FIT ? fit(pdf) : convert(pdf)).close());
     assertThat(failure).hasMessageContaining("evidence.pdf").hasMessageContaining("page 2")
         .hasMessageContaining("Widget");
     assertThat(failure.reason()).isEqualTo(ConversionException.Reason.INVALID_CONTENT);
+  }
+
+  /** A ticked box whose tick has no artwork would print as unticked, so the part fails. */
+  @ParameterizedTest
+  @EnumSource(Route.class)
+  void rejectsATickThatCannotBeDrawn(Route route) throws Exception {
+    Path pdf = formPdf("ticked.pdf", (document, form, page) -> {
+      PDCheckBox box = new PDCheckBox(form);
+      box.setPartialName("agree");
+      PDAnnotationWidget widget = add(form, box, page, new PDRectangle(40, 500, 20, 20));
+      boxAppearance(document, widget, "Off", "Yes");
+    }, 1);
+
+    ConversionException failure = catchThrowableOfType(ConversionException.class,
+        () -> (route == Route.FIT ? fit(pdf) : convert(pdf)).close());
+    assertThat(failure.reason()).isEqualTo(ConversionException.Reason.INVALID_CONTENT);
+  }
+
+  /**
+   * Marks with nothing of their own to print pass, as they did before annotations were checked:
+   * hyperlinks, boxes left unticked with no "off" artwork (as Word checkboxes arrive), unsigned
+   * signature fields and empty fields.
+   */
+  @ParameterizedTest(name = "{0} via {1}")
+  @CsvSource({
+      "hyperlink, FIT", "hyperlink, CONVERT",
+      "unticked box, FIT", "unticked box, CONVERT",
+      "unsigned signature, FIT", "unsigned signature, CONVERT",
+      "empty field, FIT", "empty field, CONVERT"})
+  void printsMarksWithNothingToDraw(String mark, Route route) throws Exception {
+    Path pdf = formPdf("marks.pdf", (document, form, page) -> {
+      PDRectangle rect = new PDRectangle(40, 500, 200, 30);
+      switch (mark) {
+        case "hyperlink" -> {
+          PDAnnotationLink link = new PDAnnotationLink();
+          link.setRectangle(rect);
+          link.setPrinted(true);
+          page.getAnnotations().add(link);
+        }
+        case "unticked box" -> {
+          PDCheckBox box = new PDCheckBox(form);
+          box.setPartialName("agree");
+          boxAppearance(document, add(form, box, page, rect), "Yes", "Off");
+        }
+        case "unsigned signature" -> {
+          PDSignatureField signature = new PDSignatureField(form);
+          signature.setPartialName("signature");
+          add(form, signature, page, rect);
+        }
+        default -> {
+          PDTextField field = new PDTextField(form);
+          field.setPartialName("empty");
+          add(form, field, page, rect);
+        }
+      }
+    }, 1);
+
+    try (ConvertedPdf letter = route == Route.FIT ? fit(pdf) : convert(pdf)) {
+      assertThat(inkRatio(firstPage(letter))).isZero();
+    }
+  }
+
+  /** Viewers mask a password, so its stored value is never drawn for print. */
+  @ParameterizedTest
+  @EnumSource(Route.class)
+  void neverPrintsAPassword(Route route) throws Exception {
+    Path pdf = formPdf("password.pdf", (document, form, page) -> {
+      helvetica(form);
+      PDTextField field = new PDTextField(form);
+      field.setPartialName("password");
+      field.setPassword(true);
+      field.setDefaultAppearance("/Helv 12 Tf 0 g");
+      field.getCOSObject().setString(COSName.V, "hunter2secret");
+      add(form, field, page, new PDRectangle(40, 500, 200, 30));
+    }, 1);
+
+    try (ConvertedPdf letter = route == Route.FIT ? fit(pdf) : convert(pdf);
+        PDDocument printed = Loader.loadPDF(letter.file().toFile())) {
+      assertThat(new PDFTextStripper().getText(printed)).doesNotContain("hunter2secret");
+      assertThat(inkRatio(firstPage(letter))).isZero();
+    }
+  }
+
+  /**
+   * A form asking for its fields to be redrawn keeps a field's saved appearance when the value
+   * cannot be drawn in the field's font, rather than failing the part.
+   */
+  @ParameterizedTest
+  @EnumSource(Route.class)
+  void keepsTheSavedAppearanceWhenARedrawFails(Route route) throws Exception {
+    Path pdf = formPdf("redraw.pdf", (document, form, page) -> {
+      helvetica(form);
+      form.setNeedAppearances(true);
+      PDTextField field = new PDTextField(form);
+      field.setPartialName("town");
+      field.setDefaultAppearance("/Helv 12 Tf 0 g");
+      field.getCOSObject().setString(COSName.V, "Łódź");
+      PDAnnotationWidget widget = add(form, field, page, new PDRectangle(40, 500, 200, 30));
+      PDAppearanceDictionary appearance = new PDAppearanceDictionary();
+      appearance.setNormalAppearance(block(document, 200, 30));
+      widget.setAppearance(appearance);
+    }, 1);
+
+    try (ConvertedPdf letter = route == Route.FIT ? fit(pdf) : convert(pdf)) {
+      assertThat(inkRatio(firstPage(letter))).isPositive();
+    }
   }
 
   @Test
@@ -238,6 +347,68 @@ class FittedPagesTest {
   }
 
   private enum Route { FIT, CONVERT }
+
+  @FunctionalInterface
+  private interface FormBuilder {
+    void build(PDDocument document, PDAcroForm form, PDPage page) throws IOException;
+  }
+
+  /** A blank A4 PDF with a form, whose last page the builder fills. */
+  private Path formPdf(String name, FormBuilder builder, int pages) throws IOException {
+    Path pdf = inputs.resolve(name);
+    try (PDDocument document = new PDDocument()) {
+      for (int i = 0; i < pages; i++) {
+        document.addPage(new PDPage(PDRectangle.A4));
+      }
+      PDAcroForm form = new PDAcroForm(document);
+      document.getDocumentCatalog().setAcroForm(form);
+      builder.build(document, form, document.getPage(pages - 1));
+      document.save(pdf.toFile());
+    }
+    return pdf;
+  }
+
+  private static PDAnnotationWidget add(PDAcroForm form, PDField field, PDPage page,
+      PDRectangle rect) throws IOException {
+    form.getFields().add(field);
+    PDAnnotationWidget widget = field.getWidgets().get(0);
+    widget.setRectangle(rect);
+    widget.setPage(page);
+    widget.setPrinted(true);
+    page.getAnnotations().add(widget);
+    return widget;
+  }
+
+  /**
+   * Gives a box artwork for {@code drawn} only, and sets its state to {@code state}.
+   */
+  private static void boxAppearance(PDDocument document, PDAnnotationWidget widget, String drawn,
+      String state) throws IOException {
+    COSDictionary normal = new COSDictionary();
+    normal.setItem(COSName.getPDFName(drawn), block(document, 20, 20));
+    PDAppearanceDictionary appearance = new PDAppearanceDictionary();
+    appearance.getCOSObject().setItem(COSName.N, normal);
+    widget.setAppearance(appearance);
+    widget.setAppearanceState(state);
+  }
+
+  /** An appearance filled black. */
+  private static PDAppearanceStream block(PDDocument document, float width, float height)
+      throws IOException {
+    PDAppearanceStream block = new PDAppearanceStream(document);
+    block.setBBox(new PDRectangle(width, height));
+    try (OutputStream out = block.getCOSObject().createOutputStream()) {
+      out.write(("0 g 0 0 " + width + " " + height + " re f").getBytes(StandardCharsets.US_ASCII));
+    }
+    return block;
+  }
+
+  private static void helvetica(PDAcroForm form) {
+    PDResources resources = new PDResources();
+    resources.put(COSName.getPDFName("Helv"),
+        new PDType1Font(Standard14Fonts.FontName.HELVETICA));
+    form.setDefaultResources(resources);
+  }
 
   private BufferedImage printEvidence(String fixture, Route route) throws Exception {
     Path pdf = Path.of(getClass().getResource("/fixtures/evidence/" + fixture + ".pdf").toURI());
