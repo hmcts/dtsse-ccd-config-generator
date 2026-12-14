@@ -118,11 +118,12 @@ const createCaseModel = buildCreateCaseModel({
 or the legacy alias `hmctsXuiHeader`, which composes:
 
 1. [`govukSkipLink`](https://design-system.service.gov.uk/components/skip-link/)
-2. [`govukServiceNavigation`](https://design-system.service.gov.uk/components/service-navigation/) (inverse / Manage Cases black bar — **no** `govukHeader` crown). Role-filtered nav links, with Sign out and 16-digit case reference search (`govukInput` + `govukButton`) in the inline end slot
+2. [`govukServiceNavigation`](https://design-system.service.gov.uk/components/service-navigation/) (inverse, recoloured per theme — **no** `govukHeader` crown). Theme logo in the start slot; role-filtered nav links; Sign out and 16-digit case reference search (`govukInput` + `govukButton`) in the inline end slot
 3. [`govukPhaseBanner`](https://design-system.service.gov.uk/components/phase-banner/) (Beta + feedback link)
 
-The package owns role-to-theme and role-to-nav-link policy. Themes only change
-the service name (`Manage Cases` vs `Judicial Case Manager`). Hosts supply the
+The package owns role-to-theme and role-to-nav-link policy. The theme sets the
+service name, the logo and the body class that colours the header (see
+[Header variants](#header-variants)). Hosts supply the
 app base URL (absolute or site-relative), deployment environment, optional
 feedback URL, and user roles. Logout remains `/logout`. Hosts mark the active
 nav item by setting `current: true` on a `HeaderNavItem` in `primaryNav` before
@@ -146,11 +147,36 @@ resolve that path.
 
 ### Header variants
 
-Themes still resolve from roles for service naming:
+`buildHeaderModel` picks the theme from the user's roles. The first matching
+row wins, mirroring ExUI's `themeConfigs`:
 
-**Default / MyHMCTS** — service name “Manage Cases”
+| Theme (`theme.key`) | Roles | Service name | Logo (`theme.logo`) | Body class (`theme.bodyClass`) | Header colour |
+|---------------------|-------|--------------|---------------------|--------------------------------|---------------|
+| `judicial` | `judge`, `judiciary` or `panelmember` | Judicial Case Manager | `judicial` (crest) | `theme-judicial` | `#8d0f0e` |
+| `solicitor` | `pui-case-manager` | Manage Cases | `myhmcts` (MyHMCTS) | `theme-solicitor` | `#202020` |
+| `legalops` | any other role | Manage Cases | `none` | `theme-legalops` | `#202020` |
 
-**Judicial** — service name “Judicial Case Manager” (judge / judiciary / panelmember roles)
+The service name and logo come from the model, so the template holds no theme
+content. The colour comes from CSS only: add `theme.bodyClass` to `<body>` and
+`govuk-overrides.css` colours the header from it. A page with no theme class
+gets `#202020`.
+
+```njk
+<body class="govuk-template__body {{ headerModel.theme.bodyClass }}">
+  {{ hmctsManageCasesHeader(headerModel) }}
+```
+
+The judicial crest is served from `/assets/ui-component-lib/images/` (the
+package `src/styles/images` directory, copied with the styles) and has empty
+alt text, because the service name beside it names the service. In the demo,
+`?theme=judicial`, `?theme=solicitor` or `?theme=legalops` on any page signs the
+shell in with a role for that theme.
+
+![Legal Ops header](docs/screenshots/header-legalops.png)
+
+![Solicitor header](docs/screenshots/header-solicitor.png)
+
+![Judicial header](docs/screenshots/header-judicial.png)
 
 ## Footer
 
