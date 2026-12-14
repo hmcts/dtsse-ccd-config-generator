@@ -39,6 +39,7 @@ import uk.gov.hmcts.ccd.sdk.doctoolkit.support.OutboxDatabase;
 
 class DocJobsTest {
   private static final long CASE = 1234567890123456L;
+  private static final long OTHER_CASE = 1234567890123457L;
   private static final String KEY = "case-bundle";
   private static final DocJobWorker.Settings QUICK = new DocJobWorker.Settings(
       Duration.ofHours(1), 2, Duration.ofMinutes(1), 3, Duration.ofMillis(1),
@@ -411,6 +412,37 @@ class DocJobsTest {
   }
 
   @Test
+  void aCaseEventsJobIsRenderedBeforeEarlierBackgroundWork() {
+    insertCase(OTHER_CASE);
+    submit(CASE, bundleOf("one-page.pdf"), DocJobs.Priority.BACKGROUND);
+    submit(OTHER_CASE, bundleOf("one-page.pdf"), DocJobs.Priority.NORMAL);
+
+    assertThat(claimedCases()).containsExactly(OTHER_CASE, CASE);
+  }
+
+  @Test
+  void aCaseEventMovesItsCasesBackgroundJobForwardEvenWhenTheRequestIsUnchanged() {
+    insertCase(OTHER_CASE);
+    submit(OTHER_CASE, bundleOf("one-page.pdf"), DocJobs.Priority.BACKGROUND);
+    submit(CASE, bundleOf("one-page.pdf"), DocJobs.Priority.BACKGROUND);
+
+    assertThat(submit(CASE, bundleOf("one-page.pdf"), DocJobs.Priority.NORMAL)).isFalse();
+
+    assertThat(claimedCases()).containsExactly(CASE, OTHER_CASE);
+  }
+
+  @Test
+  void backgroundWorkDoesNotHoldBackACaseEventsJob() {
+    insertCase(OTHER_CASE);
+    submit(CASE, bundleOf("one-page.pdf"), DocJobs.Priority.NORMAL);
+    // A background rebuild with a newer request replaces the pending one but keeps it urgent.
+    submit(CASE, bundleOf("Potential_Energy_PDF.pdf"), DocJobs.Priority.BACKGROUND);
+    submit(OTHER_CASE, bundleOf("one-page.pdf"), DocJobs.Priority.NORMAL);
+
+    assertThat(claimedCases()).containsExactly(CASE, OTHER_CASE);
+  }
+
+  @Test
   void aJobWhoseWorkersKeepDyingIsFailed() {
     submit(bundleOf("one-page.pdf"));
     // Three workers claim it and die: their leases run out without a result.
@@ -528,6 +560,20 @@ class DocJobsTest {
   /** Submits as a case event would, in its own transaction. */
   private boolean submit(PdfRequest request) {
     return Boolean.TRUE.equals(tx.execute(status -> jobs.submit(CASE, KEY, request)));
+  }
+
+  private boolean submit(long reference, PdfRequest request, DocJobs.Priority priority) {
+    return Boolean.TRUE.equals(tx.execute(status -> jobs.submit(reference, KEY, request, priority)));
+  }
+
+  /** The cases whose jobs a worker claims, one at a time, in the order it claims them. */
+  private List<Long> claimedCases() {
+    List<Long> cases = new java.util.ArrayList<>();
+    List<DocJobRepository.Claimed> next;
+    while (!(next = repository.claim(1, Duration.ofHours(1), 3)).isEmpty()) {
+      cases.add(next.get(0).job().caseReference());
+    }
+    return cases;
   }
 
   private record PendingRow(long caseRevision, int attempts, boolean leased) {
