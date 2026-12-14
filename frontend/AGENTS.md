@@ -165,7 +165,7 @@ Do not treat current code as best practice solely because it ships. Documented g
 
 | Area | Current state | Preferred direction | Needs human approval? |
 |------|---------------|---------------------|------------------------|
-| Footer markup | Thin wrapper around official `govukFooter`; hosts must load peer GOV.UK Frontend CSS | Keep peer macro; prefer host Sass compile over release dist CSS; selective component imports later | Yes — consumer upgrade & visual regression across services |
+| Footer markup | Passes the model straight to official `govukFooter` (byte-identical, Design System "Footer with links"); hosts must load peer GOV.UK Frontend CSS | Keep peer macro; prefer host Sass compile over release dist CSS; selective component imports later | Yes — consumer upgrade & visual regression across services |
 | Header | Inverse `govukServiceNavigation` (Manage Cases black bar, no crown), phase banner, case-ref search + Sign out in end slot. Former Shadow DOM / `govukHeader` crown removed | Keep official service navigation macros; use `govuk-overrides.css` for ExUI two-row layout; coordinate visual change with XUI hosts | Yes for any public markup/API change |
 | PCS overrides CSS | Submodule templates load `govuk-overrides.css` after package styles; `pcsConsumerCheck` asserts order | Keep assertion when bumping PCS; track hmcts/pcs-frontend#2477 onto official master | Yes — PCS upstream PR |
 | Unused header model fields | `theme.logo` and `HeaderModel.header` remain on types but are unused (no crown / no `govukHeader`) | Remove or document as reserved in a host-portable rename PR | Yes if public API removal |
