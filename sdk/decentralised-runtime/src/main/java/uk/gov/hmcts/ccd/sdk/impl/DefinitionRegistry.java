@@ -35,7 +35,7 @@ class DefinitionRegistry {
   private final ObjectMapper mapper;
   private final String location;
   private final ResourcePatternResolver resolver;
-  private Map<String, CaseTypeDefinition> definitions = Map.of();
+  private Map<String, CaseTypeDefinition> definitions;
 
   @Autowired
   DefinitionRegistry(@Qualifier("ccd_mapper") ObjectMapper definitionMapper,
@@ -66,11 +66,12 @@ class DefinitionRegistry {
   }
 
   /**
-   * Lazily loads the case type definitions from the snapshot location.
+   * Lazily loads the case type definitions from the snapshot location, once. A service that ships no snapshots gets
+   * an empty registry, which is not rescanned on every lookup.
    */
   @SneakyThrows
   synchronized Map<String, CaseTypeDefinition> loadDefinitions() {
-    if (!this.definitions.isEmpty()) {
+    if (this.definitions != null) {
       return this.definitions;
     }
     var loaded = new HashMap<String, CaseTypeDefinition>();
@@ -81,14 +82,12 @@ class DefinitionRegistry {
       }
     }
 
-    if (loaded.isEmpty()) {
-      log.warn("DefinitionRegistry: no definition snapshots found in {}", location);
-      this.definitions = Map.of();
-      return this.definitions;
-    }
-
     this.definitions = Map.copyOf(loaded);
-    log.info("DefinitionRegistry loaded {} case type definitions from {}", this.definitions.size(), location);
+    if (this.definitions.isEmpty()) {
+      log.info("DefinitionRegistry: no definition snapshots found in {}", location);
+    } else {
+      log.info("DefinitionRegistry loaded {} case type definitions from {}", this.definitions.size(), location);
+    }
     return this.definitions;
   }
 
