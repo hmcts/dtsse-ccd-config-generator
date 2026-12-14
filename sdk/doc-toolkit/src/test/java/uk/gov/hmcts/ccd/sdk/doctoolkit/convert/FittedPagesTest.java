@@ -39,6 +39,8 @@ import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
 import org.apache.pdfbox.pdmodel.interactive.form.PDTextField;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
+import org.apache.pdfbox.rendering.PageDrawer;
+import org.apache.pdfbox.rendering.PageDrawerParameters;
 import org.apache.pdfbox.rendering.RenderDestination;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.BeforeEach;
@@ -161,6 +163,60 @@ class FittedPagesTest {
         PDDocument document = Loader.loadPDF(letter.file().toFile())) {
       List<byte[]> images = rawImages(document.getPage(0).getResources());
       assertThat(images).singleElement().isEqualTo(encoded);
+    }
+  }
+
+  // The rectangles are in points from the top left of the final A4 sheet. They exclude
+  // labels, rules and field borders so a blank field cannot pass as a printed value.
+  @ParameterizedTest(name = "{0} via {1} retains {2}")
+  @CsvSource({
+      "rotation, FIT, reversal on 19 June, 340, 313, 474, 348",
+      "rotation, CONVERT, reversal on 19 June, 340, 313, 474, 348",
+      "signature, FIT, delivery signature, 98, 328, 300, 392",
+      "signature, CONVERT, delivery signature, 98, 328, 300, 392",
+      "correction, FIT, correction to refusal of access, 90, 263, 431, 291",
+      "correction, CONVERT, correction to refusal of access, 90, 263, 431, 291",
+      "cancelled, FIT, cancellation of repayment plan, 307, 258, 493, 294",
+      "cancelled, CONVERT, cancellation of repayment plan, 307, 258, 493, 294",
+      "stamp, FIT, cancellation with local font, 307, 258, 493, 294",
+      "missing, FIT, GBP 950 payment without saved appearance, 105, 293, 310, 317",
+      "missing, CONVERT, GBP 950 payment without saved appearance, 105, 293, 310, 317",
+      "normal, FIT, GBP 950 payment with saved appearance, 105, 293, 310, 317",
+      "normal, CONVERT, GBP 950 payment with saved appearance, 105, 293, 310, 317"})
+  void printedEvidenceRetainsItsMeaning(String fixture, Route route, String detail,
+      int left, int top, int right, int bottom) throws Exception {
+    BufferedImage page = printEvidence(fixture, route);
+    assertThat(inkIn(page, left, top, right, bottom)).as(detail).isGreaterThan(100);
+  }
+
+  @Test
+  void reversalDoesNotMoveToThe12JuneTransfer() throws Exception {
+    BufferedImage page = printEvidence("rotation", Route.FIT);
+    assertThat(inkIn(page, 260, 267, 410, 296)).as("12 June transfer must be unmarked").isZero();
+  }
+
+  private enum Route { FIT, CONVERT }
+
+  private BufferedImage printEvidence(String fixture, Route route) throws Exception {
+    Path pdf = Path.of(getClass().getResource("/fixtures/evidence/" + fixture + ".pdf").toURI());
+    try (ConvertedPdf letter = route == Route.FIT ? fit(pdf) : convert(pdf);
+        PDDocument document = Loader.loadPDF(letter.file().toFile())) {
+      // PDFBox substitutes a default font for unresolved text. Poppler drops that text
+      // entirely, so a visible fallback glyph cannot be accepted as proof it will print.
+      PDFRenderer renderer = new PDFRenderer(document) {
+        @Override
+        protected PageDrawer createPageDrawer(PageDrawerParameters parameters) throws IOException {
+          return new PageDrawer(parameters) {
+            @Override
+            protected void showText(byte[] string) throws IOException {
+              assertThat(getGraphicsState().getTextState().getFont())
+                  .as("%s must resolve its font without substitution", fixture).isNotNull();
+              super.showText(string);
+            }
+          };
+        }
+      };
+      return renderer.renderImage(0, 1, ImageType.RGB, RenderDestination.PRINT);
     }
   }
 

@@ -149,13 +149,30 @@ turned, even page counts, a 20 MiB limit and greyscale above 80% of it; change a
 `toBuilder()`. A printed plain join prints each part on its own sheets, `unchanged()` parts as they
 are; a printed bundle is assembled, then printed whole.
 
-Printing renders each page to an image, which changes how it looks: resolution, colour and text
-all become pixels. For documents that should reach the reader as they were given, such as
-uploaded evidence, mark the part `fitted()`: each page of a PDF is scaled into the margins,
-centred and turned to portrait, with its content passed through untouched. Nothing in it is
-decoded, so the printer decodes it, colour stays colour and text stays text. Annotations that
-print, and form field values, are drawn on. Other types are converted as usual. A letter with
-fitted pages is not identified as PDF/X-1a.
+By default, printing renders each page to an image at a fixed resolution. A PDF part marked
+`fitted()` instead places each page inside the margins, centred and turned to portrait. Text
+and images remain PDF content. The toolkit draws printable annotations and form fields
+separately. Other file types follow the usual conversion path. A letter with fitted pages
+is not identified as PDF/X-1a.
+
+#### Printing evidence
+
+Keep fitting opt-in. **A successful conversion does not guarantee that the print copy
+preserves the evidence.** A printable annotation can lose its font or image, or move to
+the wrong transaction on a rotated statement. Both conversion paths can omit a populated
+field that has no saved appearance. The PDF/X warning says nothing about these losses.
+
+The following safeguards are required before relying on fitting for evidence. The toolkit
+does not yet enforce them all.
+
+- Preserve the resources used by each printable annotation and honour `NoRotate` so the
+  annotation stays attached to the right content.
+- Regenerate missing field appearances from their values where possible and verify the result.
+- If the toolkit cannot reliably preserve printable content, fail the conversion and route
+  the document for manual review. Do not silently omit content or retry as an image.
+- Check the final assembled letter against the original with an independent renderer and
+  the downstream print renderer. Include signatures, corrections, cancellation stamps,
+  rotated pages and filled forms in regression tests.
 
 ## Making a document now
 
