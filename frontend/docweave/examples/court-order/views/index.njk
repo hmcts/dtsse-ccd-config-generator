@@ -2,6 +2,7 @@
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
 {% from "govuk/components/date-input/macro.njk" import govukDateInput %}
+{% from "govuk/components/details/macro.njk" import govukDetails %}
 {% from "govuk/components/input/macro.njk" import govukInput %}
 
 {% block pageTitle %}Court order playground - Docweave{% endblock %}
@@ -62,17 +63,15 @@
       </div>
     </form>
 
-    <details class="govuk-details document-inspector">
-      <summary class="govuk-details__summary">
-        <span class="govuk-details__summary-text">Inspect document JSON</span>
-      </summary>
-      <div class="govuk-details__text">
-        <h2 class="govuk-heading-m">Current document</h2>
-        <pre id="current-document-json"></pre>
-        <h2 class="govuk-heading-m">Generated document</h2>
-        <pre id="generated-document-json"></pre>
-      </div>
-    </details>
+    {% call govukDetails({
+      summaryText: "Inspect document JSON",
+      classes: "document-inspector"
+    }) %}
+      <h2 class="govuk-heading-m">Current document</h2>
+      <pre id="current-document-json"></pre>
+      <h2 class="govuk-heading-m">Generated document</h2>
+      <pre id="generated-document-json"></pre>
+    {% endcall %}
   </div>
 {% endblock %}
 
