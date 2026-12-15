@@ -122,6 +122,7 @@ const overridesCss = '/assets/ui-component-lib/govuk-overrides.css';
 if (!html.includes(overridesCss)) throw new Error('PCS omitted govuk-overrides.css');
 if (html.indexOf(overridesCss) < html.indexOf(packageCss)) throw new Error('PCS must load govuk-overrides.css after ui-component-lib.css');
 if (!html.includes('href="/logout"')) throw new Error('PCS omitted the logout link');
+if (!/<body class="govuk-template__body theme-solicitor"/.test(html)) throw new Error('PCS must add headerModel.theme.bodyClass to <body>');
 require.resolve('@hmcts-cft/cft-ui-component-lib/styles/ui-component-lib.css');
 require.resolve('@hmcts-cft/cft-ui-component-lib/styles/govuk-overrides.css');
 require.resolve('@hmcts-cft/cft-ui-component-lib/styles/xui-header.css');
