@@ -1,0 +1,133 @@
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/details/macro.njk" import govukDetails %}
+{% from "govuk/components/input/macro.njk" import govukInput %}
+{% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
+{% from "govuk/components/select/macro.njk" import govukSelect %}
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+{% from "govuk/components/table/macro.njk" import govukTable %}
+{% from "govuk/components/tabs/macro.njk" import govukTabs %}
+
+{#
+  A list of case fields as govukSummaryList, as a summary card when it has a title.
+  A field whose value holds groups (a CCD complex or collection field) renders each
+  group as a nested summary card inside the row's value.
+#}
+{% macro caseFieldList(fields, card) %}
+  {% set rows = [] %}
+  {% for field in fields %}
+    {% set valueHtml %}
+      {% if field.value.groups %}
+        {% for group in field.value.groups %}
+          {{ caseFieldList(group.fields, { title: group.title, headingLevel: group.headingLevel }) }}
+        {% endfor %}
+      {% elif field.value.lines %}
+        {% for line in field.value.lines %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}
+      {% else %}
+        {{ field.value.text }}
+      {% endif %}
+    {% endset %}
+    {% set rows = rows.concat([{
+      key: { text: field.label },
+      value: { html: valueHtml }
+    }]) %}
+  {% endfor %}
+  {% if card %}
+    {{ govukSummaryList({
+      card: { title: { text: card.title, headingLevel: card.headingLevel } },
+      rows: rows
+    }) }}
+  {% else %}
+    {{ govukSummaryList({ rows: rows }) }}
+  {% endif %}
+{% endmacro %}
+
+<div class="hmcts-ui-case-details">
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <h1 class="govuk-heading-l hmcts-ui-case-details__title">{{ params.title }}</h1>
+      {% for line in params.titleLines %}
+        <p class="govuk-body-l">{{ line }}</p>
+      {% endfor %}
+    </div>
+    {% if params.nextStep %}
+      <div class="govuk-grid-column-one-third">
+        <form
+          class="hmcts-ui-case-details__next-step"
+          method="{{ params.nextStep.form.method }}"
+          action="{{ params.nextStep.form.action }}"
+        >
+          {{ govukSelect(params.nextStep.select) }}
+          {{ govukButton(params.nextStep.button) }}
+        </form>
+      </div>
+    {% endif %}
+  </div>
+
+  {% set tabItems = [] %}
+  {% for tab in params.tabs %}
+    {% set panelHtml %}
+      <h2 class="govuk-heading-l">{{ tab.heading }}</h2>
+
+      {% if tab.kind == "fields" %}
+        {% for block in tab.blocks %}
+          {% if block.type == "heading" %}
+            <h3 class="govuk-heading-m">{{ block.text }}</h3>
+          {% elif block.type == "group" %}
+            {{ caseFieldList(block.fields, { title: block.title, headingLevel: block.headingLevel }) }}
+          {% else %}
+            {{ caseFieldList(block.fields) }}
+          {% endif %}
+        {% endfor %}
+
+      {% elif tab.kind == "caseFile" %}
+        <div class="govuk-grid-row">
+          <div class="govuk-grid-column-one-third">
+            <form method="get" action="{{ tab.search.action }}" role="search">
+              {{ govukInput(tab.search.input) }}
+              {{ govukButton(tab.search.button) }}
+            </form>
+            <h3 class="govuk-heading-s">Documents ({{ tab.documentCount }})</h3>
+            {% for folder in tab.folders %}
+              {% set folderHtml %}
+                {% if folder.documents.length %}
+                  <ul class="govuk-list">
+                    {% for document in folder.documents %}
+                      <li><a class="govuk-link" href="{{ document.href }}">{{ document.name }}</a></li>
+                    {% endfor %}
+                  </ul>
+                {% else %}
+                  <p class="govuk-body">{{ folder.emptyText }}</p>
+                {% endif %}
+              {% endset %}
+              {{ govukDetails({
+                summaryText: folder.summaryText,
+                html: folderHtml
+              }) }}
+            {% endfor %}
+          </div>
+          <div class="govuk-grid-column-two-thirds">
+            {{ govukInsetText({ text: tab.viewerText }) }}
+          </div>
+        </div>
+
+      {% else %}
+        <p class="govuk-body">{{ tab.message }}</p>
+        {{ govukTable({
+          caption: tab.refunds.caption,
+          captionClasses: "govuk-table__caption--m",
+          head: tab.refunds.head,
+          rows: tab.refunds.rows
+        }) }}
+      {% endif %}
+    {% endset %}
+    {% set tabItems = tabItems.concat([{
+      id: tab.id,
+      label: tab.label,
+      panel: { html: panelHtml }
+    }]) %}
+  {% endfor %}
+
+  {% if tabItems.length %}
+    {{ govukTabs({ items: tabItems }) }}
+  {% endif %}
+</div>

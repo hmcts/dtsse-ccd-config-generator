@@ -304,6 +304,56 @@ shape as My work with Tasks / Cases defaults and form action
 
 ![Notice of change start page](docs/screenshots/notice-of-change.png)
 
+## Case details
+
+`buildCaseDetailsModel(context)` returns the case view (case details page) for
+`hmctsUiCaseDetails`: the case number heading and title lines, the Next step event form
+([`govukSelect`](https://design-system.service.gov.uk/components/select/) and a Go
+[`govukButton`](https://design-system.service.gov.uk/components/button/)), and the case's tabs as
+[`govukTabs`](https://design-system.service.gov.uk/components/tabs/). Every component comes from a
+`govuk-frontend` macro; field values are plain text and are escaped.
+
+Each tab has a `kind`:
+
+| Kind | What it renders |
+|------|-----------------|
+| `fields` | `blocks` in page order: a `heading` (`h3`), a titled `group` of fields as a [summary card](https://design-system.service.gov.uk/components/summary-list/#summary-cards), or `fields` as a plain summary list. A field's value is `{ text }`, `{ lines }` (one line each) or `{ groups }` — CCD complex and collection fields, shown as summary cards inside the row's value, one level deep. Heading levels follow the page outline. |
+| `caseFile` | A document name search ([`govukInput`](https://design-system.service.gov.uk/components/text-input/), GET, returns to the tab), a [`govukDetails`](https://design-system.service.gov.uk/components/details/) per folder with its document links and count, and an [inset text](https://design-system.service.gov.uk/components/inset-text/) where the document viewer will go. |
+| `serviceRequest` | The service request message and a Refunds [`govukTable`](https://design-system.service.gov.uk/components/table/), with "No refunds recorded" when there are none. |
+
+```ts
+const caseDetailsModel = buildCaseDetailsModel({
+  caseReference: '1796744590535240',
+  titleLines: ['Property address: 1 Second Avenue, London, W3 7RX'],
+  events: [{ id: 'deleteDraft', name: 'Delete this case' }],
+  tabs: [
+    {
+      kind: 'fields',
+      label: 'Case Parties',
+      blocks: [
+        { type: 'group', title: 'Claimant', fields: [{ label: 'Name', value: { text: 'Alex Tenant' } }] }
+      ]
+    },
+    { kind: 'caseFile', label: 'Case File View', heading: 'Case file', folders: [{ name: 'Evidence' }] },
+    { kind: 'serviceRequest', label: 'Service Request', heading: 'Service requests' }
+  ]
+});
+```
+
+Next step submits `event=<id>` by GET to `/cases/case-details/<reference>/trigger` unless
+`eventFormAction` says otherwise. Panel ids default to the tab label in kebab case, so
+`#case-file-view` opens that tab. The demo serves a PCS possession claim at
+`/cases/case-details/<16-digit reference>` and `/cases/case-details/<jurisdiction>/<case type>/<reference>`,
+so the Case list links open it.
+
+![Case details: Case Parties tab](docs/screenshots/case-details-case-parties.png)
+
+Case Details, Case File View, Summary and Service Request:
+[case-details-case-details.png](docs/screenshots/case-details-case-details.png),
+[case-details-case-file-view.png](docs/screenshots/case-details-case-file-view.png),
+[case-details-summary.png](docs/screenshots/case-details-summary.png),
+[case-details-service-request.png](docs/screenshots/case-details-service-request.png).
+
 ## Search cases
 
 `buildSearchCasesModel(context)` returns a model for `hmctsUiSearchCases`, which

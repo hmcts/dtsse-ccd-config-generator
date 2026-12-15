@@ -5,6 +5,7 @@ import express from 'express';
 import nunjucks from 'nunjucks';
 import {
   buildAllWorkModel,
+  buildCaseDetailsModel,
   buildCreateCaseModel,
   buildFiltersResultsPageModel,
   buildFooterModel,
@@ -35,6 +36,7 @@ import {
 } from './shell-nav.mjs';
 import {
   DEMO_ALL_WORK_SECTIONS,
+  DEMO_CASE_DETAILS,
   DEMO_WORK_FILTER_LOCATIONS
 } from './sample-data.mjs';
 
@@ -232,6 +234,83 @@ for (const route of SHELL_ROUTES) {
     }));
   });
 }
+
+/*
+ * Case details (case view). ExUI serves it at /cases/case-details/<reference> and
+ * /cases/case-details/<jurisdiction>/<case type>/<reference>; the demo answers both
+ * with one sample PCS case under whatever 16-digit reference the URL names.
+ */
+function caseDetailsTabs(documentName) {
+  const query = (documentName ?? '').trim().toLowerCase();
+  return DEMO_CASE_DETAILS.tabs.map((tab) => {
+    if (tab.kind !== 'caseFile' || !query) {
+      return tab;
+    }
+    return {
+      ...tab,
+      searchValue: documentName,
+      folders: tab.folders.map((folder) => ({
+        ...folder,
+        documents: folder.documents.filter((document) =>
+          document.name.toLowerCase().includes(query)
+        )
+      }))
+    };
+  });
+}
+
+function caseReferenceOrNotFound(request, response) {
+  const reference = request.params.caseReference.replace(/\D/g, '');
+  if (reference.length !== 16) {
+    response.status(404).render('shell.njk', pageLocals('/cases', {
+      pageTitle: 'Case not found',
+      heading: 'Case not found',
+      body: 'Enter a 16-digit case reference, for example 1796-7445-9053-5240.'
+    }));
+    return undefined;
+  }
+  return reference;
+}
+
+function renderCaseDetails(request, response) {
+  const caseReference = caseReferenceOrNotFound(request, response);
+  if (!caseReference) {
+    return;
+  }
+  const documentName = typeof request.query.documentName === 'string'
+    ? request.query.documentName
+    : undefined;
+  const caseDetailsModel = buildCaseDetailsModel({
+    ...DEMO_CASE_DETAILS,
+    caseReference,
+    tabs: caseDetailsTabs(documentName)
+  });
+  response.render('case-details.njk', pageLocals('/cases', {
+    pageTitle: `Case details ${caseDetailsModel.caseReference}`,
+    caseDetailsModel
+  }));
+}
+
+function renderCaseEvent(request, response) {
+  const caseReference = caseReferenceOrNotFound(request, response);
+  if (!caseReference) {
+    return;
+  }
+  const event = DEMO_CASE_DETAILS.events.find(
+    (candidate) => candidate.id === request.query.event
+  );
+  response.render('shell.njk', pageLocals('/cases', {
+    pageTitle: event ? event.name : 'Event not found',
+    heading: event ? event.name : 'Event not found',
+    body: event
+      ? `The ${event.name} event for case ${caseReference} is not part of the demo yet.`
+      : 'Choose an event from Next step on the case details page.'
+  }));
+}
+
+app.get('/cases/case-details/:caseReference', renderCaseDetails);
+app.get('/cases/case-details/:jurisdiction/:caseType/:caseReference', renderCaseDetails);
+app.get('/cases/case-details/:caseReference/trigger', renderCaseEvent);
 
 app.get('/components', (_request, response) => {
   response.render('components.njk', pageLocals('/components', {

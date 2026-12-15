@@ -185,6 +185,7 @@ test('exports only the published model builders at runtime', () => {
     Object.keys(packageApi).sort(),
     [
       'buildAllWorkModel',
+      'buildCaseDetailsModel',
       'buildCreateCaseModel',
       'buildFiltersResultsPageModel',
       'buildFooterModel',
@@ -204,6 +205,7 @@ test('provides the same reduced CommonJS API', () => {
     Object.keys(commonJsApi).sort(),
     [
       'buildAllWorkModel',
+      'buildCaseDetailsModel',
       'buildCreateCaseModel',
       'buildFiltersResultsPageModel',
       'buildFooterModel',

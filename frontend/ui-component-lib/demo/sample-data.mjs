@@ -80,3 +80,259 @@ export const DEMO_ALL_WORK_SECTIONS = [
     }
   }
 ];
+
+/*
+ * Case details: a PCS possession claim as Manage Cases shows it to the claimant's
+ * solicitor (captured from a PCS sandbox case in "Pending Case Issued").
+ */
+const text = (value) => ({ text: value });
+const field = (label, value = '') => ({ label, value: text(value) });
+const address = (line1, town, postcode) => [
+  field('Building and Street', line1),
+  field('Town or City', town),
+  field('Postcode/Zipcode', postcode)
+];
+const PROPERTY = address('1 Second Avenue', 'London', 'W3 7RX');
+const GROUNDS = {
+  label: 'Grounds',
+  value: {
+    lines: [
+      'Occupation by landlord or family (Ground 1)',
+      'Suitable alternative accommodation (Ground 9)'
+    ]
+  }
+};
+const DATE_SUBMITTED = field('Date claim Submitted', '8 December 2026, 4:07:52PM');
+const DEFENDANT_1 = {
+  type: 'group',
+  title: 'Defendant 1',
+  fields: [
+    field('Defendant 1’s name known?', 'Yes'),
+    field('First name', 'Alex'),
+    field('Last name', 'Tenant'),
+    field('Defendant 1’s address for service known?', 'Yes'),
+    {
+      label: 'Defendant 1 address for service',
+      value: { groups: [{ title: 'Defendant 1 address for service', fields: PROPERTY }] }
+    }
+  ]
+};
+
+export const DEMO_CASE_DETAILS = {
+  titleLines: ['Property address: 1 Second Avenue, London, W3 7RX'],
+  events: [{ id: 'deleteDraft', name: 'Delete this case' }],
+  tabs: [
+    {
+      kind: 'fields',
+      label: 'Case Parties',
+      blocks: [
+        {
+          type: 'group',
+          title: 'Claimant',
+          fields: [
+            field('Name', 'Alex Tenant'),
+            {
+              label: 'Service address',
+              value: { groups: [{ title: 'Service address', fields: PROPERTY }] }
+            },
+            field('Email address', 'claimant@example.com')
+          ]
+        },
+        {
+          type: 'group',
+          title: 'Defendant',
+          fields: [
+            field('Defendant’s first name', 'Alex'),
+            field('Defendant’s last name', 'Tenant'),
+            {
+              label: 'Service address',
+              value: { groups: [{ title: 'Service address', fields: PROPERTY }] }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      kind: 'fields',
+      label: 'Case Details',
+      blocks: [
+        {
+          type: 'group',
+          title: 'Claim details',
+          fields: [
+            field('Claimant type', 'Private landlord'),
+            field('Is your claim a trespass claim?', 'No'),
+            field('Language used to complete the claim', 'English')
+          ]
+        },
+        { type: 'group', title: 'Address of property to be repossessed', fields: PROPERTY },
+        { type: 'group', title: 'Grounds for possession', fields: [GROUNDS] },
+        { type: 'fields', fields: [DATE_SUBMITTED] },
+        {
+          type: 'group',
+          title: 'Tenancy, occupation contract or licence details',
+          fields: [
+            field('Tenancy, occupation contract or licence agreement type', 'Assured or assured periodic tenancy'),
+            field('Tenancy, occupation contract or licence start date', '1 January 2020'),
+            field('Do you have a copy of the tenancy or licence agreement?', 'No'),
+            field('Details of why you do not have a copy', 'Test details')
+          ]
+        },
+        {
+          type: 'group',
+          title: 'Notice details',
+          fields: [
+            field('Has notice been served?', 'Yes'),
+            field('Type of notice served'),
+            field('Date and time notice served (if applicable)', '1 March 2026'),
+            {
+              label: 'How the notice was served',
+              value: {
+                groups: [
+                  {
+                    title: 'How the notice was served 1',
+                    fields: [
+                      field('Method of service', 'By first class post or other service which provides for delivery on the next business day'),
+                      field('Date notice served', '1 March 2026')
+                    ]
+                  },
+                  {
+                    title: 'How the notice was served 2',
+                    fields: [
+                      field('Method of service', 'By personally handing it to or leaving it with someone'),
+                      field('Date notice served', '2 March 2026'),
+                      field('Details', 'J Smith')
+                    ]
+                  },
+                  {
+                    title: 'How the notice was served 3',
+                    fields: [
+                      field('Method of service', 'By email'),
+                      field('Date notice served', '3 March 2026'),
+                      field('Details', 'tenant@example.com')
+                    ]
+                  }
+                ]
+              }
+            },
+            field('Are you able to upload a copy of the notice you served?', 'No'),
+            field('Details of why you cannot upload a copy', 'The tenant kept the only copy')
+          ]
+        },
+        {
+          type: 'group',
+          title: 'Actions already taken',
+          fields: [field('Mediation attempted?'), field('Settlement attempted?')]
+        },
+        {
+          type: 'group',
+          title: 'Reasons for possession',
+          fields: [
+            field('Reasons for claiming possession under ground 1', 'Test details'),
+            field('Reasons for claiming possession under ground 9', 'Test details'),
+            field('Do you have any additional reasons for possession?', 'No')
+          ]
+        },
+        {
+          type: 'group',
+          title: 'Applications',
+          fields: [field('Are you planning to make an application at the same time as your claim?', 'No')]
+        },
+        { type: 'heading', text: 'Claimant details' },
+        { type: 'group', title: 'Claimant', fields: [field('Claimant name', 'Alex Tenant')] },
+        { type: 'group', title: 'Claimant address for service', fields: PROPERTY },
+        {
+          type: 'group',
+          title: 'Claimant contact details',
+          fields: [
+            field('Email address for notifications', 'claimant@example.com'),
+            field('Do you want to provide a phone number for urgent updates about your case?', 'No'),
+            field('Contact by email', 'Yes'),
+            field('Contact by post', 'Yes'),
+            field('Contact by text message', 'No')
+          ]
+        },
+        {
+          type: 'group',
+          title: 'Claimant circumstances',
+          fields: [
+            field('Is there any information you’d like to provide about the claimant’s circumstances?', 'Yes'),
+            field('Claimant circumstances', 'Test details')
+          ]
+        },
+        { type: 'heading', text: 'Defendant details' },
+        DEFENDANT_1,
+        {
+          type: 'group',
+          title: 'Defendant circumstances',
+          fields: [
+            field('Is there any information you’re required to provide, or you want to provide, about the defendants’ circumstances?', 'Yes'),
+            field('Details of defendants’ circumstances', 'Test details')
+          ]
+        },
+        {
+          type: 'group',
+          title: 'Statement of truth',
+          fields: [field('Full name', 'Explore Tester B'), field('Date signed', '8 December 2026')]
+        }
+      ]
+    },
+    {
+      kind: 'caseFile',
+      label: 'Case File View',
+      heading: 'Case file',
+      folders: [
+        'Statements of case',
+        'Property documents',
+        'Evidence',
+        'Hearing documents',
+        'Orders and Notice of Hearings',
+        'Applications',
+        'Appeals',
+        'Correspondence',
+        'Enforcement',
+        'Uncategorised documents'
+      ].map((name) => ({ name, documents: [] }))
+    },
+    {
+      kind: 'fields',
+      label: 'Summary',
+      blocks: [
+        { type: 'group', title: 'Address of property to be repossessed', fields: PROPERTY },
+        { type: 'group', title: 'Grounds for possession', fields: [GROUNDS] },
+        {
+          type: 'group',
+          title: 'Reasons for possession',
+          fields: [
+            field('Reasons for claiming possession under ground 1', 'Test details'),
+            field('Reasons for claiming possession under ground 9', 'Test details')
+          ]
+        },
+        { type: 'fields', fields: [DATE_SUBMITTED] },
+        { type: 'heading', text: 'Claimant details' },
+        { type: 'group', title: 'Claimant', fields: [field('Claimant name', 'Alex Tenant')] },
+        { type: 'heading', text: 'Defendant details' },
+        DEFENDANT_1,
+        { type: 'heading', text: 'Tenancy, occupation contract or licence' },
+        {
+          type: 'group',
+          title: 'Tenancy, occupation contract or licence details',
+          fields: [
+            field('Tenancy, occupation contract or licence agreement type', 'Assured or assured periodic tenancy'),
+            field('Tenancy, occupation contract or licence agreement start date', '01/01/2020')
+          ]
+        },
+        { type: 'heading', text: 'Notice' },
+        {
+          type: 'group',
+          title: 'Notice details',
+          fields: [
+            field('Date notice was served', '01/03/2026'),
+            field('Method of service', 'By first class post or other service which provides for delivery on the next business day, By personally handing it to or leaving it with someone, By email')
+          ]
+        }
+      ]
+    },
+    { kind: 'serviceRequest', label: 'Service Request', heading: 'Service requests' }
+  ]
+};
