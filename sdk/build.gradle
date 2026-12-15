@@ -90,8 +90,9 @@ configure(javaProjects) {
     }
 
     compileJava   {
-        sourceCompatibility = 21
-        targetCompatibility = 21
+        // --release, not -source/-target: javac then checks calls against the Java 21 API, so a build on a
+        // newer JDK cannot bind to methods that Java 21 consumers don't have.
+        options.release = 21
         options.compilerArgs += ["-Werror"]
     }
 
