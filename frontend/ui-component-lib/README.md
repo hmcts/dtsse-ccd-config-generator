@@ -196,9 +196,12 @@ shell in with a role for that theme.
 (shape matching the published **with only meta links** fixture:
 `meta.items` plus `contentLicence: null`).
 
-`hmctsUiFooter` wraps the official `govukFooter` macro for crown/copyright
-chrome, and supplies meta support links via custom `meta.html` (shared
-new-tab notice plus visually hidden “(opens in new tab)” text). Hosts must
+`hmctsUiFooter` passes that model straight to the official `govukFooter`
+macro, as in the Design System's
+[Footer with links](https://design-system.service.gov.uk/components/footer/)
+example. It adds no markup of its own: the output is byte-identical to
+`govukFooter` with the same options (asserted in `test/contract.test.mjs`).
+Hosts must
 resolve `govuk/components/...` on their Nunjucks search path and load GOV.UK
 Frontend CSS (peer dependency `govuk-frontend@6.6.0`). Prefer compiling that
 CSS from Sass (`@use "govuk-frontend/dist/govuk/index"` or
@@ -208,17 +211,40 @@ entry and the PCS consumer Webpack Sass build. Selective component imports
 are a later host optimisation once you no longer need the full Design System
 surface.
 
-Pass an XUI base URL when the links should resolve directly to XUI. The meta
-links are Accessibility, Terms and conditions, Cookies, Privacy policy,
-Get help, then Site map (`/sitemap`). Each opens in a new tab with
-`target="_blank"` / `rel="noreferrer noopener"`. Per
-[GOV.UK Design System link guidance](https://design-system.service.gov.uk/styles/links/#opening-links-in-a-new-tab)
-for lots of new-tab links, the footer shows a shared notice (“The following
-links open in a new tab”) and keeps `(opens in new tab)` in each link’s
-accessible name via `govuk-visually-hidden` (not an ARIA-only label, and not
-repeated as visible text on every link). Before upgrading consuming services,
-deploy an XUI version with the `/sitemap` page from
+The support links are Accessibility, Terms and conditions, Cookies, Privacy,
+Get help, then Site map (`/sitemap`). They open in the same tab, as in the
+Design System example, and use its link text (“Privacy”, “Accessibility”,
+“Cookies”, “Terms and conditions”). The Privacy link still points at
+`/privacy-policy`. XUI serves all six pages; `/sitemap` arrived with
 [EXUI-5193](https://github.com/hmcts/rpx-xui-webapp/pull/5483).
+
+### Use in PCS frontend
+
+PCS frontend takes the footer the same way as the header: it builds both models
+per request, resolving their links against XUI (`xui.uri`), and renders both
+package macros from the package's Nunjucks path. PCS has no `/sitemap` page of
+its own, so the footer must get the XUI base URL, just as the header does.
+
+```ts
+import { buildFooterModel, buildHeaderModel } from '@hmcts-cft/cft-ui-component-lib';
+
+const xuiBaseUri: string = config.get('xui.uri');
+res.locals.headerModel = buildHeaderModel({ xuiBaseUrl: xuiBaseUri, user: { roles } });
+res.locals.footerModel = buildFooterModel({ baseUrl: xuiBaseUri });
+```
+
+```njk
+{% from "xui-header/macro.njk" import hmctsXuiHeader %}
+{% from "footer/macro.njk" import hmctsUiFooter %}
+
+{% block header %}{{ hmctsXuiHeader(headerModel) }}{% endblock %}
+{% block footer %}{{ hmctsUiFooter(footerModel) }}{% endblock %}
+```
+
+`./gradlew :ui-component-lib:pcsConsumerCheck` builds both models this way,
+renders PCS's real `stepsTemplate.njk`, and fails unless the footer is
+byte-identical to `govukFooter`, every support link points at XUI, and none
+opens a new tab.
 
 ### `FooterContext` input
 

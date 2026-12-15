@@ -655,50 +655,33 @@ test('phase banner params render byte-identical to official macro', () => {
   assert.equal(composed.includes(official.trim()), true);
 });
 
-test('footer uses official govukFooter chrome with GDS new-tab link pattern', () => {
-  const model = buildFooterModel({
-    xuiBaseUrl: 'https://manage-case.example'
-  });
-  const html = renderFooter(model);
+test('footer renders byte-identical to the official govukFooter macro', () => {
+  for (const context of [{}, { xuiBaseUrl: 'https://manage-case.example' }]) {
+    const model = buildFooterModel(context);
 
-  assert.match(html, /class="govuk-footer"/);
-  assert.match(html, /govuk-footer__crown|govuk-footer__copyright-logo/);
-  assert.notEqual(html, renderGovukFooter(model));
+    assert.equal(renderFooter(model), renderGovukFooter(model));
+  }
 });
 
-test('renders no client-side language action in the footer', () => {
+test('footer support links match the Design System "Footer with links" example', () => {
   const html = renderFooter(buildFooterModel({
     xuiBaseUrl: 'https://manage-case.example'
   }));
+  const links = [...html.matchAll(/<a class="govuk-footer__link" href="([^"]+)">\s*([^<]+?)\s*<\/a>/g)]
+    .map(([, href, text]) => [text, href]);
 
-  assert.doesNotMatch(html, /<button|data-footer-action|toggle-language/);
-  assert.match(html, /class="govuk-footer"/);
-  assert.match(html, /href="https:\/\/manage-case\.example\/accessibility"/);
-  assert.match(html, /target="_blank" rel="noreferrer noopener"/);
-  assert.match(html, /The following links open in a new tab/);
-  assert.match(
-    html,
-    /Accessibility<span class="govuk-visually-hidden"> \(opens in new tab\)<\/span>/
-  );
+  assert.deepEqual(links, [
+    ['Accessibility', 'https://manage-case.example/accessibility'],
+    ['Terms and conditions', 'https://manage-case.example/terms-and-conditions'],
+    ['Cookies', 'https://manage-case.example/cookies'],
+    ['Privacy', 'https://manage-case.example/privacy-policy'],
+    ['Get help', 'https://manage-case.example/get-help'],
+    ['Site map', 'https://manage-case.example/sitemap']
+  ]);
+  assert.match(html, /<h2 class="govuk-visually-hidden">Support links<\/h2>/);
+  assert.doesNotMatch(html, /target="_blank"|opens in (a )?new (tab|window)|govuk-footer__meta-custom/i);
   assert.doesNotMatch(html, /Open Government Licence/);
-  assert.doesNotMatch(html, /Opens in a new window/i);
-  assert.doesNotMatch(html, /Accessibility \(opens in new tab\)(?!<span)/);
-});
-
-test('renders Site map after Get help with a GDS new-tab warning', () => {
-  for (const [context, href] of [
-    [{}, '/sitemap'],
-    [{ xuiBaseUrl: 'https://manage-case.example/xui/' }, 'https://manage-case.example/xui/sitemap']
-  ]) {
-    const html = renderFooter(buildFooterModel(context));
-    const links = [...html.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map(([link]) => link);
-    const siteMapIndex = links.findIndex((link) => link.includes(`href="${href}"`));
-
-    assert.ok(siteMapIndex > 0);
-    assert.match(links[siteMapIndex - 1], /Get help<span class="govuk-visually-hidden"> \(opens in new tab\)<\/span>/);
-    assert.match(links[siteMapIndex], /target="_blank" rel="noreferrer noopener"/);
-    assert.match(links[siteMapIndex], /Site map<span class="govuk-visually-hidden"> \(opens in new tab\)<\/span>/);
-  }
+  assert.doesNotMatch(html, /<button|data-footer-action|toggle-language/);
 });
 
 test('keeps header overrides out of the global package stylesheet', async () => {

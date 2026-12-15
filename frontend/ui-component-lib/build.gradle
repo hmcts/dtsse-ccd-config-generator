@@ -90,10 +90,13 @@ tasks.register('pcsConsumerCheck', Exec) {
 const path = require('node:path');
 const nunjucks = require('nunjucks');
 const ui = require('@hmcts-cft/cft-ui-component-lib');
+// Built the way PCS builds them: both models resolve their links against XUI (PCS config `xui.uri`).
+const xuiBaseUrl = 'https://manage-case.example';
 const header = ui.buildHeaderModel({
-  xuiBaseUrl: 'https://manage-case.example',
+  xuiBaseUrl,
   user: { roles: ['pui-case-manager', 'caseworker-pcs-solicitor'] }
 });
+const footer = ui.buildFooterModel({ baseUrl: xuiBaseUrl });
 const cftMacro = require.resolve('@hmcts-cft/cft-ui-component-lib/nunjucks/xui-header/macro.njk');
 const govukDistRoot = path.resolve(path.dirname(require.resolve('govuk-frontend')), '..');
 const environment = nunjucks.configure([
@@ -107,7 +110,7 @@ environment.addGlobal('govukRebrand', true);
 const html = environment.render('stepsTemplate.njk', {
   isLegalRepresentative: true,
   headerModel: header,
-  footerModel: ui.buildFooterModel(),
+  footerModel: footer,
   sessionTimeout: {},
   step: { title: 'UI component integration check', fields: {} },
   t: (_key, fallback) => typeof fallback === 'string' ? fallback : ''
@@ -115,7 +118,15 @@ const html = environment.render('stepsTemplate.njk', {
 if (!html.includes('govuk-service-navigation')) throw new Error('PCS did not render the GOV.UK service navigation');
 if (!html.includes('govuk-phase-banner')) throw new Error('PCS did not render the phase banner');
 if (!html.includes('govuk-footer')) throw new Error('PCS did not render the GOV.UK footer');
-if (!html.includes('href="/accessibility"')) throw new Error('PCS omitted the Accessibility footer link');
+const officialFooter = environment.renderString(
+  '{% from "govuk/components/footer/macro.njk" import govukFooter %}{{ govukFooter(model) }}',
+  { model: footer }
+);
+if (!html.includes(officialFooter.trim())) throw new Error('PCS footer must render exactly as the official govukFooter macro');
+for (const linkPath of ['accessibility', 'terms-and-conditions', 'cookies', 'privacy-policy', 'get-help', 'sitemap']) {
+  if (!html.includes(`<a class="govuk-footer__link" href="${xuiBaseUrl}/${linkPath}">`)) throw new Error(`PCS footer omitted the XUI ${linkPath} link`);
+}
+if (/govuk-footer__link"[^>]*target="_blank"/.test(html)) throw new Error('PCS footer links must open in the same tab');
 if (!html.includes('/assets/ui-component-lib/ui-component-lib.css')) throw new Error('PCS omitted the stylesheet');
 const packageCss = '/assets/ui-component-lib/ui-component-lib.css';
 const overridesCss = '/assets/ui-component-lib/govuk-overrides.css';

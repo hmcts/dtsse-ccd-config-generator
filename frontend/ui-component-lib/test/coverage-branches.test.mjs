@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildFooterModel } from '../dist/footer/model.js';
-import {
-  linkTextForNewTab,
-  resolveFooterMetaItems
-} from '../dist/footer/model.js';
-import { FOOTER_OPENS_IN_NEW_TAB_SUFFIX } from '../dist/footer/defaults.js';
+import { resolveFooterMetaItems } from '../dist/footer/model.js';
 import {
   mergeMenuConfigs,
   resolveMenuConfig,
@@ -257,35 +253,22 @@ test('resolveTheme falls back when no roles match a theme pattern', () => {
   assert.equal(resolveTheme({ user: { roles: [] } }).key, 'legalops');
 });
 
-test('linkTextForNewTab keeps visible labels without appending the new-tab suffix', () => {
-  assert.equal(linkTextForNewTab('Cookies'), 'Cookies');
-  assert.equal(
-    linkTextForNewTab('Cookies', { target: '_self' }),
-    'Cookies'
-  );
-  assert.equal(
-    linkTextForNewTab('Cookies', { target: '_blank' }),
-    'Cookies'
-  );
-  assert.equal(FOOTER_OPENS_IN_NEW_TAB_SUFFIX, ' (opens in new tab)');
-});
-
 test('resolveFooterMetaItems keeps items without attributes', () => {
   assert.deepEqual(
     resolveFooterMetaItems([
       { text: 'Plain', href: '/plain' },
       {
-        text: 'Blank',
-        href: 'https://example.com/blank',
-        attributes: { target: '_blank', rel: 'noreferrer noopener' }
+        text: 'Welsh',
+        href: 'https://example.com/cy',
+        attributes: { lang: 'cy', hreflang: 'cy' }
       }
     ], 'https://manage-case.example/xui/'),
     [
       { text: 'Plain', href: 'https://manage-case.example/xui/plain' },
       {
-        text: 'Blank',
-        href: 'https://example.com/blank',
-        attributes: { target: '_blank', rel: 'noreferrer noopener' }
+        text: 'Welsh',
+        href: 'https://example.com/cy',
+        attributes: { lang: 'cy', hreflang: 'cy' }
       }
     ]
   );
