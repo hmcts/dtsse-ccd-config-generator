@@ -4,36 +4,39 @@
  * ExUI Manage Cases page width (rpx-xui-webapp app.component.scss).
  * Live ExUI widens `govuk-width-container` well past the GOV.UK Frontend
  * default ($govuk-page-width: 960px) so workbasket tables and filters can use
- * the desktop viewport. Keep the demo and SSR hosts on the same contract.
+ * the desktop viewport. Keep the demo and SSR hosts on the same maximum.
+ *
+ * Only the maximum comes from ExUI. Its fixed minimum widths (900px on the
+ * container, 1020px on the header and footer) do not: below them the page
+ * scrolls sideways instead of reflowing, which fails WCAG 2.2 1.4.10 Reflow at
+ * 320 CSS pixels (a 1280px screen zoomed to 400%). Solicitors use their own
+ * devices, so narrow viewports are expected. As in GOV.UK Frontend, the
+ * container stays fluid, with 15px gutters on mobile and 30px from the tablet
+ * breakpoint (govuk-media-query($from: tablet) is 40.0625em).
  */
 body .govuk-width-container {
   box-sizing: border-box;
   margin-right: auto;
   margin-left: auto;
   max-width: 1920px;
-  min-width: 900px;
-  padding-right: 30px;
-  padding-left: 30px;
+  padding-right: 15px;
+  padding-left: 15px;
 }
 
-#content {
-  max-width: 1920px;
-  min-width: 900px;
+@media (min-width: 40.0625em) {
+  body .govuk-width-container {
+    padding-right: 30px;
+    padding-left: 30px;
+  }
 }
 
+#content,
 .govuk-phase-banner {
   max-width: 1920px;
-  min-width: 900px;
-}
-
-.hmcts-xui-header,
-.govuk-footer {
-  min-width: 1020px;
 }
 
 .govuk-footer__meta {
   max-width: 1860px;
-  min-width: 960px;
 }
 
 /*

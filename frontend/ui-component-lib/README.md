@@ -130,9 +130,11 @@ nav item by setting `current: true` on a `HeaderNavItem` in `primaryNav` before
 rendering (`aria-current="page"`). Layout chrome for the two-row ExUI arrangement
 (service name / Sign out, then nav / search) lives in `govuk-overrides.css`
 under `.hmcts-xui-header`. The same file widens `govuk-width-container` to the
-live ExUI page width (`max-width: 1920px`, `min-width: 900px`) so the demo and
-SSR hosts match Manage Cases desktop layout instead of the GOV.UK Frontend
-960px default. The empty `xui-header.css` export remains only while hosts still
+live ExUI maximum page width (`max-width: 1920px`) so the demo and SSR hosts
+match the Manage Cases desktop layout instead of the GOV.UK Frontend 960px
+default. It does not copy ExUI's fixed minimum widths: the container, header
+and footer stay fluid with GOV.UK Frontend's 15px/30px gutters, so pages reflow
+at 320 CSS pixels (WCAG 2.2 1.4.10) instead of scrolling sideways. The empty `xui-header.css` export remains only while hosts still
 resolve that path.
 
 ### `HeaderContext` input
