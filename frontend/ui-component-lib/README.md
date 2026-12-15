@@ -5,6 +5,9 @@ workbasket Filters components as server-rendered Nunjucks macros. They compose
 official [GOV.UK Frontend](https://frontend.design-system.service.gov.uk/)
 macros (`govuk-frontend@6.6.0` peer dependency).
 
+For everything the Manage Cases case view is made of, and what is still to be recreated here, see the
+[Manage Cases case view inventory](../../docs/manage-cases-case-view-inventory.md).
+
 ## Install
 
 Configure the HMCTS Azure Artifacts npm feed:
