@@ -104,7 +104,7 @@ Accessibility, web performance, and (for citizen surfaces) SSR / progressive enh
 - The Manage Cases header composes official GOV.UK Frontend Nunjucks macros in the light DOM (`govukSkipLink`, inverse `govukServiceNavigation`, `govukPhaseBanner`, `govukInput`, `govukButton` — no `govukHeader` crown). Hosts must load `govuk-frontend` CSS, then package styles, then `govuk-overrides.css` **last**.
 - Role → theme (service name) and role → navigation policy is owned by this package. Hosts must not fork that policy in templates.
 - Footer already wraps `govukFooter`. Keep chrome on official macros rather than parallel CSS. See [Known gaps](#known-gaps-and-human-decisions).
-- **Demo** migration shell (`npm start` / `npm run dev` on port 3001) is the ideal HTML / component gallery; it mirrors primary ExUI nav routes but does not change the **live** Docker ExUI site on port 3000. See [Live vs demo sites](#live-vs-demo-sites). Prefer `npm run dev` while iterating — `npm start` builds once and a long-lived process will keep a stale `dist/` ESM build after pulls or edits (empty Case list / Find case shells are the usual symptom).
+- **Demo** migration shell (`npm start` / `npm run dev` on port 3001) is the ideal HTML / component gallery. The gallery (`/components`) also shows Docweave, built from `frontend/docweave` by `npm run build:docweave`; it mirrors primary ExUI nav routes but does not change the **live** Docker ExUI site on port 3000. See [Live vs demo sites](#live-vs-demo-sites). Prefer `npm run dev` while iterating — `npm start` builds once and a long-lived process will keep a stale `dist/` ESM build after pulls or edits (empty Case list / Find case shells are the usual symptom).
 
 ### Docweave
 
@@ -189,7 +189,6 @@ Do not treat current code as best practice solely because it ships. Documented g
 | Page macros beyond chrome | Case list / Find case / My work / Search / Create case ship as SSR stubs; All work / NoC / case view not yet in the library | Grow demo shell page-by-page; do not reintroduce Angular | Product for deep casework screens |
 | Docweave editing | Requires JavaScript by design (judicial users on court devices) | Keep scoped JS editor for court-staff authoring; **no no-JS expectation** for the editor or its hosts | Product/a11y only if introducing a no-JS path (not expected) |
 | Content design | Shared footer link labels are fixed in `footer/defaults.ts` | Follow [GOV.UK content style](https://www.gov.uk/guidance/content-design/writing-for-gov-uk); coordinate copy changes with XUI/content designers | Yes for user-facing copy |
-| Docweave `!important` | `docweave/src/editor.scss` has four `!important` declarations (the `img.ProseMirror-separator` reset and `.docweave-templates [hidden]`), which predate rule 10 | Replace with more specific selectors; the rule has no exceptions, so don't copy the pattern | No — fix when touching the file |
 
 ## Pull request summaries (UI evidence)
 
