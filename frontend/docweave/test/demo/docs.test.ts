@@ -4,9 +4,8 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { JSDOM } from "jsdom";
 import request from "supertest";
 
-import { createApp } from "../../examples/court-order/server/app.js";
+import { configureViews, createApp } from "../../examples/court-order/server/app.js";
 import { createInMemoryTemplateProvider } from "../../examples/court-order/template-provider.js";
-import { renderDocs } from "../../examples/docs/render.js";
 import { compileBuild, compileScript } from "../../examples/docs/runner.js";
 import {
   defaultInputValues,
@@ -18,6 +17,13 @@ import {
 } from "../../examples/docs/sections.js";
 import { createDocEditor, type DocEditorController } from "../../src/index.js";
 import { polyfillBrowserApis } from "../jsdom-polyfills.js";
+
+const views = configureViews(process.cwd());
+
+/** The documentation page's content, as the server renders it. */
+function renderDocs(): string {
+  return views.render("partials/docs-content.njk");
+}
 
 const buildSections = sections.filter(
   (section): section is BuildSection => section.kind === "build",
@@ -99,13 +105,40 @@ describe("interactive documentation", () => {
     assert.throws(() => compileBuild("this is not javascript"), SyntaxError);
   });
 
-  it("serves the playground beside the documentation, not as the site index", async () => {
+  it("renders its controls with the govuk-frontend macros", () => {
+    const { document } = new JSDOM(renderDocs()).window;
+    const buttons = document.querySelectorAll("[data-docs-run], [data-docs-reset-editor], [data-docs-reset-code]");
+    assert.ok(buttons.length > 0);
+    for (const button of buttons) {
+      assert.equal(button.getAttribute("data-module"), "govuk-button");
+      assert.equal(button.getAttribute("type"), "button");
+    }
+    for (const code of document.querySelectorAll("[data-docs-code]")) {
+      assert.ok(code.classList.contains("govuk-textarea"));
+      assert.equal(code.closest(".govuk-form-group")?.querySelector(".govuk-label")?.getAttribute("for"), code.id);
+    }
+    for (const section of sections) {
+      for (const input of section.inputs) {
+        const control = document.getElementById(inputControlId(section.id, input.name));
+        assert.ok(control, `${section.id} is missing ${input.name}`);
+        assert.ok(control.classList.contains(
+          input.kind === "checkbox" ? "govuk-checkboxes__input" : "govuk-input",
+        ));
+        assert.ok(control.closest("[data-module=govuk-checkboxes], .govuk-form-group"));
+      }
+    }
+  });
+
+  it("serves the documentation as the site index and the playground beside it", async () => {
     const app = createApp();
     await request(app).get("/playground/").expect(200).expect(/Court order playground/);
-    // Outside Vite the built documentation is served, which may not exist under
-    // test; either way the index is no longer the playground.
-    const index = await request(app).get("/");
+    const index = await request(app).get("/").expect(200).expect("content-type", /html/);
     assert.doesNotMatch(index.text, /Court order playground/);
+    assert.match(index.text, /<title>Docweave documentation/);
+    assert.match(index.text, /class="govuk-skip-link"/);
+    assert.match(index.text, /data-docs-section="/);
+    assert.match(index.text, /\/assets\/application\.css/);
+    assert.match(index.text, /\/assets\/docs\.js/);
   });
 });
 
