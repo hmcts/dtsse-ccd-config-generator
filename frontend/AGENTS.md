@@ -189,7 +189,6 @@ Do not treat current code as best practice solely because it ships. Documented g
 | Page macros beyond chrome | Case list / Find case / My work / Search / Create case ship as SSR stubs; All work / NoC / case view not yet in the library | Grow demo shell page-by-page; do not reintroduce Angular | Product for deep casework screens |
 | Docweave editing | Requires JavaScript by design (judicial users on court devices) | Keep scoped JS editor for court-staff authoring; **no no-JS expectation** for the editor or its hosts | Product/a11y only if introducing a no-JS path (not expected) |
 | Content design | Shared footer link labels are fixed in `footer/defaults.ts` | Follow [GOV.UK content style](https://www.gov.uk/guidance/content-design/writing-for-gov-uk); coordinate copy changes with XUI/content designers | Yes for user-facing copy |
-| Docweave `!important` | `docweave/src/editor.scss` has four `!important` declarations (the `img.ProseMirror-separator` reset and `.docweave-templates [hidden]`), which predate rule 10 | Replace with more specific selectors; the rule has no exceptions, so don't copy the pattern | No — fix when touching the file |
 
 ## Pull request summaries (UI evidence)
 
