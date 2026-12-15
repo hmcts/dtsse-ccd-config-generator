@@ -630,7 +630,9 @@ test('keeps header overrides out of the global package stylesheet', async () => 
   // ExUI page width (live Manage Cases uses 1920px, not GOV.UK's 960px default).
   assert.match(overridesCss, /body\s+\.govuk-width-container/);
   assert.match(overridesCss, /max-width:\s*1920px/);
-  assert.match(overridesCss, /min-width:\s*900px/);
+  // The page reflows like GOV.UK Frontend: no fixed minimum widths (WCAG 2.2 1.4.10).
+  assert.doesNotMatch(overridesCss, /^\s+min-width:\s*[1-9]/m);
+  assert.match(overridesCss, /@media \(min-width: 40\.0625em\)/);
 });
 
 test('renders My work with GOV.UK tabs and MoJ sortable tables', () => {
