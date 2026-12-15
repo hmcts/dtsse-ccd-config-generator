@@ -433,7 +433,7 @@ for a local Manage Cases shell, gallery, and parity suite.
 ```bash
 # From this package, or from the repository root (`npm start` / `npm run dev`)
 npm test          # contracts, GOV.UK fixture parity, and c8 100% coverage gate
-npm start         # one-shot: build + demo SCSS, then http://localhost:3001/cases
+npm start         # one-shot: build + demo SCSS + Docweave, then http://localhost:3001/cases
 npm run dev       # watch: rebuild TS/SCSS and auto-restart the demo server
 PORT=3010 npm start   # if 3001 is already in use
 ```
@@ -480,6 +480,18 @@ macros, loads `govuk-frontend` JavaScript (`initAll`), and namespaces fixture
 `id`s so interactive components (accordion, character count, etc.) work on one
 page. The shell nav (including Gallery) is demo-only — it is not part of the
 shared production menu config.
+
+The Gallery also shows **Docweave** (`frontend/docweave`) beside the GOV.UK
+components: a generated order whose facts come from `govukInput` fields, the
+same order as `renderHtml` outputs it, and an editor with an in-memory template
+library. Docweave is a sibling package, not a dependency of this library, so
+`npm start` and `npm run dev` run `npm run build:docweave` first
+(`demo/build-docweave.mjs`). That runs `npm ci` in `frontend/docweave` when it
+has no `node_modules`, then Docweave's `build:browser` script, which writes a
+bundle and `docweave.css` to `frontend/docweave/dist/browser`. If the build
+fails (offline, say), the demo still starts and the Gallery says how to build
+Docweave. Re-run `npm run build:docweave` after changing Docweave; `npm run dev`
+does not watch it.
 
 Parity tests discover `node_modules/govuk-frontend/dist/govuk/components/*/fixtures.json`
 and assert that rendering each fixture’s `options` produces HTML identical to

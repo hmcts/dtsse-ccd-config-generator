@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,6 +34,7 @@ import {
   SHELL_ROUTES,
   withCurrentNav
 } from './shell-nav.mjs';
+import { docweaveBrowserDir } from './build-docweave.mjs';
 import {
   DEMO_ALL_WORK_SECTIONS,
   DEMO_WORK_FILTER_LOCATIONS
@@ -107,6 +109,13 @@ app.use(
     path.join(mojPackageRoot, 'moj', 'components', 'sortable-table')
   )
 );
+// Docweave is built by demo/build-docweave.mjs (npm start / npm run dev).
+const docweaveAvailable = fs.existsSync(path.join(docweaveBrowserDir, 'docweave.js'));
+app.use('/assets/docweave', express.static(docweaveBrowserDir));
+app.get('/assets/docweave-gallery.mjs', (_request, response) => {
+  response.type('text/javascript');
+  response.sendFile(path.join(__dirname, 'docweave-gallery.mjs'));
+});
 app.get('/assets/create-case-cascade.mjs', (_request, response) => {
   response.type('text/javascript');
   response.sendFile(
@@ -253,13 +262,17 @@ for (const route of SHELL_ROUTES) {
 app.get('/components', (_request, response) => {
   response.render('components.njk', pageLocals('/components', {
     pageTitle: 'GOV.UK Frontend components',
-    fixtureGallery: true
+    fixtureGallery: true,
+    docweaveAvailable
   }));
 });
 
 const server = app.listen(port, () => {
   console.log(`Manage Cases GOV.UK shell: ${demoBaseUrl}/cases`);
   console.log(`Component gallery: ${demoBaseUrl}/components`);
+  if (!docweaveAvailable) {
+    console.warn('Docweave is not built, so the gallery will not show it. Run npm run build:docweave.');
+  }
   console.log(
     `Rendering ${components.length} components / ${
       components.reduce((count, component) => count + component.fixtures.length, 0)

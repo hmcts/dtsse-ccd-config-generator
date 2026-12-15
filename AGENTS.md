@@ -20,6 +20,10 @@ gradlew `e2e:cftlibtest` runs a `CallbackLoggingFilter` that captures every HTTP
 
 /frontend - shared Nunjucks/GOV.UK frontend packages (`ui-component-lib`, `docweave`). Follow [frontend/AGENTS.md](frontend/AGENTS.md) for GDS-aligned frontend work.
 
+# Frontend UI: GOV.UK Frontend is the contract
+
+Above all else, the HTML and Nunjucks macros in `govuk-frontend` are the contract and the source of truth for any UI created from this repository. CSS changes rely on standard CSS specificity. `!important` is never used, under any circumstances, and neither are inline styles on HTML elements. Details: [frontend/AGENTS.md](frontend/AGENTS.md#the-contract-govuk-frontend-comes-first).
+
 # Automated tests must adhere to guidance in docs/testing-strategy.md
 
 # CCD & Architecture

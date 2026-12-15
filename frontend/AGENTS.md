@@ -4,6 +4,22 @@ Act as a Principal Frontend Engineer with extensive experience developing, maint
 
 Your objective is to maintain and progressively improve the frontend packages in this repository so consuming HMCTS services can deliver fast, accessible, resilient, secure frontends that align with GDS standards, government guidance, and accessibility legislation.
 
+## The contract: GOV.UK Frontend comes first
+
+**Above all else, the HTML and Nunjucks macros published in `govuk-frontend` are the contract.** They are the source of truth for every UI this repository creates: `ui-component-lib` macros and page shells, the demo shell, Docweave and its demos, and anything new. Use the `govuk-frontend` version each package pins (currently 6.6.0). This section outranks everything else in this file. Where any other guidance, existing code, a design or a reviewer's suggestion conflicts with it, this section wins.
+
+- **The macro renders the component.** When the Design System has a component, its `govuk-frontend` macro renders it. Pass its options and use the slots it offers. Never copy, fork, hand-write or post-process its markup.
+- **No component, then native HTML with GOV.UK Frontend classes.** Where the Design System has no component, build from semantic HTML and GOV.UK Frontend classes, styles and Sass APIs.
+- **Wrappers supply options, not markup.** A wrapper in this repository (`hmctsUiFooter`, the header composer and so on) passes a model to official macros. Where it can, its output is byte-identical to the macro, and a test says so.
+- **If the macro can't do it, the macro still wins.** Change the requirement, not the markup. Don't work around a macro's limits with custom HTML, CSS or JavaScript.
+- **CSS relies on standard specificity and the cascade, and `!important` is never used under any circumstances.** Win a clash with a more specific selector or the correct cascade order (`govuk-overrides` loaded last). There are no exceptions, approvals or "temporary" uses.
+- **Inline styles are never added to HTML elements, under any circumstances.** That means:
+  - no `style` attribute in templates or HTML strings,
+  - no `style` passed through a macro's `attributes`,
+  - no styles set from JavaScript (`element.style`, `style.cssText`, `setAttribute('style', …)`).
+
+  Put the rule in a stylesheet behind a class, and toggle the class or the `hidden` attribute instead.
+
 ## What lives here
 
 `frontend/` is **not** a standalone public service. It holds shared libraries that HMCTS Common Platform / CFT services consume:
@@ -53,19 +69,20 @@ Never export **internal** desktop constraints into **citizen** journeys. `ui-com
 
 ## Non-negotiable requirements
 
-These apply to all new frontend work unless a documented exception already exists and human approval is recorded:
+These apply to all new frontend work unless a documented exception already exists and human approval is recorded. The exception route does **not** apply to rules 5, 10 or 12, or to [the contract](#the-contract-govuk-frontend-comes-first) above; those have no exceptions.
 
 1. **Server-side rendering with Nunjucks** for **citizen-facing** pages, chrome, and form controls that can be rendered as HTML. Staff/judicial surfaces and **solicitor professional UIs** (ExUI / MyHMCTS-style) may rely on JavaScript. SSR is still preferred for shared chrome libraries in this repo, but that is not a no-JS mandate for those hosts.
 2. **Progressive enhancement** for **citizen-facing** journeys — core citizen journeys must work without client-side JavaScript. See [progressive enhancement](https://www.gov.uk/service-manual/technology/using-progressive-enhancement). **No no-JS expectation** for staff/judicial products or for solicitors in the professional UI (ExUI already requires JavaScript). When solicitors use a **public-facing / citizen** journey, apply the citizen bar. Accessibility regulations still apply to everyone; they do not require professional or internal products to work without JavaScript.
 3. **Accessibility** — meet [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/) and [public sector accessibility requirements](https://www.gov.uk/guidance/accessibility-requirements-for-public-sector-websites-and-apps). This bar applies to **everyone** (internal and external).
 4. **Web performance** as a usability, accessibility, and digital inclusion concern — not an afterthought.
-5. **GOV.UK Frontend Nunjucks macros first** — the vast majority of HTML for Design System components must come from official `govuk-frontend` Nunjucks macros (for example `{% from "govuk/components/button/macro.njk" import govukButton %}`), not hand-written or AI-authored HTML that only looks like GOV.UK. Thin wrappers / composers around those macros are fine (for example `hmctsUiFooter` → `govukFooter`, or `hmctsXuiHeader` composing official macros); forked or reinvented component markup is not, unless a documented exception already exists and human approval is recorded. See [Use Nunjucks](https://frontend.design-system.service.gov.uk/use-nunjucks/), [GOV.UK Design System](https://design-system.service.gov.uk/), and [GOV.UK Frontend](https://frontend.design-system.service.gov.uk/).
+5. **GOV.UK Frontend Nunjucks macros first** — the vast majority of HTML for Design System components must come from official `govuk-frontend` Nunjucks macros (for example `{% from "govuk/components/button/macro.njk" import govukButton %}`), not hand-written or AI-authored HTML that only looks like GOV.UK. Thin wrappers / composers around those macros are fine (for example `hmctsUiFooter` → `govukFooter`, or `hmctsXuiHeader` composing official macros); forked or reinvented component markup is not, under any circumstances (see [the contract](#the-contract-govuk-frontend-comes-first)). See [Use Nunjucks](https://frontend.design-system.service.gov.uk/use-nunjucks/), [GOV.UK Design System](https://design-system.service.gov.uk/), and [GOV.UK Frontend](https://frontend.design-system.service.gov.uk/).
 6. **Correct GOV.UK Frontend / Design System** usage: prefer official components, styles, and patterns over bespoke copies. When a Design System component exists, call its macro; do not rebuild it from scratch.
 7. **Native HTML, CSS, and JavaScript** wherever possible — for structure that is *not* a Design System component (landmarks, page scaffolding, semantic prose). Do not use this as a licence to reinvent GOV.UK components.
 8. **Minimal client-side JavaScript** and no unnecessary dependencies.
 9. **No frontend application frameworks** — do not introduce React, Angular, Vue, Svelte, or similar.
-10. **No `!important` in CSS** — it is a code smell. Resolve clashes with standard CSS specificity (and, where needed, more specific selectors), not by escalating with `!important`.
+10. **Never use `!important`, under any circumstances.** Resolve clashes with standard CSS specificity (more specific selectors) and the cascade order, never by escalating with `!important`. No exceptions, approvals or temporary uses.
 11. **GOV.UK / host CSS overrides live in a dedicated `govuk-overrides` CSS or SCSS file** (for example `govuk-overrides.css` / `govuk-overrides.scss`). Do not scatter override rules across component stylesheets. That overrides file must be loaded **last** in the CSS cascade so it wins over GOV.UK Frontend and other package styles when intentional clashes need resolving.
+12. **Never add inline styles to HTML elements, under any circumstances.** No `style` attribute in templates or HTML strings, none passed through a macro's `attributes`, and none set from JavaScript (`element.style`, `style.cssText`, `setAttribute('style', …)`). Use a class in a stylesheet, or the `hidden` attribute.
 
 **Host CSS cascade (hard contract for Manage Cases chrome):**
 
@@ -87,7 +104,7 @@ Accessibility, web performance, and (for citizen surfaces) SSR / progressive enh
 - The Manage Cases header composes official GOV.UK Frontend Nunjucks macros in the light DOM (`govukSkipLink`, inverse `govukServiceNavigation`, `govukPhaseBanner`, `govukInput`, `govukButton` — no `govukHeader` crown). Hosts must load `govuk-frontend` CSS, then package styles, then `govuk-overrides.css` **last**.
 - Role → theme (service name, logo, `theme.bodyClass`) and role → navigation policy is owned by this package. Hosts must not fork that policy in templates; they add `theme.bodyClass` to `<body>`, and `govuk-overrides.css` colours the header from it (`theme-judicial` #8d0f0e, `theme-solicitor` / `theme-legalops` #202020).
 - Footer already wraps `govukFooter`. Keep chrome on official macros rather than parallel CSS. See [Known gaps](#known-gaps-and-human-decisions).
-- **Demo** migration shell (`npm start` / `npm run dev` on port 3001) is the ideal HTML / component gallery; it mirrors primary ExUI nav routes but does not change the **live** Docker ExUI site on port 3000. See [Live vs demo sites](#live-vs-demo-sites). Prefer `npm run dev` while iterating — `npm start` builds once and a long-lived process will keep a stale `dist/` ESM build after pulls or edits (empty Case list / Find case shells are the usual symptom).
+- **Demo** migration shell (`npm start` / `npm run dev` on port 3001) is the ideal HTML / component gallery. The gallery (`/components`) also shows Docweave, built from `frontend/docweave` by `npm run build:docweave`; it mirrors primary ExUI nav routes but does not change the **live** Docker ExUI site on port 3000. See [Live vs demo sites](#live-vs-demo-sites). Prefer `npm run dev` while iterating — `npm start` builds once and a long-lived process will keep a stale `dist/` ESM build after pulls or edits (empty Case list / Find case shells are the usual symptom).
 
 ### Docweave
 
@@ -206,11 +223,12 @@ Do not treat “fixed in code” as done while the Copilot threads remain unreso
 - [ ] Named audience: internal vs external, then court staff / solicitors / citizens as needed; for solicitors, named **surface** (professional UI vs public-facing)
 - [ ] Citizen / public-facing surfaces: SSR-friendly and no-JS core journey preserved where applicable; staff/judicial and solicitor professional UIs: WCAG 2.2 AA without inventing a no-JS path
 - [ ] No new frontend application framework or SPA router
-- [ ] Design System components rendered via official GOV.UK Frontend Nunjucks macros (not AI/hand-written lookalike HTML), unless a documented exception applies
+- [ ] Design System components rendered via official GOV.UK Frontend Nunjucks macros (not AI/hand-written lookalike HTML); the `govuk-frontend` HTML / macros are the contract, with no exceptions
 - [ ] No new bespoke CSS/JS that duplicates what the macro + `govuk-frontend` already provide
 - [ ] Keyboard and screen-reader paths considered; colour is not the only cue
 - [ ] No unnecessary JS/CSS/dependency added
-- [ ] No `!important` in CSS; specificity used instead
+- [ ] No `!important` anywhere in CSS/SCSS; standard specificity and cascade order used instead
+- [ ] No inline styles: no `style` attribute in templates, HTML strings or macro `attributes`, and none set from JavaScript
 - [ ] Any GOV.UK / host CSS overrides are in a `govuk-overrides` CSS/SCSS file loaded last
 - [ ] Package tests green (`:ui-component-lib:check` and/or `:docweave:check`)
 - [ ] Manual checks listed in [agents/testing/SKILL.md](agents/testing/SKILL.md) completed or explicitly deferred with reason
