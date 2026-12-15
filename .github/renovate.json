@@ -6,6 +6,36 @@
   ],
   "packageRules": [
     {
+      "description": "Maven Central answers Mend-hosted Renovate with 429 Too Many Requests, so lookups for any artifact it serves fail and their updates stall. Look those artifacts up on Google's mirror of Maven Central instead. This replaces every registry Gradle declared for the dependency, so the HMCTS feed (the only other one this repo declares) is listed again.",
+      "matchDatasources": [
+        "maven"
+      ],
+      "matchRegistryUrls": [
+        "/^https://repo\\.maven\\.apache\\.org//"
+      ],
+      "registryUrls": [
+        "https://maven-central.storage-download.googleapis.com/maven2/",
+        "https://pkgs.dev.azure.com/hmcts/Artifacts/_packaging/hmcts-lib/maven/v1/"
+      ]
+    },
+    {
+      "description": "A Gradle plugin is found by its marker artifact on the Gradle Plugin Portal, which the rule above dropped for the test projects that also list mavenCentral() in pluginManagement. Put the Plugin Portal back for plugins.",
+      "matchDatasources": [
+        "maven"
+      ],
+      "matchDepTypes": [
+        "plugin"
+      ],
+      "matchRegistryUrls": [
+        "https://maven-central.storage-download.googleapis.com/maven2/"
+      ],
+      "registryUrls": [
+        "https://plugins.gradle.org/m2/",
+        "https://maven-central.storage-download.googleapis.com/maven2/",
+        "https://pkgs.dev.azure.com/hmcts/Artifacts/_packaging/hmcts-lib/maven/v1/"
+      ]
+    },
+    {
       "matchPackageNames": [
         "com.github.hmcts.rse-cft-lib:ccd-lib"
       ],
