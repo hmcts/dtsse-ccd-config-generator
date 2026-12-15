@@ -3,9 +3,10 @@
   "compilerOptions": {
     "noEmit": false,
     "outDir": "dist/demo",
-    "rootDir": "examples/court-order"
+    "rootDir": "examples"
   },
   "include": [
-    "examples/court-order/server/**/*.ts"
+    "examples/court-order/server/**/*.ts",
+    "examples/docs/render.ts"
   ]
 }

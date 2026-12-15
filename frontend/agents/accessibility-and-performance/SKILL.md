@@ -49,7 +49,7 @@ See [users/SKILL.md](../users/SKILL.md). Never weaken **external** resilience be
 
 - Hosts must load GOV.UK Frontend CSS before `govuk-overrides.css` — test skip link, service navigation, case-ref search, and phase banner focus visibility.
 - Do not reintroduce desktop-only `min-width` constraints on shared chrome.
-- New-tab footer links must keep the `(opens in new tab)` announcement.
+- Footer support links open in the same tab, as in the Design System footer. If a link must open in a new tab, follow the [link guidance](https://design-system.service.gov.uk/styles/links/#opening-links-in-a-new-tab) and say so in its link text.
 
 ## Performance as inclusion
 

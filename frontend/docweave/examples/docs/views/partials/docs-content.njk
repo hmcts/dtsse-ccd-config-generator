@@ -1,0 +1,135 @@
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
+{% from "govuk/components/input/macro.njk" import govukInput %}
+{% from "govuk/components/textarea/macro.njk" import govukTextarea %}
+
+<div class="docs-introduction">
+  <h1 class="govuk-heading-xl">Docweave</h1>
+  <p class="govuk-body-l">Docweave generates documents from code that stay editable by people and readable by machines.</p>
+</div>
+
+{% for section in docs.sections %}
+  {% set script = section.kind == "script" %}
+  <section class="docs-section"
+           id="{{ section.id }}"
+           aria-labelledby="{{ section.id }}-heading"
+           data-docs-section="{{ section.id }}"
+           data-docs-kind="{{ section.kind }}">
+    <h2 class="govuk-heading-l" id="{{ section.id }}-heading">{{ section.title }}</h2>
+    <div class="docs-section__prose">
+      {% for paragraph in section.prose %}
+        <p class="govuk-body">{{ paragraph }}</p>
+      {% endfor %}
+    </div>
+
+    <div class="docs-layout">
+      <div class="docs-code">
+        {% set preamble %}<pre class="docs-code__preamble" aria-hidden="true">{{ section.preamble }}</pre>{% endset %}
+        {{ govukTextarea({
+          id: section.id + "-code",
+          name: section.id + "-code",
+          value: section.code,
+          rows: section.codeRows,
+          spellcheck: false,
+          autocomplete: "off",
+          classes: "docs-code__editor",
+          label: {
+            text: section.codeLabel,
+            classes: "docs-code__label"
+          },
+          formGroup: {
+            classes: "docs-code__group",
+            beforeInput: {
+              html: preamble
+            }
+          },
+          attributes: {
+            autocapitalize: "off",
+            "data-docs-code": ""
+          }
+        }) }}
+
+        <div class="docs-code__actions">
+          {% if script %}
+            {{ govukButton({
+              text: "Run",
+              type: "button",
+              attributes: { "data-docs-run": "" }
+            }) }}
+          {% else %}
+            {{ govukButton({
+              text: "Reset editor",
+              type: "button",
+              classes: "govuk-button--secondary",
+              attributes: { "data-docs-reset-editor": "" }
+            }) }}
+          {% endif %}
+          {{ govukButton({
+            text: "Reset code",
+            type: "button",
+            classes: "govuk-button--secondary",
+            attributes: { "data-docs-reset-code": "" }
+          }) }}
+        </div>
+        <div class="docs-error" role="alert" hidden data-docs-error></div>
+
+        {% if section.inputs.length %}
+          <div class="docs-inputs" data-docs-inputs>
+            <h3 class="govuk-heading-s">Inputs</h3>
+            {% for input in section.inputs %}
+              {% if input.kind == "checkbox" %}
+                {{ govukCheckboxes({
+                  name: input.name,
+                  idPrefix: input.id,
+                  classes: "govuk-checkboxes--small",
+                  items: [{
+                    id: input.id,
+                    value: "yes",
+                    text: input.label,
+                    checked: input.checked
+                  }]
+                }) }}
+              {% else %}
+                {{ govukInput({
+                  id: input.id,
+                  name: input.name,
+                  value: input.value,
+                  label: {
+                    text: input.label
+                  }
+                }) }}
+              {% endif %}
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="docs-editor">
+        <h3 class="govuk-heading-s">Editor</h3>
+        <div class="docs-editor__surface" data-docs-mount></div>
+        {% for output in section.outputs %}
+          <div class="docs-output">
+            <h3 class="govuk-heading-s">{{ output.label }}</h3>
+            <pre data-docs-{{ output.kind }}></pre>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="docs-try">
+      <h3 class="govuk-heading-s">Try this</h3>
+      <ol class="govuk-list govuk-list--number">
+        {% for step in section.tryThis %}
+          <li>{{ step }}</li>
+        {% endfor %}
+      </ol>
+    </div>
+
+    {% if section.applicationExample %}
+      <h3 class="govuk-heading-m">In an application</h3>
+      <pre class="docs-code__static"><code>{{ section.applicationExample }}</code></pre>
+    {% endif %}
+  </section>
+{% endfor %}
+
+<p class="govuk-body">The reconciliation rules and the invariants generated documents must obey are described in <a class="govuk-link" href="{{ docs.architectureUrl }}">architecture.md</a>. The <a class="govuk-link" href="./playground/">court order playground</a> is a fuller example.</p>

@@ -118,11 +118,12 @@ const createCaseModel = buildCreateCaseModel({
 or the legacy alias `hmctsXuiHeader`, which composes:
 
 1. [`govukSkipLink`](https://design-system.service.gov.uk/components/skip-link/)
-2. [`govukServiceNavigation`](https://design-system.service.gov.uk/components/service-navigation/) (inverse / Manage Cases black bar — **no** `govukHeader` crown). Role-filtered nav links, with Sign out and 16-digit case reference search (`govukInput` + `govukButton`) in the inline end slot
+2. [`govukServiceNavigation`](https://design-system.service.gov.uk/components/service-navigation/) (inverse, recoloured per theme — **no** `govukHeader` crown). Theme logo in the start slot; role-filtered nav links; Sign out and 16-digit case reference search (`govukInput` + `govukButton`) in the inline end slot
 3. [`govukPhaseBanner`](https://design-system.service.gov.uk/components/phase-banner/) (Beta + feedback link)
 
-The package owns role-to-theme and role-to-nav-link policy. Themes only change
-the service name (`Manage Cases` vs `Judicial Case Manager`). Hosts supply the
+The package owns role-to-theme and role-to-nav-link policy. The theme sets the
+service name, the logo and the body class that colours the header (see
+[Header variants](#header-variants)). Hosts supply the
 app base URL (absolute or site-relative), deployment environment, optional
 feedback URL, and user roles. Logout remains `/logout`. Hosts mark the active
 nav item by setting `current: true` on a `HeaderNavItem` in `primaryNav` before
@@ -146,11 +147,47 @@ resolve that path.
 
 ### Header variants
 
-Themes still resolve from roles for service naming:
+`buildHeaderModel` picks the theme from the user's roles. The first matching
+row wins, mirroring ExUI's `themeConfigs`:
 
-**Default / MyHMCTS** — service name “Manage Cases”
+| Theme (`theme.key`) | Roles | Service name | Logo (`theme.logo`) | Body class (`theme.bodyClass`) | Header colour |
+|---------------------|-------|--------------|---------------------|--------------------------------|---------------|
+| `judicial` | `judge`, `judiciary` or `panelmember` | Judicial Case Manager | `judicial` (crest) | `theme-judicial` | `#8d0f0e` |
+| `solicitor` | `pui-case-manager` | Manage Cases | `myhmcts` (MyHMCTS) | `theme-solicitor` | `#202020` |
+| `legalops` | any other role | Manage Cases | `none` | `theme-legalops` | `#202020` |
 
-**Judicial** — service name “Judicial Case Manager” (judge / judiciary / panelmember roles)
+The service name and logo come from the model, so the template holds no theme
+content. The colour comes from CSS only: add `theme.bodyClass` to `<body>` and
+`govuk-overrides.css` colours the header from it. A page with no theme class
+gets `#202020`.
+
+The host is PCS frontend. Its layouts extend GOV.UK Frontend's
+`template.njk`, so they pass the class through `bodyClasses`
+([hmcts/pcs-frontend#2477](https://github.com/hmcts/pcs-frontend/pull/2477)):
+
+```njk
+{% extends "govuk/template.njk" %}
+{% set bodyClasses = headerModel.theme.bodyClass if headerModel and headerModel.theme %}
+
+{% block header %}
+  {{ hmctsXuiHeader(headerModel) }}
+{% endblock %}
+```
+
+ExUI is the visual reference for the themes only; this package does not change
+ExUI.
+
+The judicial crest is served from `/assets/ui-component-lib/images/` (the
+package `src/styles/images` directory, copied with the styles) and has empty
+alt text, because the service name beside it names the service. In the demo,
+`?theme=judicial`, `?theme=solicitor` or `?theme=legalops` on any page signs the
+shell in with a role for that theme.
+
+![Legal Ops header](docs/screenshots/header-legalops.png)
+
+![Solicitor header](docs/screenshots/header-solicitor.png)
+
+![Judicial header](docs/screenshots/header-judicial.png)
 
 ## Footer
 
@@ -159,9 +196,12 @@ Themes still resolve from roles for service naming:
 (shape matching the published **with only meta links** fixture:
 `meta.items` plus `contentLicence: null`).
 
-`hmctsUiFooter` wraps the official `govukFooter` macro for crown/copyright
-chrome, and supplies meta support links via custom `meta.html` (shared
-new-tab notice plus visually hidden “(opens in new tab)” text). Hosts must
+`hmctsUiFooter` passes that model straight to the official `govukFooter`
+macro, as in the Design System's
+[Footer with links](https://design-system.service.gov.uk/components/footer/)
+example. It adds no markup of its own: the output is byte-identical to
+`govukFooter` with the same options (asserted in `test/contract.test.mjs`).
+Hosts must
 resolve `govuk/components/...` on their Nunjucks search path and load GOV.UK
 Frontend CSS (peer dependency `govuk-frontend@6.6.0`). Prefer compiling that
 CSS from Sass (`@use "govuk-frontend/dist/govuk/index"` or
@@ -171,17 +211,40 @@ entry and the PCS consumer Webpack Sass build. Selective component imports
 are a later host optimisation once you no longer need the full Design System
 surface.
 
-Pass an XUI base URL when the links should resolve directly to XUI. The meta
-links are Accessibility, Terms and conditions, Cookies, Privacy policy,
-Get help, then Site map (`/sitemap`). Each opens in a new tab with
-`target="_blank"` / `rel="noreferrer noopener"`. Per
-[GOV.UK Design System link guidance](https://design-system.service.gov.uk/styles/links/#opening-links-in-a-new-tab)
-for lots of new-tab links, the footer shows a shared notice (“The following
-links open in a new tab”) and keeps `(opens in new tab)` in each link’s
-accessible name via `govuk-visually-hidden` (not an ARIA-only label, and not
-repeated as visible text on every link). Before upgrading consuming services,
-deploy an XUI version with the `/sitemap` page from
+The support links are Accessibility, Terms and conditions, Cookies, Privacy,
+Get help, then Site map (`/sitemap`). They open in the same tab, as in the
+Design System example, and use its link text (“Privacy”, “Accessibility”,
+“Cookies”, “Terms and conditions”). The Privacy link still points at
+`/privacy-policy`. XUI serves all six pages; `/sitemap` arrived with
 [EXUI-5193](https://github.com/hmcts/rpx-xui-webapp/pull/5483).
+
+### Use in PCS frontend
+
+PCS frontend takes the footer the same way as the header: it builds both models
+per request, resolving their links against XUI (`xui.uri`), and renders both
+package macros from the package's Nunjucks path. PCS has no `/sitemap` page of
+its own, so the footer must get the XUI base URL, just as the header does.
+
+```ts
+import { buildFooterModel, buildHeaderModel } from '@hmcts-cft/cft-ui-component-lib';
+
+const xuiBaseUri: string = config.get('xui.uri');
+res.locals.headerModel = buildHeaderModel({ xuiBaseUrl: xuiBaseUri, user: { roles } });
+res.locals.footerModel = buildFooterModel({ baseUrl: xuiBaseUri });
+```
+
+```njk
+{% from "xui-header/macro.njk" import hmctsXuiHeader %}
+{% from "footer/macro.njk" import hmctsUiFooter %}
+
+{% block header %}{{ hmctsXuiHeader(headerModel) }}{% endblock %}
+{% block footer %}{{ hmctsUiFooter(footerModel) }}{% endblock %}
+```
+
+`./gradlew :ui-component-lib:pcsConsumerCheck` builds both models this way,
+renders PCS's real `stepsTemplate.njk`, and fails unless the footer is
+byte-identical to `govukFooter`, every support link points at XUI, and none
+opens a new tab.
 
 ### `FooterContext` input
 

@@ -33,7 +33,7 @@ Prefer extending existing contract/a11y tests over new mock-heavy suites.
 - Theme selection and nav filtering by role (`contract.test.mjs`).
 - Rendered markers: `govuk-header`, `govuk-service-navigation`, `govuk-phase-banner`, case-ref search (`govuk-input` / `govuk-button`), logout href, stylesheet hooks (mirrored in Gradle consumer script).
 - No declarative Shadow DOM on the production header (`shadowrootmode` must stay absent).
-- Open-in-new-tab affordances for footer links.
+- Footer output byte-identical to the official `govukFooter` macro, with the Design System support links (same tab).
 
 ### GOV.UK wrappers
 

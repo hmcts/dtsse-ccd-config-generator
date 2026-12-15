@@ -117,11 +117,22 @@ app.get('/assets/create-case-cascade.mjs', (_request, response) => {
   );
 });
 
-function buildShellHeaderModel(currentPath) {
+/*
+ * Demo-only: `?theme=judicial|solicitor|legalops` signs the shell in with a
+ * role that the package's theme policy maps to that theme, so each header
+ * variant can be previewed. The theme itself still comes from buildHeaderModel.
+ */
+const DEMO_THEME_ROLES = {
+  judicial: ['caseworker-divorce-judge'],
+  solicitor: ['pui-case-manager'],
+  legalops: ['caseworker-civil']
+};
+
+function buildShellHeaderModel(currentPath, theme) {
   const headerModel = buildHeaderModel({
     xuiBaseUrl: demoBaseUrl,
     environment: 'aat',
-    user: { roles: ['caseworker-civil'] }
+    user: { roles: DEMO_THEME_ROLES[theme] ?? DEMO_THEME_ROLES.legalops }
   });
 
   // Replace role-derived XUI links with the local migration shell nav.
@@ -132,11 +143,17 @@ function buildShellHeaderModel(currentPath) {
   return headerModel;
 }
 
-function pageLocals(currentPath, extras = {}) {
+// Header model is per request (it depends on ?theme=), so it lives in res.locals.
+app.use((request, response, next) => {
+  const theme = typeof request.query.theme === 'string' ? request.query.theme : undefined;
+  response.locals.headerModel = buildShellHeaderModel(request.path, theme);
+  next();
+});
+
+function pageLocals(_currentPath, extras = {}) {
   return {
     govukVersion,
     components,
-    headerModel: buildShellHeaderModel(currentPath),
     footerModel: buildFooterModel({ xuiBaseUrl: demoBaseUrl }),
     ...extras
   };

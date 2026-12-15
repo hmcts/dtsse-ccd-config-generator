@@ -46,8 +46,10 @@ describe("court-order demo page", () => {
     assert.match(response.text, /value="housing-officer"/);
     assert.match(response.text, /name="attendance-defendant-2"/);
     assert.match(response.text, /value="duty-adviser"/);
-    assert.match(response.text, /class="attendance-grid"/);
-    assert.match(response.text, /H\/O or duty/);
+    assert.match(response.text, /class="govuk-radios govuk-radios--small govuk-radios--inline"/);
+    assert.match(response.text, /for="attendance-claimant-1-housing-officer">\s*Housing officer/);
+    assert.match(response.text, /for="attendance-defendant-1-duty-adviser">\s*Duty adviser/);
+    assert.match(response.text, /Representative's name<span class="govuk-visually-hidden"> for First defendant: David Jones<\/span>/);
     assert.match(response.text, /id="order-date"/);
     assert.match(response.text, /id="fixed-costs-amount"/);
     assert.match(response.text, /id="arrears-amount"/);
@@ -60,6 +62,7 @@ describe("court-order demo page", () => {
     assert.match(response.text, /data-order-controls/);
     assert.match(response.text, /id="editor"/);
     assert.match(response.text, /<details class="govuk-details document-inspector">/);
+    assert.doesNotMatch(response.text, /attendance-grid/);
     assert.match(response.text, /id="current-document-json"/);
     assert.match(response.text, /id="generated-document-json"/);
     assert.doesNotMatch(response.text, /Schema nodes/);

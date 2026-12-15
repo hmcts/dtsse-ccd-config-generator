@@ -1,10 +1,11 @@
-import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 
 import express, { type Express, type RequestHandler } from "express";
 import nunjucks from "nunjucks";
 import type { ViteDevServer } from "vite";
+
+import { docsPageView } from "../../docs/render.js";
 
 const require = createRequire(import.meta.url);
 const govukFrontendRoot = path.dirname(
@@ -20,6 +21,26 @@ export interface AppOptions {
   templatesMode?: "standalone" | "backend";
 }
 
+/**
+ * The playground and the documentation are both Nunjucks views, so every
+ * GOV.UK component on them is rendered by its govuk-frontend macro.
+ */
+export function configureViews(
+  projectRoot: string,
+  options: nunjucks.ConfigureOptions = {},
+): nunjucks.Environment {
+  const environment = nunjucks.configure(
+    [
+      path.join(projectRoot, "examples", "court-order", "views"),
+      path.join(projectRoot, "examples", "docs", "views"),
+      path.join(govukFrontendRoot, "dist"),
+    ],
+    { autoescape: true, ...options },
+  );
+  environment.addGlobal("docs", docsPageView());
+  return environment;
+}
+
 export function createApp({
   development = false,
   projectRoot = process.cwd(),
@@ -29,22 +50,11 @@ export function createApp({
   templatesMode = "standalone",
 }: AppOptions = {}): Express {
   const app = express();
-  const exampleRoot = path.join(projectRoot, "examples", "court-order");
 
   app.disable("x-powered-by");
   app.set("view engine", "njk");
 
-  nunjucks.configure(
-    [
-      path.join(exampleRoot, "views"),
-      path.join(govukFrontendRoot, "dist"),
-    ],
-    {
-      autoescape: true,
-      express: app,
-      noCache: development,
-    },
-  );
+  configureViews(projectRoot, { express: app, noCache: development });
 
   app.use(
     "/assets",
@@ -60,19 +70,6 @@ export function createApp({
   if (vite) app.use(vite.middlewares);
   if (templateProxy) {
     app.use("/docweave/templates", express.json(), templateProxy);
-  }
-
-  // The documentation is a static page rendered by its own script. In
-  // development Vite transforms it; in production the built copy is served.
-  async function documentationPage(url: string): Promise<string> {
-    if (vite) {
-      const source = await readFile(path.join(projectRoot, "index.html"), "utf8");
-      return vite.transformIndexHtml(url, source);
-    }
-    return readFile(
-      path.join(projectRoot, "dist", "public", "index.html"),
-      "utf8",
-    );
   }
 
   const today = new Date();
@@ -97,12 +94,8 @@ export function createApp({
     },
   });
 
-  app.get("/", async (request, response, next) => {
-    try {
-      response.type("html").send(await documentationPage(request.originalUrl));
-    } catch (error) {
-      next(error);
-    }
+  app.get("/", (_request, response) => {
+    response.render("docs.njk");
   });
   app.get("/playground/", (_request, response) => {
     response.render("index.njk");

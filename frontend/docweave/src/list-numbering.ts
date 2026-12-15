@@ -22,27 +22,39 @@ export function listStarts(doc: ProseMirrorNode): Array<number | undefined> {
   return starts;
 }
 
+function createListStartDecorations(doc: ProseMirrorNode): DecorationSet {
+  const decorations: Decoration[] = [];
+  const starts = listStarts(doc);
+
+  doc.forEach((node, position, index) => {
+    const start = starts[index];
+    if (start === undefined) return;
+
+    decorations.push(
+      Decoration.node(
+        position,
+        position + node.nodeSize,
+        { start: String(start) },
+      ),
+    );
+  });
+
+  return DecorationSet.create(doc, decorations);
+}
+
 export function createListNumberingPlugin(): Plugin {
+  // The view asks for decorations on every update, the selection moving
+  // included, and the numbers depend on nothing but the document.
+  const decorationsByDocument = new WeakMap<ProseMirrorNode, DecorationSet>();
   return new Plugin({
     props: {
       decorations(state) {
-        const decorations: Decoration[] = [];
-        const starts = listStarts(state.doc);
-
-        state.doc.forEach((node, position, index) => {
-          const start = starts[index];
-          if (start === undefined) return;
-
-          decorations.push(
-            Decoration.node(
-              position,
-              position + node.nodeSize,
-              { start: String(start) },
-            ),
-          );
-        });
-
-        return DecorationSet.create(state.doc, decorations);
+        let decorations = decorationsByDocument.get(state.doc);
+        if (!decorations) {
+          decorations = createListStartDecorations(state.doc);
+          decorationsByDocument.set(state.doc, decorations);
+        }
+        return decorations;
       },
     },
   });

@@ -37,7 +37,7 @@
     "build": "npm run build:lib && npm run build:demo && tsc -p tsconfig.demo.json",
     "build:demo": "vite build && tsx examples/court-order/server/build-static.ts",
     "build:lib": "rm -rf dist/lib dist/cjs dist/docweave.css && tsc -p tsconfig.lib.json && sass --load-path=node_modules src/editor.scss dist/docweave.css --no-source-map",
-    "start": "NODE_ENV=production node dist/demo/server/server.js",
+    "start": "NODE_ENV=production node dist/demo/court-order/server/server.js",
     "lint": "oxlint --deny-warnings",
     "lint:fix": "oxlint --fix --deny-warnings",
     "test": "npm run build:lib && npm run test:built",

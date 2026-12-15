@@ -1,4 +1,4 @@
-# CCD Config Generator ![Java CI](https://github.com/hmcts/ccd-config-generator/workflows/Java%20CI/badge.svg?branch=master) ![GitHub tag (latest SemVer)](https://img.shields.io/github/v/tag/hmcts/ccd-config-generator?label=release)
+# CCD Config Generator ![Java CI](https://github.com/hmcts/dtsse-ccd-config-generator/actions/workflows/gradle.yml/badge.svg?branch=master) ![GitHub tag (latest SemVer)](https://img.shields.io/github/v/tag/hmcts/dtsse-ccd-config-generator?label=release)
 
 Write CCD configuration in Java.
 
@@ -193,7 +193,7 @@ docker run --pull always --user $UID --rm \
 ```
 ## Getting started
 
-The generator is configured by providing one or more implementations of the [CCDConfig](https://github.com/hmcts/ccd-config-generator/blob/master/ccd-config-generator/src/main/java/uk/gov/hmcts/ccd/sdk/api/CCDConfig.java) interface.
+The generator is configured by providing one or more implementations of the [CCDConfig](sdk/ccd-config-generator/src/main/java/uk/gov/hmcts/ccd/sdk/api/CCDConfig.java) interface.
 
 ### Setting up the case type
 
@@ -252,7 +252,7 @@ There are number of predefined types in CCD that are included in the library, su
   private YesOrNo agreedToReceiveEmails;
 ```
 
-See [in-built types](https://github.com/hmcts/ccd-config-generator/tree/master/ccd-config-generator/src/main/java/uk/gov/hmcts/ccd/sdk/type) for a complete list.
+See [in-built types](sdk/ccd-config-generator/src/main/java/uk/gov/hmcts/ccd/sdk/type) for a complete list.
 
 `FieldType` also covers base types the definition-store importer accepts but that only appear via
 `typeOverride`, such as `WaysToPay`, `CaseHistoryViewer`, `AddressUK`/`AddressGlobal`/`AddressGlobalUK`,
@@ -900,7 +900,7 @@ If you are interested in using the CCD config generator or have a question the b
 
 ## Contributing
 
-Pull requests are very welcome. Please ensure the [tests](https://github.com/hmcts/dtsse-ccd-config-generator/blob/master/ccd-config-generator/src/test/java/uk/gov/hmcts/ccd/sdk/E2EConfigGenerationTests.java) have been updated to cover any new or altered functionality. The tests are based on comparing the generated JSON output to [expected](https://github.com/hmcts/dtsse-ccd-config-generator/tree/master/ccd-config-generator/src/test/resources/CARE_SUPERVISION_EPO) - expected output should be added to/modified as necessary.
+Pull requests are very welcome. Please ensure the [tests](sdk/ccd-config-generator/src/test/java/uk/gov/hmcts/ccd/sdk/E2EConfigGenerationTests.java) have been updated to cover any new or altered functionality. The tests are based on comparing the generated JSON output to [expected](sdk/ccd-config-generator/src/test/resources/CARE_SUPERVISION_EPO) - expected output should be added to/modified as necessary.
 
 ### Using a local SDK build in another project
 

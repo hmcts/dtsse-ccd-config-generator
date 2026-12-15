@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildFooterModel } from '../dist/footer/model.js';
-import {
-  linkTextForNewTab,
-  resolveFooterMetaItems
-} from '../dist/footer/model.js';
-import { FOOTER_OPENS_IN_NEW_TAB_SUFFIX } from '../dist/footer/defaults.js';
+import { resolveFooterMetaItems } from '../dist/footer/model.js';
 import {
   mergeMenuConfigs,
   resolveMenuConfig,
@@ -254,20 +250,7 @@ test('selectMenuItems falls back to an empty list when the pattern is missing', 
 });
 
 test('resolveTheme falls back when no roles match a theme pattern', () => {
-  assert.equal(resolveTheme({ user: { roles: [] } }).key, 'default');
-});
-
-test('linkTextForNewTab keeps visible labels without appending the new-tab suffix', () => {
-  assert.equal(linkTextForNewTab('Cookies'), 'Cookies');
-  assert.equal(
-    linkTextForNewTab('Cookies', { target: '_self' }),
-    'Cookies'
-  );
-  assert.equal(
-    linkTextForNewTab('Cookies', { target: '_blank' }),
-    'Cookies'
-  );
-  assert.equal(FOOTER_OPENS_IN_NEW_TAB_SUFFIX, ' (opens in new tab)');
+  assert.equal(resolveTheme({ user: { roles: [] } }).key, 'legalops');
 });
 
 test('resolveFooterMetaItems keeps items without attributes', () => {
@@ -275,17 +258,17 @@ test('resolveFooterMetaItems keeps items without attributes', () => {
     resolveFooterMetaItems([
       { text: 'Plain', href: '/plain' },
       {
-        text: 'Blank',
-        href: 'https://example.com/blank',
-        attributes: { target: '_blank', rel: 'noreferrer noopener' }
+        text: 'Welsh',
+        href: 'https://example.com/cy',
+        attributes: { lang: 'cy', hreflang: 'cy' }
       }
     ], 'https://manage-case.example/xui/'),
     [
       { text: 'Plain', href: 'https://manage-case.example/xui/plain' },
       {
-        text: 'Blank',
-        href: 'https://example.com/blank',
-        attributes: { target: '_blank', rel: 'noreferrer noopener' }
+        text: 'Welsh',
+        href: 'https://example.com/cy',
+        attributes: { lang: 'cy', hreflang: 'cy' }
       }
     ]
   );
@@ -315,7 +298,7 @@ test('buildHeaderModel still builds when production menu config is selected', ()
     user: { roles: ['pui-case-manager'] }
   });
 
-  assert.equal(model.theme.key, 'myhmcts');
+  assert.equal(model.theme.key, 'solicitor');
   assert.equal(
     model.primaryNav.rightItems.some((item) => item.text === 'Find case'),
     true
