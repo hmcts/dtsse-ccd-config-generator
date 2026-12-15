@@ -166,11 +166,21 @@ Both paths reject printable annotations that still lack a usable appearance or p
 with `INVALID_CONTENT`. Route those failures for manual review. Do not silently omit the
 document or retry it as an image. Pop-ups and zero-size signature widgets do not print.
 
-Fitting also rejects, with `INVALID_CONTENT`, content that bulk print left blank without an
-error in testing: a font that is not embedded and has characters outside Adobe's standard Latin
-set (such as Welsh ŵ and ŷ, Symbol's Greek, or any CID font), and JPEG 2000 images. Latin text
-in a font that is not embedded, such as Helvetica or Arial, and ZapfDingbats still fit; the
-printer substitutes its own font for them.
+Fitting also rejects, with `INVALID_CONTENT`, content that bulk print left blank or garbled
+without an error in testing:
+
+- visible text, in a font that is not embedded, whose characters are outside the Latin set the
+  printer's substitute fonts carry, such as Welsh ŵ and ŷ, or any character of a CID font. Only
+  characters the page draws count; invisible text, such as a scan's OCR layer, does not;
+- a greyscale JPEG 2000 image with no colour space in its PDF dictionary, which printed squashed
+  beside a black slab;
+- a JPEG 2000 image with transparency inside it (`SMaskInData`), which printed blank, or with
+  more than 8 bits a component.
+
+Latin text in a font that is not embedded, such as Helvetica or Arial, ZapfDingbats, and
+Symbol still fit. Symbol's Greek letters and signs print blank, but rejecting the part would
+lose the whole of it. Colour JPEG 2000, and greyscale JPEG 2000 with its colour space given,
+printed correctly.
 
 **A successful conversion does not guarantee that the print copy preserves the evidence.**
 These checks cannot detect every rendering error, such as a stale appearance that disagrees

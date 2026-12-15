@@ -358,7 +358,6 @@ class FittedPagesTest {
   @CsvSource({
       "Welsh letters in Arial, TrueType, ArialMT, /Wcircumflex",
       "Welsh letters in Helvetica, Type1, Helvetica, /wcircumflex /ycircumflex",
-      "Greek in Symbol, Type1, Symbol, ",
       "a CID font, Type0, CambriaMath, "})
   void rejectsFontsBulkPrintCannotSubstitute(String detail, String subtype, String baseFont,
       String differences) throws Exception {
@@ -376,13 +375,26 @@ class FittedPagesTest {
   @CsvSource({
       "Helvetica in WinAnsi, Type1, Helvetica, ",
       "Arial with pound and euro signs, TrueType, ArialMT, /sterling /Euro /lslash",
-      "ZapfDingbats ticks, Type1, ZapfDingbats, "})
+      "ZapfDingbats ticks, Type1, ZapfDingbats, ",
+      "Greek in Symbol: a lost sign beats losing the evidence, Type1, Symbol, ",
+      "Welsh letters named but never drawn, TrueType, ArialMT, /A /B /Wcircumflex"})
   void fitsFontsBulkPrintSubstitutes(String detail, String subtype, String baseFont,
       String differences) throws Exception {
     Path pdf = fontPdf(notEmbedded(subtype, baseFont, differences));
 
     try (ConvertedPdf letter = fit(pdf)) {
       assertThat(letter.pageCount()).as(detail).isPositive();
+    }
+  }
+
+  /** A scan's OCR layer is never painted, so what bulk print would make of it does not matter. */
+  @Test
+  void fitsInvisibleTextInAFontBulkPrintCannotSubstitute() throws Exception {
+    Path pdf = fontPdf(notEmbedded("Type0", "CambriaMath", null),
+        "BT 3 Tr /F1 24 Tf 100 700 Td <4142> Tj ET");
+
+    try (ConvertedPdf letter = fit(pdf)) {
+      assertThat(letter.pageCount()).isPositive();
     }
   }
 
@@ -412,24 +424,18 @@ class FittedPagesTest {
     }
   }
 
-  /** Bulk print printed JPEG 2000 images blank, so the fitted part fails. */
+  /**
+   * Bulk print printed a greyscale JPEG 2000 image with no colour space in a third of its width
+   * beside a black slab, so the fitted part fails wherever the image is drawn.
+   */
   @ParameterizedTest(name = "drawn by the {0}")
   @CsvSource({"page", "form", "stamp"})
-  void rejectsJpeg2000Images(String drawnBy) throws Exception {
+  void rejectsGreyJpeg2000WithNoColourSpace(String drawnBy) throws Exception {
     Path pdf = inputs.resolve("jpx.pdf");
     try (PDDocument document = new PDDocument()) {
       PDPage page = new PDPage(PDRectangle.A4);
       document.addPage(page);
-      COSStream stream = document.getDocument().createCOSStream();
-      try (OutputStream out = stream.createRawOutputStream()) {
-        out.write("JPEG 2000 bytes".getBytes(StandardCharsets.US_ASCII));
-      }
-      stream.setItem(COSName.FILTER, COSName.JPX_DECODE);
-      PDImageXObject image = new PDImageXObject(new PDStream(stream), null);
-      image.setWidth(100);
-      image.setHeight(100);
-      image.setBitsPerComponent(8);
-      image.setColorSpace(PDDeviceGray.INSTANCE);
+      PDImageXObject image = jpeg2000(document, jp2(1, 8), false);
       switch (drawnBy) {
         case "page" -> {
           try (PDPageContentStream contents = new PDPageContentStream(document, page)) {
@@ -462,8 +468,110 @@ class FittedPagesTest {
     ConversionException failure = catchThrowableOfType(ConversionException.class,
         () -> fit(pdf).close());
     assertThat(failure).hasMessageContaining("evidence.pdf").hasMessageContaining("page 1")
-        .hasMessageContaining("JPEG 2000");
+        .hasMessageContaining("JPEG 2000").hasMessageContaining("no colour space");
     assertThat(failure.reason()).isEqualTo(ConversionException.Reason.INVALID_CONTENT);
+  }
+
+  /** The other JPEG 2000 images bulk print got wrong: blank, or squashed. */
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({
+      "transparency inside the image, 3, 8, false, true, transparency",
+      "16 bits a component, 1, 16, true, false, 16 bits",
+      "grey bare codestream with no colour space, 1, 8, false, false, no colour space"})
+  void rejectsJpeg2000BulkPrintGetsWrong(String detail, int components, int bits,
+      boolean colourSpace, boolean alphaInside, String reason) throws Exception {
+    byte[] data = detail.contains("bare") ? codestream(components, bits) : jp2(components, bits);
+    Path pdf = imagePdf(document -> {
+      PDImageXObject image = jpeg2000(document, data, colourSpace);
+      if (alphaInside) {
+        image.getCOSObject().setInt(COSName.SMASK_IN_DATA, 1);
+      }
+      return image;
+    });
+
+    ConversionException failure = catchThrowableOfType(ConversionException.class,
+        () -> fit(pdf).close());
+    assertThat(failure).as(detail).hasMessageContaining("JPEG 2000").hasMessageContaining(reason);
+    assertThat(failure.reason()).isEqualTo(ConversionException.Reason.INVALID_CONTENT);
+  }
+
+  /** Ordinary JPEG 2000, as scanners and PDF tools write it, printed correctly. */
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({
+      "colour with no colour space, 3, false, false",
+      "colour with its colour space, 3, true, false",
+      "grey with its colour space, 1, true, false",
+      "grey bare codestream with its colour space, 1, true, true"})
+  void fitsJpeg2000BulkPrintPrints(String detail, int components, boolean colourSpace,
+      boolean bare) throws Exception {
+    byte[] data = bare ? codestream(components, 8) : jp2(components, 8);
+    Path pdf = imagePdf(document -> jpeg2000(document, data, colourSpace));
+
+    try (ConvertedPdf letter = fit(pdf)) {
+      assertThat(letter.pageCount()).as(detail).isPositive();
+    }
+  }
+
+  @FunctionalInterface
+  private interface ImageBuilder {
+    PDImageXObject build(PDDocument document) throws IOException;
+  }
+
+  private Path imagePdf(ImageBuilder images) throws IOException {
+    Path pdf = inputs.resolve("jpx.pdf");
+    try (PDDocument document = new PDDocument()) {
+      PDPage page = new PDPage(PDRectangle.A4);
+      document.addPage(page);
+      PDImageXObject image = images.build(document);
+      try (PDPageContentStream contents = new PDPageContentStream(document, page)) {
+        contents.drawImage(image, 100, 100, 300, 300);
+      }
+      document.save(pdf.toFile());
+    }
+    return pdf;
+  }
+
+  /** A JPEG 2000 image XObject; fitting never decodes it, so only its header has to be real. */
+  private static PDImageXObject jpeg2000(PDDocument document, byte[] data, boolean colourSpace)
+      throws IOException {
+    COSStream stream = document.getDocument().createCOSStream();
+    try (OutputStream out = stream.createRawOutputStream()) {
+      out.write(data);
+    }
+    stream.setItem(COSName.FILTER, COSName.JPX_DECODE);
+    stream.setItem(COSName.TYPE, COSName.XOBJECT);
+    stream.setItem(COSName.SUBTYPE, COSName.IMAGE);
+    stream.setInt(COSName.WIDTH, 100);
+    stream.setInt(COSName.HEIGHT, 100);
+    if (colourSpace) {
+      stream.setItem(COSName.COLORSPACE, COSName.DEVICEGRAY);
+    }
+    return new PDImageXObject(new PDStream(stream), null);
+  }
+
+  /** A JP2 file's signature, file type and header boxes, then the start of its codestream. */
+  private static byte[] jp2(int components, int bits) {
+    java.nio.ByteBuffer out = java.nio.ByteBuffer.allocate(200);
+    out.putInt(12).putInt(0x6A502020).putInt(0x0D0A870A);
+    out.putInt(20).putInt(0x66747970).putInt(0x6A703220).putInt(0).putInt(0x6A703220);
+    out.putInt(8 + 22).putInt(0x6A703268);
+    out.putInt(22).putInt(0x69686472).putInt(100).putInt(100).putShort((short) components)
+        .put((byte) (bits - 1)).put((byte) 7).put((byte) 0).put((byte) 0);
+    byte[] codestream = codestream(components, bits);
+    out.putInt(8 + codestream.length).putInt(0x6A703263).put(codestream);
+    return java.util.Arrays.copyOf(out.array(), out.position());
+  }
+
+  /** A bare JPEG 2000 codestream: SOC and SIZ markers. */
+  private static byte[] codestream(int components, int bits) {
+    java.nio.ByteBuffer out = java.nio.ByteBuffer.allocate(64 + 3 * components);
+    out.putShort((short) 0xFF4F).putShort((short) 0xFF51).putShort((short) (38 + 3 * components))
+        .putShort((short) 0).putInt(100).putInt(100).putInt(0).putInt(0).putInt(100).putInt(100)
+        .putInt(0).putInt(0).putShort((short) components);
+    for (int i = 0; i < components; i++) {
+      out.put((byte) (bits - 1)).put((byte) 1).put((byte) 1);
+    }
+    return java.util.Arrays.copyOf(out.array(), out.position());
   }
 
   /**
@@ -523,6 +631,10 @@ class FittedPagesTest {
    * One A4 page showing "AB" in {@code font}.
    */
   private Path fontPdf(COSDictionary font) throws IOException {
+    return fontPdf(font, "BT /F1 24 Tf 100 700 Td <4142> Tj ET");
+  }
+
+  private Path fontPdf(COSDictionary font, String text) throws IOException {
     Path pdf = inputs.resolve("text.pdf");
     try (PDDocument document = new PDDocument()) {
       PDPage page = new PDPage(PDRectangle.A4);
@@ -534,7 +646,7 @@ class FittedPagesTest {
       page.setResources(resources);
       PDStream contents = new PDStream(document);
       try (OutputStream out = contents.createOutputStream()) {
-        out.write("BT /F1 24 Tf 100 700 Td <4142> Tj ET".getBytes(StandardCharsets.US_ASCII));
+        out.write(text.getBytes(StandardCharsets.US_ASCII));
       }
       page.setContents(contents);
       document.save(pdf.toFile());
