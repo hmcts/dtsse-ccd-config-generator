@@ -11,7 +11,6 @@ import "../court-order/application.scss";
 import "./docs.scss";
 import { createInMemoryTemplateProvider } from "../court-order/template-provider.js";
 import { formatHtml } from "./format-html.js";
-import { renderDocs } from "./render.js";
 import {
   compileBuild,
   compileScript,
@@ -20,9 +19,6 @@ import {
 } from "./runner.js";
 import { type InputValues } from "./sections.js";
 
-const root = document.querySelector<HTMLElement>("[data-docs-root]");
-if (!root) throw new Error("The documentation page is missing its root");
-root.innerHTML = renderDocs();
 initAll();
 
 const CODE_DEBOUNCE_MS = 150;
