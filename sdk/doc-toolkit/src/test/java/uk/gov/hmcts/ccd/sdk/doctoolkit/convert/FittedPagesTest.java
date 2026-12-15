@@ -14,7 +14,9 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSInteger;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.cos.COSStream;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -23,6 +25,8 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.common.PDStream;
+import org.apache.pdfbox.pdmodel.font.PDFont;
+import org.apache.pdfbox.pdmodel.font.PDType0Font;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.pdmodel.graphics.PDXObject;
@@ -144,10 +148,10 @@ class FittedPagesTest {
 
   @Test
   void imagesPassThroughWithoutBeingDecoded() throws Exception {
-    // Not a decodable JPEG 2000: the printer gets the bytes as they were, and nothing here
-    // tries to read them.
+    // Not a decodable JPEG: the printer gets the bytes as they were, and nothing here tries to
+    // read them.
     byte[] encoded = "an image only the printer decodes".getBytes(StandardCharsets.US_ASCII);
-    Path source = inputs.resolve("jpx.pdf");
+    Path source = inputs.resolve("jpeg.pdf");
     try (PDDocument document = new PDDocument()) {
       PDPage page = new PDPage(PDRectangle.A4);
       document.addPage(page);
@@ -155,7 +159,7 @@ class FittedPagesTest {
       try (OutputStream out = stream.createRawOutputStream()) {
         out.write(encoded);
       }
-      stream.setItem(COSName.FILTER, COSName.JPX_DECODE);
+      stream.setItem(COSName.FILTER, COSName.DCT_DECODE);
       PDImageXObject image = new PDImageXObject(new PDStream(stream), null);
       image.setWidth(100);
       image.setHeight(100);
@@ -344,6 +348,198 @@ class FittedPagesTest {
     assertThat(failure).hasMessageContaining("evidence.pdf").hasMessageContaining("page 1")
         .hasMessageContaining("Square");
     assertThat(failure.reason()).isEqualTo(ConversionException.Reason.INVALID_CONTENT);
+  }
+
+  /**
+   * Bulk print left these blank, or dropped letters from them, without an error: the fitted
+   * part fails instead. The fonts are not embedded.
+   */
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({
+      "Welsh letters in Arial, TrueType, ArialMT, /Wcircumflex",
+      "Welsh letters in Helvetica, Type1, Helvetica, /wcircumflex /ycircumflex",
+      "Greek in Symbol, Type1, Symbol, ",
+      "a CID font, Type0, CambriaMath, "})
+  void rejectsFontsBulkPrintCannotSubstitute(String detail, String subtype, String baseFont,
+      String differences) throws Exception {
+    Path pdf = fontPdf(notEmbedded(subtype, baseFont, differences));
+
+    ConversionException failure = catchThrowableOfType(ConversionException.class,
+        () -> fit(pdf).close());
+    assertThat(failure).as(detail).hasMessageContaining("evidence.pdf")
+        .hasMessageContaining("page 1").hasMessageContaining(baseFont);
+    assertThat(failure.reason()).isEqualTo(ConversionException.Reason.INVALID_CONTENT);
+  }
+
+  /** Bulk print substitutes these faithfully enough to print every character. */
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({
+      "Helvetica in WinAnsi, Type1, Helvetica, ",
+      "Arial with pound and euro signs, TrueType, ArialMT, /sterling /Euro /lslash",
+      "ZapfDingbats ticks, Type1, ZapfDingbats, "})
+  void fitsFontsBulkPrintSubstitutes(String detail, String subtype, String baseFont,
+      String differences) throws Exception {
+    Path pdf = fontPdf(notEmbedded(subtype, baseFont, differences));
+
+    try (ConvertedPdf letter = fit(pdf)) {
+      assertThat(letter.pageCount()).as(detail).isPositive();
+    }
+  }
+
+  @Test
+  void fitsTextInAnEmbeddedFont() throws Exception {
+    Path pdf = inputs.resolve("embedded.pdf");
+    try (PDDocument document = new PDDocument()) {
+      PDPage page = new PDPage(PDRectangle.A4);
+      document.addPage(page);
+      PDFont font;
+      try (InputStream in = PDDocument.class.getResourceAsStream(
+          "/org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf")) {
+        font = PDType0Font.load(document, in);
+      }
+      try (PDPageContentStream contents = new PDPageContentStream(document, page)) {
+        contents.beginText();
+        contents.setFont(font, 24);
+        contents.newLineAtOffset(100, 700);
+        contents.showText("Ŵyn ŵyn, ŷd, łyn");
+        contents.endText();
+      }
+      document.save(pdf.toFile());
+    }
+
+    try (ConvertedPdf letter = fit(pdf)) {
+      assertThat(letter.pageCount()).isPositive();
+    }
+  }
+
+  /** Bulk print printed JPEG 2000 images blank, so the fitted part fails. */
+  @ParameterizedTest(name = "drawn by the {0}")
+  @CsvSource({"page", "form", "stamp"})
+  void rejectsJpeg2000Images(String drawnBy) throws Exception {
+    Path pdf = inputs.resolve("jpx.pdf");
+    try (PDDocument document = new PDDocument()) {
+      PDPage page = new PDPage(PDRectangle.A4);
+      document.addPage(page);
+      COSStream stream = document.getDocument().createCOSStream();
+      try (OutputStream out = stream.createRawOutputStream()) {
+        out.write("JPEG 2000 bytes".getBytes(StandardCharsets.US_ASCII));
+      }
+      stream.setItem(COSName.FILTER, COSName.JPX_DECODE);
+      PDImageXObject image = new PDImageXObject(new PDStream(stream), null);
+      image.setWidth(100);
+      image.setHeight(100);
+      image.setBitsPerComponent(8);
+      image.setColorSpace(PDDeviceGray.INSTANCE);
+      switch (drawnBy) {
+        case "page" -> {
+          try (PDPageContentStream contents = new PDPageContentStream(document, page)) {
+            contents.drawImage(image, 100, 100, 300, 300);
+          }
+        }
+        case "form" -> {
+          PDFormXObject form = new PDFormXObject(document);
+          form.setBBox(new PDRectangle(100, 100));
+          form.setResources(new PDResources());
+          form.getResources().put(COSName.getPDFName("Im1"), image);
+          try (OutputStream out = form.getContentStream().createOutputStream()) {
+            out.write("100 0 0 100 0 0 cm /Im1 Do".getBytes(StandardCharsets.US_ASCII));
+          }
+          try (PDPageContentStream contents = new PDPageContentStream(document, page)) {
+            contents.drawForm(form);
+          }
+        }
+        default -> {
+          PDAnnotationSquare stamp = square(document, new PDRectangle(50, 50, 100, 100), true);
+          PDAppearanceStream appearance = stamp.getNormalAppearanceStream();
+          appearance.setResources(new PDResources());
+          appearance.getResources().put(COSName.getPDFName("Im1"), image);
+          page.getAnnotations().add(stamp);
+        }
+      }
+      document.save(pdf.toFile());
+    }
+
+    ConversionException failure = catchThrowableOfType(ConversionException.class,
+        () -> fit(pdf).close());
+    assertThat(failure).hasMessageContaining("evidence.pdf").hasMessageContaining("page 1")
+        .hasMessageContaining("JPEG 2000");
+    assertThat(failure.reason()).isEqualTo(ConversionException.Reason.INVALID_CONTENT);
+  }
+
+  /**
+   * A font dictionary with no font file. {@code differences}, if given, are glyph names that
+   * replace the encoding from code 65 ("A") on.
+   */
+  private static COSDictionary notEmbedded(String subtype, String baseFont, String differences) {
+    COSDictionary font = new COSDictionary();
+    font.setItem(COSName.TYPE, COSName.FONT);
+    font.setItem(COSName.BASE_FONT, COSName.getPDFName(baseFont));
+    if (subtype.equals("Type0")) {
+      COSDictionary descriptor = new COSDictionary();
+      descriptor.setItem(COSName.TYPE, COSName.FONT_DESC);
+      descriptor.setItem(COSName.FONT_NAME, COSName.getPDFName(baseFont));
+      descriptor.setInt(COSName.FLAGS, 4);
+      COSDictionary systemInfo = new COSDictionary();
+      systemInfo.setString(COSName.REGISTRY, "Adobe");
+      systemInfo.setString(COSName.ORDERING, "Identity");
+      systemInfo.setInt(COSName.SUPPLEMENT, 0);
+      COSDictionary cid = new COSDictionary();
+      cid.setItem(COSName.TYPE, COSName.FONT);
+      cid.setItem(COSName.SUBTYPE, COSName.CID_FONT_TYPE2);
+      cid.setItem(COSName.BASE_FONT, COSName.getPDFName(baseFont));
+      cid.setItem(COSName.CIDSYSTEMINFO, systemInfo);
+      cid.setItem(COSName.FONT_DESC, descriptor);
+      font.setItem(COSName.SUBTYPE, COSName.TYPE0);
+      font.setItem(COSName.ENCODING, COSName.IDENTITY_H);
+      font.setItem(COSName.DESCENDANT_FONTS, new COSArray(List.of(cid)));
+      return font;
+    }
+    font.setItem(COSName.SUBTYPE, COSName.getPDFName(subtype));
+    if (subtype.equals("TrueType")) {
+      COSDictionary descriptor = new COSDictionary();
+      descriptor.setItem(COSName.TYPE, COSName.FONT_DESC);
+      descriptor.setItem(COSName.FONT_NAME, COSName.getPDFName(baseFont));
+      descriptor.setInt(COSName.FLAGS, 32);
+      font.setItem(COSName.FONT_DESC, descriptor);
+    }
+    if (differences != null) {
+      COSArray replaced = new COSArray();
+      replaced.add(COSInteger.get(65));
+      for (String glyph : differences.trim().split("\\s+")) {
+        replaced.add(COSName.getPDFName(glyph.substring(1)));
+      }
+      COSDictionary encoding = new COSDictionary();
+      encoding.setItem(COSName.TYPE, COSName.ENCODING);
+      encoding.setItem(COSName.BASE_ENCODING, COSName.WIN_ANSI_ENCODING);
+      encoding.setItem(COSName.DIFFERENCES, replaced);
+      font.setItem(COSName.ENCODING, encoding);
+    } else if (subtype.equals("TrueType")) {
+      font.setItem(COSName.ENCODING, COSName.WIN_ANSI_ENCODING);
+    }
+    return font;
+  }
+
+  /**
+   * One A4 page showing "AB" in {@code font}.
+   */
+  private Path fontPdf(COSDictionary font) throws IOException {
+    Path pdf = inputs.resolve("text.pdf");
+    try (PDDocument document = new PDDocument()) {
+      PDPage page = new PDPage(PDRectangle.A4);
+      document.addPage(page);
+      PDResources resources = new PDResources();
+      COSDictionary fonts = new COSDictionary();
+      fonts.setItem(COSName.getPDFName("F1"), font);
+      resources.getCOSObject().setItem(COSName.FONT, fonts);
+      page.setResources(resources);
+      PDStream contents = new PDStream(document);
+      try (OutputStream out = contents.createOutputStream()) {
+        out.write("BT /F1 24 Tf 100 700 Td <4142> Tj ET".getBytes(StandardCharsets.US_ASCII));
+      }
+      page.setContents(contents);
+      document.save(pdf.toFile());
+    }
+    return pdf;
   }
 
   private enum Route { FIT, CONVERT }

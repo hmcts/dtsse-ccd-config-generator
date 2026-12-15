@@ -166,6 +166,12 @@ Both paths reject printable annotations that still lack a usable appearance or p
 with `INVALID_CONTENT`. Route those failures for manual review. Do not silently omit the
 document or retry it as an image. Pop-ups and zero-size signature widgets do not print.
 
+Fitting also rejects, with `INVALID_CONTENT`, content that bulk print left blank without an
+error in testing: a font that is not embedded and has characters outside Adobe's standard Latin
+set (such as Welsh ŵ and ŷ, Symbol's Greek, or any CID font), and JPEG 2000 images. Latin text
+in a font that is not embedded, such as Helvetica or Arial, and ZapfDingbats still fit; the
+printer substitutes its own font for them.
+
 **A successful conversion does not guarantee that the print copy preserves the evidence.**
 These checks cannot detect every rendering error, such as a stale appearance that disagrees
 with a field value. The PDF/X warning concerns conformance only. Before using fitting for

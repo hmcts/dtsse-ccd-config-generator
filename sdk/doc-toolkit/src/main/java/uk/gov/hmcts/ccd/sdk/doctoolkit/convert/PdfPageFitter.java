@@ -66,6 +66,7 @@ final class PdfPageFitter {
       for (PDPage page : source.getPages()) {
         number++;
         PrintAnnotations.checkPage(source, page, name, number);
+        PassThroughContent.checkPage(page, name, number);
         try {
           out.addPage(fitted(out, page, layout, options,
               sourceDigest + " page " + number));
