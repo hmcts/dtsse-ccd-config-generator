@@ -1,4 +1,12 @@
 {% extends "layout.njk" %}
+{% from "govuk/components/input/macro.njk" import govukInput %}
+{% from "govuk/components/warning-text/macro.njk" import govukWarningText %}
+
+{% block packageStyles %}
+  {% if docweaveAvailable %}
+    <link rel="stylesheet" href="/assets/docweave/docweave.css">
+  {% endif %}
+{% endblock %}
 
 {% block content %}
   <h1 class="govuk-heading-xl">GOV.UK Frontend components</h1>
@@ -21,6 +29,11 @@
         </li>
       {% endfor %}
     </ul>
+
+    <h2 class="govuk-heading-m">HMCTS packages</h2>
+    <ul class="govuk-list">
+      <li><a class="govuk-link" href="#docweave">Docweave</a> (3)</li>
+    </ul>
   </nav>
 
   {% for component in components %}
@@ -40,4 +53,77 @@
       {% endfor %}
     </section>
   {% endfor %}
+
+  <section class="fixture-gallery__component" id="docweave">
+    <h2 class="govuk-heading-l">Docweave</h2>
+    <p class="govuk-body">
+      The rich-text editor for generated court documents, from
+      <code class="govuk-!-font-size-19">frontend/docweave</code>, shown with the
+      GOV.UK Frontend styles it is used beside. Editing needs JavaScript by design:
+      it is for judicial users on court desktops.
+    </p>
+
+    {% if docweaveAvailable %}
+      <article class="fixture-gallery__fixture">
+        <h3 class="govuk-heading-m fixture-gallery__fixture-title">Generated order</h3>
+        <p class="govuk-body">
+          A document built from the answers beside it. Change an answer and the fact in the
+          order updates; edit the wording around it and your edit is kept.
+        </p>
+        <div class="fixture-gallery__canvas">
+          <div class="govuk-grid-row">
+            <div class="govuk-grid-column-one-third">
+              {{ govukInput({
+                label: { text: "Possession deadline" },
+                id: "docweave-deadline",
+                name: "deadline",
+                value: "1 October 2026"
+              }) }}
+              {{ govukInput({
+                label: { text: "Property address" },
+                id: "docweave-address",
+                name: "address",
+                value: "10 Test Street, Bristol"
+              }) }}
+            </div>
+            <div class="govuk-grid-column-two-thirds">
+              <div class="docweave-gallery__editor" data-docweave-fixture="order"></div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="fixture-gallery__fixture">
+        <h3 class="govuk-heading-m fixture-gallery__fixture-title">Rendered for review</h3>
+        <p class="govuk-body">
+          The same order as <code class="govuk-!-font-size-19">renderHtml</code> produces it from
+          the snapshot, with inserted and changed clauses marked.
+        </p>
+        <div class="fixture-gallery__canvas">
+          <div class="docweave-gallery__output" data-docweave-output="order"></div>
+        </div>
+      </article>
+
+      <article class="fixture-gallery__fixture">
+        <h3 class="govuk-heading-m fixture-gallery__fixture-title">With a template library</h3>
+        <p class="govuk-body">
+          An editor with saved templates, held in memory for this page. Insert template opens
+          the picker, where you can search, preview, create and edit templates.
+        </p>
+        <div class="fixture-gallery__canvas">
+          <div class="docweave-gallery__editor" data-docweave-fixture="templates"></div>
+        </div>
+      </article>
+    {% else %}
+      {{ govukWarningText({
+        text: "Docweave is not built, so it is not shown. Run npm run build:docweave in frontend/ui-component-lib, then restart the demo."
+      }) }}
+    {% endif %}
+  </section>
+{% endblock %}
+
+{% block scripts %}
+  {% if docweaveAvailable %}
+    <script type="module" src="/assets/docweave-gallery.mjs"></script>
+  {% endif %}
 {% endblock %}
