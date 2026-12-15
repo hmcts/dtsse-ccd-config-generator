@@ -6,6 +6,8 @@ export type MyWorkTableHeadCell = {
 export type MyWorkTableBodyCell = {
   text: string;
   attributes?: Record<string, string>;
+  /** When set, the template renders the text as a GOV.UK link, such as a case name to its case details page. */
+  href?: string;
 };
 
 export type MyWorkTable = {

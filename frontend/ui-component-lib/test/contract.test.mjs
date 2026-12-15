@@ -185,6 +185,7 @@ test('exports only the published model builders at runtime', () => {
     Object.keys(packageApi).sort(),
     [
       'buildAllWorkModel',
+      'buildCaseDetailsModel',
       'buildCreateCaseModel',
       'buildFiltersResultsPageModel',
       'buildFooterModel',
@@ -204,6 +205,7 @@ test('provides the same reduced CommonJS API', () => {
     Object.keys(commonJsApi).sort(),
     [
       'buildAllWorkModel',
+      'buildCaseDetailsModel',
       'buildCreateCaseModel',
       'buildFiltersResultsPageModel',
       'buildFooterModel',
@@ -1276,4 +1278,36 @@ test('Create Case honours heading, form, copy, and cascade overrides', () => {
   assert.deepEqual(model.cascade.caseTypesByJurisdiction.X, [
     { value: 'Y', text: 'Example type' }
   ]);
+});
+
+test('links My work cells that carry an href and leaves the rest as text', () => {
+  const model = buildMyWorkModel({
+    sections: [
+      {
+        id: 'my-tasks',
+        label: 'My tasks',
+        table: {
+          caption: 'My tasks',
+          attributes: {},
+          head: [{ text: 'Case name' }, { text: 'Task' }],
+          rows: [[
+            { text: 'Smith & Jones', href: '/cases/case-details/1662-0175-4350-0259', attributes: { 'data-sort-value': 'Smith & Jones' } },
+            { text: 'Review application' }
+          ]]
+        }
+      }
+    ]
+  });
+  assert.equal(model.sections[0].table.rows[0][0].href, '/cases/case-details/1662-0175-4350-0259');
+  assert.equal('href' in model.sections[0].table.rows[0][1], false);
+
+  const html = nunjucksEnvironment.renderString(
+    '{% from "my-work/macro.njk" import hmctsUiMyWork %}{{ hmctsUiMyWork(model) }}',
+    { model }
+  );
+  assert.match(
+    html,
+    /<td class="govuk-table__cell"\s+data-sort-value="Smith &amp; Jones"><a class="govuk-link" href="\/cases\/case-details\/1662-0175-4350-0259">Smith &amp; Jones<\/a><\/td>/
+  );
+  assert.match(html, /<td class="govuk-table__cell">Review application<\/td>/);
 });
