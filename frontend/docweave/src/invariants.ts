@@ -17,7 +17,34 @@ function managedId(node: ProseMirrorNode): string | undefined {
   return typeof id === "string" ? id : undefined;
 }
 
+// ProseMirror nodes are immutable, so a document's managed structure, and
+// whether it fits the schema, never change. The editor asks again on every
+// keystroke and render about documents it has already seen: the one the
+// previous transaction produced, or a generated document validated when it was
+// built. Weak, so a document is collected once the editor lets go of it.
+const snapshots = new WeakMap<ProseMirrorNode, ManagedDocumentSnapshot>();
+const checkedDocuments = new WeakSet<ProseMirrorNode>();
+
+/** ProseMirror's schema check, made once for each document. */
+function checkDocument(document: ProseMirrorNode): void {
+  if (checkedDocuments.has(document)) return;
+  document.check();
+  checkedDocuments.add(document);
+}
+
+/** A document with a duplicate managed ID is not cached, so it throws every time. */
 function snapshotManagedDocument(
+  document: ProseMirrorNode,
+): ManagedDocumentSnapshot {
+  let snapshot = snapshots.get(document);
+  if (!snapshot) {
+    snapshot = buildManagedDocumentSnapshot(document);
+    snapshots.set(document, snapshot);
+  }
+  return snapshot;
+}
+
+function buildManagedDocumentSnapshot(
   document: ProseMirrorNode,
 ): ManagedDocumentSnapshot {
   const nodes = new Map<string, ManagedNodeSnapshot>();
@@ -61,7 +88,7 @@ function snapshotManagedDocument(
 export function assertValidGeneratedDocument(
   document: ProseMirrorNode,
 ): void {
-  document.check();
+  checkDocument(document);
   snapshotManagedDocument(document);
 }
 
@@ -69,8 +96,8 @@ export function assertValidGeneratedDocumentTransition(
   previousDocument: ProseMirrorNode,
   targetDocument: ProseMirrorNode,
 ): void {
-  previousDocument.check();
-  targetDocument.check();
+  checkDocument(previousDocument);
+  checkDocument(targetDocument);
   const previous = snapshotManagedDocument(previousDocument);
   const target = snapshotManagedDocument(targetDocument);
 
@@ -93,6 +120,10 @@ export function hasSameManagedStructure(
 ): boolean {
   try {
     const before = snapshotManagedDocument(beforeDocument);
+    // A transaction that leaves the document as it was, such as moving the
+    // selection, keeps its structure. The snapshot above has still rejected
+    // a document with duplicate IDs.
+    if (beforeDocument === afterDocument) return true;
     const after = snapshotManagedDocument(afterDocument);
 
     if (before.nodes.size !== after.nodes.size) return false;
@@ -113,8 +144,8 @@ export function assertCurrentDocumentMatchesGenerated(
   currentDocument: ProseMirrorNode,
   generatedDocument: ProseMirrorNode,
 ): void {
-  currentDocument.check();
-  generatedDocument.check();
+  checkDocument(currentDocument);
+  checkDocument(generatedDocument);
   if (!hasSameManagedStructure(generatedDocument, currentDocument)) {
     throw new Error(
       "Current document does not preserve the generated managed structure",

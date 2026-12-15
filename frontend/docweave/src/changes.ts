@@ -17,17 +17,30 @@ export function isClauseNode(
     (parent !== null && isList(parent));
 }
 
+// The editor compares every keystroke's document with the same generated
+// one, and documents are immutable, so its clauses are found once.
+const clausesByDocument = new WeakMap<
+  ProseMirrorNode,
+  ReadonlyMap<string, ProseMirrorNode>
+>();
+
 /** The generated clauses of a document, by their ID. */
 export function clauseNodesById(
   doc: ProseMirrorNode,
-): Map<string, ProseMirrorNode> {
-  const clauses = new Map<string, ProseMirrorNode>();
+): ReadonlyMap<string, ProseMirrorNode> {
+  let clauses = clausesByDocument.get(doc);
+  if (clauses) return clauses;
+  const found = new Map<string, ProseMirrorNode>();
   doc.descendants((node, _position, parent) => {
     const id = node.attrs.id;
     if (isClauseNode(node, parent, doc) && typeof id === "string") {
-      clauses.set(id, node);
+      found.set(id, node);
     }
+    // A paragraph's or heading's inline content holds no clauses.
+    return !node.isTextblock;
   });
+  clauses = found;
+  clausesByDocument.set(doc, clauses);
   return clauses;
 }
 
@@ -71,7 +84,7 @@ export const CHANGE_DESCRIPTIONS: Record<ClauseChange["kind"], string> = {
  */
 export function clauseChange(
   node: ProseMirrorNode,
-  generatedClauses: Map<string, ProseMirrorNode>,
+  generatedClauses: ReadonlyMap<string, ProseMirrorNode>,
 ): ClauseChange | undefined {
   const id = node.attrs.id;
   const generated = typeof id === "string" ? generatedClauses.get(id) : undefined;
@@ -103,9 +116,11 @@ export function describeChanges(snapshot: DocWeaveSnapshot): DocumentChanges {
   const generatedClauses = clauseNodesById(generated);
   const changes: DocumentChanges = { inserted: 0, modified: 0 };
   current.descendants((node, _position, parent) => {
-    if (!isClauseNode(node, parent, current)) return;
-    const change = clauseChange(node, generatedClauses);
-    if (change) changes[change.kind] += 1;
+    if (isClauseNode(node, parent, current)) {
+      const change = clauseChange(node, generatedClauses);
+      if (change) changes[change.kind] += 1;
+    }
+    return !node.isTextblock;
   });
   return changes;
 }

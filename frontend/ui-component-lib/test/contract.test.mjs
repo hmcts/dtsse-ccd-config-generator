@@ -217,9 +217,9 @@ test('provides the same reduced CommonJS API', () => {
 });
 
 test('centrally selects the header theme from roles', () => {
-  assert.equal(buildHeader(['caseworker-civil']).theme.key, 'default');
+  assert.equal(buildHeader(['caseworker-civil']).theme.key, 'legalops');
   assert.equal(buildHeader(['caseworker-divorce-judge']).theme.key, 'judicial');
-  assert.equal(buildHeader(['pui-case-manager']).theme.key, 'myhmcts');
+  assert.equal(buildHeader(['pui-case-manager']).theme.key, 'solicitor');
 });
 
 test('keeps non-production navigation differences out of production', () => {
@@ -500,6 +500,96 @@ test('renders service name from the resolved theme', () => {
   assert.match(
     renderHeader(buildHeader(['caseworker-divorce-judge'])),
     /Judicial Case Manager/
+  );
+});
+
+test('maps each theme to a body class, logo and service name', () => {
+  const cases = [
+    {
+      roles: ['caseworker-divorce-judge'],
+      key: 'judicial',
+      bodyClass: 'theme-judicial',
+      logo: 'judicial',
+      serviceName: 'Judicial Case Manager'
+    },
+    {
+      roles: ['caseworker-civil'],
+      key: 'legalops',
+      bodyClass: 'theme-legalops',
+      logo: 'none',
+      serviceName: 'Manage Cases'
+    },
+    {
+      roles: ['pui-case-manager', 'caseworker-divorce-solicitor'],
+      key: 'solicitor',
+      bodyClass: 'theme-solicitor',
+      logo: 'myhmcts',
+      serviceName: 'Manage Cases'
+    }
+  ];
+
+  for (const expected of cases) {
+    const model = buildHeader(expected.roles);
+    assert.deepEqual(model.theme, {
+      key: expected.key,
+      bodyClass: expected.bodyClass,
+      logo: expected.logo
+    });
+    assert.equal(model.serviceNavigation.serviceName, expected.serviceName);
+  }
+});
+
+test('renders the theme logo in the service navigation start slot', () => {
+  const judicial = renderHeader(buildHeader(['caseworker-divorce-judge']));
+  assert.match(
+    judicial,
+    /<img class="hmcts-xui-header__logo hmcts-xui-header__logo--judicial" src="\/assets\/ui-component-lib\/images\/govuk-crest-jcm\.png" alt=""/
+  );
+  assert.doesNotMatch(judicial, /MyHMCTS/);
+
+  const solicitor = renderHeader(buildHeader(['pui-case-manager']));
+  assert.match(
+    solicitor,
+    /<span class="hmcts-xui-header__logo hmcts-xui-header__logo--myhmcts">MyHMCTS<\/span>/
+  );
+  assert.doesNotMatch(solicitor, /govuk-crest-jcm/);
+
+  const legalOps = renderHeader(buildHeader(['caseworker-civil']));
+  assert.doesNotMatch(legalOps, /hmcts-xui-header__logo/);
+
+  // The logo comes before the service name, inside the official macro's container.
+  assert.ok(
+    solicitor.indexOf('hmcts-xui-header__logo') <
+      solicitor.indexOf('govuk-service-navigation__service-name')
+  );
+});
+
+test('renders no logo for a model without a theme', () => {
+  const model = buildHeader(['caseworker-divorce-judge']);
+  delete model.theme;
+  const html = renderHeader(model);
+
+  assert.doesNotMatch(html, /hmcts-xui-header__logo/);
+  assert.match(html, /Judicial Case Manager/);
+});
+
+test('colours the header from the body theme class in govuk-overrides.css', async () => {
+  const css = await readFile(
+    path.join(packageRoot, 'src', 'styles', 'govuk-overrides.css'),
+    'utf8'
+  );
+
+  assert.match(
+    css,
+    /\.theme-judicial \.hmcts-xui-header \{\s*--hmcts-xui-header-colour: #8d0f0e;/
+  );
+  assert.match(
+    css,
+    /\.theme-legalops \.hmcts-xui-header,\s*\.theme-solicitor \.hmcts-xui-header \{\s*--hmcts-xui-header-colour: #202020;/
+  );
+  assert.match(
+    css,
+    /\.hmcts-xui-header\.govuk-service-navigation--inverse \{\s*background-color: var\(--hmcts-xui-header-colour\);/
   );
 });
 

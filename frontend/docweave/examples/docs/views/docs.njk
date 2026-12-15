@@ -1,0 +1,25 @@
+{% extends "govuk/template.njk" %}
+
+{% block pageTitle %}Docweave documentation{% endblock %}
+
+{% block head %}
+  {% if not development %}
+    <link rel="stylesheet" href="{{ assetPath }}/application.css">
+  {% endif %}
+{% endblock %}
+
+{% block header %}{% endblock %}
+
+{% block content %}
+  {% include "partials/docs-content.njk" %}
+{% endblock %}
+
+{% block footer %}{% endblock %}
+
+{% block bodyEnd %}
+  {% if development %}
+    <script type="module" src="/examples/docs/main.ts"></script>
+  {% else %}
+    <script type="module" src="{{ assetPath }}/docs.js"></script>
+  {% endif %}
+{% endblock %}

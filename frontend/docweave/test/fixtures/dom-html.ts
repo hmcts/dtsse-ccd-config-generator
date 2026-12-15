@@ -80,7 +80,7 @@ function markChanges(snapshot: DocWeaveSnapshot, container: HTMLElement): void {
 function markChildren(
   parent: ProseMirrorNode,
   element: Element,
-  generatedClauses: Map<string, ProseMirrorNode>,
+  generatedClauses: ReadonlyMap<string, ProseMirrorNode>,
 ): void {
   parent.forEach((child, _offset, index) => {
     const childElement = element.children[index]!;
@@ -95,7 +95,7 @@ function markChildren(
 function markClause(
   clause: ProseMirrorNode,
   element: Element,
-  generatedClauses: Map<string, ProseMirrorNode>,
+  generatedClauses: ReadonlyMap<string, ProseMirrorNode>,
 ): void {
   const change = clauseChange(clause, generatedClauses);
   if (change) {

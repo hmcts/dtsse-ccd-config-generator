@@ -9,5 +9,6 @@ export type {
   HeaderNavItem,
   HeaderPhaseBanner,
   HeaderServiceNavigation,
+  HeaderThemeBodyClass,
   HeaderThemeKey
 } from './types.js';

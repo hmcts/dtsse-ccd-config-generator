@@ -42,7 +42,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         application: path.resolve("examples/court-order/main.ts"),
-        docs: path.resolve("index.html"),
+        docs: path.resolve("examples/docs/main.ts"),
       },
       output: {
         entryFileNames: "assets/[name].js",
