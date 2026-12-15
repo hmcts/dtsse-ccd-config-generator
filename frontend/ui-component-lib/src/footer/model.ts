@@ -2,24 +2,13 @@ import { DEFAULT_FOOTER_META_ITEMS } from './defaults.js';
 import type { FooterContext, FooterMetaItem, FooterModel } from './types.js';
 import { normaliseBaseUrl, resolveUrl } from '../urls.js';
 
-/**
- * Visible link label only. New-tab warning is added as visually hidden text in
- * the footer Nunjucks (GDS “lots of links” pattern) — do not append it here.
- */
-export function linkTextForNewTab(
-  text: string,
-  _attributes?: FooterMetaItem['attributes']
-): string {
-  return text;
-}
-
 export function resolveFooterMetaItems(
   items: readonly FooterMetaItem[],
   baseUrl?: string
 ): FooterMetaItem[] {
   return items.map((item) => {
     const resolved: FooterMetaItem = {
-      text: linkTextForNewTab(item.text, item.attributes),
+      text: item.text,
       href: baseUrl ? resolveUrl(baseUrl, item.href) : item.href
     };
 

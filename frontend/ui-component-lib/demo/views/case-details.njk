@@ -1,0 +1,7 @@
+{% extends "layout.njk" %}
+
+{% from "case-details/macro.njk" import hmctsUiCaseDetails %}
+
+{% block content %}
+  {{ hmctsUiCaseDetails(caseDetailsModel) }}
+{% endblock %}

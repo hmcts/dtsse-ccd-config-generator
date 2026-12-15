@@ -1,8 +1,20 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { buildDoc, createDocEditor, describeChanges } from "../src/index.js";
-import { clauses, edited, generatedOrder, userClause } from "./fixtures/order.js";
+import {
+  buildDoc,
+  createDocEditor,
+  describeChanges,
+  type DocWeaveSnapshot,
+  renderHtml,
+} from "../src/index.js";
+import {
+  clauses,
+  edited,
+  generatedOrder,
+  type NodeJSON,
+  userClause,
+} from "./fixtures/order.js";
 
 describe("describeChanges", () => {
   it("finds no changes in a document as generated", () => {
@@ -49,5 +61,66 @@ describe("describeChanges", () => {
     });
 
     assert.deepEqual(describeChanges(snapshot), { inserted: 1, modified: 0 });
+  });
+});
+
+describe("describeChanges in a document with clauses at every level", () => {
+  /**
+   * Clauses three levels deep, with bold wording and a fact inside them, so a
+   * clause is found wherever it is and never in a paragraph's own wording.
+   */
+  function nestedOrder(): DocWeaveSnapshot {
+    const controller = createDocEditor();
+    controller.render(buildDoc((doc) => {
+      doc.paragraph("heading", (content) => content.text("IT IS ORDERED THAT:"));
+      doc.orderedList("clauses", (list) => {
+        list.item("top", (content) => content.text("Top clause by ").fact("date", "1 May").text("."), (item) => {
+          item.orderedList("middle-list", (middle) => {
+            middle.item("middle", "Middle clause.", (middleItem) => {
+              middleItem.orderedList("bottom-list", (bottom) => bottom.item("bottom", "Bottom clause."));
+            });
+          });
+        });
+        list.item("second", "Second clause.");
+      });
+    }));
+    return controller.getSnapshot();
+  }
+  const top = (current: NodeJSON) => current.content![1]!.content![0]!;
+  const middle = (current: NodeJSON) => top(current).content![1]!.content![0]!;
+  const bottom = (current: NodeJSON) => middle(current).content![1]!.content![0]!;
+
+  it("finds no changes in the document as generated, at any level", () => {
+    const snapshot = nestedOrder();
+    assert.deepEqual(describeChanges(snapshot), { inserted: 0, modified: 0 });
+    assert.doesNotMatch(renderHtml(snapshot, { changes: true }), /docweave-clause--/u);
+  });
+
+  it("counts a clause reworded at each level once, and the reader's clauses at each level", () => {
+    const snapshot = edited(nestedOrder(), (current) => {
+      bottom(current).content![0]!.content = [{ type: "text", text: "Reworded bottom." }];
+      middle(current).content![0]!.content = [
+        { type: "text", text: "Middle clause, ", marks: [{ type: "strong" }] },
+        { type: "text", text: "reworded." },
+      ];
+      middle(current).content![1]!.content!.push(userClause("The reader's bottom clause."));
+      top(current).content![1]!.content!.push(userClause("The reader's middle clause."));
+      clauses(current).push(userClause("The reader's top clause."));
+    });
+
+    assert.deepEqual(describeChanges(snapshot), { inserted: 3, modified: 2 });
+    const html = renderHtml(snapshot, { changes: true });
+    assert.equal(html.match(/docweave-clause--inserted/gu)?.length, 3);
+    assert.equal(html.match(/docweave-clause--modified/gu)?.length, 2);
+  });
+
+  it("describes the same snapshot the same way when asked again", () => {
+    const snapshot = edited(nestedOrder(), (current) => {
+      bottom(current).content![0]!.content = [{ type: "text", text: "Reworded bottom." }];
+    });
+
+    assert.deepEqual(describeChanges(snapshot), { inserted: 0, modified: 1 });
+    assert.deepEqual(describeChanges(snapshot), { inserted: 0, modified: 1 });
+    assert.deepEqual(describeChanges(nestedOrder()), { inserted: 0, modified: 0 });
   });
 });

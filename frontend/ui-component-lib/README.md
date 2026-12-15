@@ -5,6 +5,9 @@ workbasket Filters components as server-rendered Nunjucks macros. They compose
 official [GOV.UK Frontend](https://frontend.design-system.service.gov.uk/)
 macros (`govuk-frontend@6.6.0` peer dependency).
 
+For everything the Manage Cases case view is made of, and what is still to be recreated here, see the
+[Manage Cases case view inventory](../../docs/manage-cases-case-view-inventory.md).
+
 ## Install
 
 Configure the HMCTS Azure Artifacts npm feed:
@@ -118,20 +121,23 @@ const createCaseModel = buildCreateCaseModel({
 or the legacy alias `hmctsXuiHeader`, which composes:
 
 1. [`govukSkipLink`](https://design-system.service.gov.uk/components/skip-link/)
-2. [`govukServiceNavigation`](https://design-system.service.gov.uk/components/service-navigation/) (inverse / Manage Cases black bar — **no** `govukHeader` crown). Role-filtered nav links, with Sign out and 16-digit case reference search (`govukInput` + `govukButton`) in the inline end slot
+2. [`govukServiceNavigation`](https://design-system.service.gov.uk/components/service-navigation/) (inverse, recoloured per theme — **no** `govukHeader` crown). Theme logo in the start slot; role-filtered nav links; Sign out and 16-digit case reference search (`govukInput` + `govukButton`) in the inline end slot
 3. [`govukPhaseBanner`](https://design-system.service.gov.uk/components/phase-banner/) (Beta + feedback link)
 
-The package owns role-to-theme and role-to-nav-link policy. Themes only change
-the service name (`Manage Cases` vs `Judicial Case Manager`). Hosts supply the
+The package owns role-to-theme and role-to-nav-link policy. The theme sets the
+service name, the logo and the body class that colours the header (see
+[Header variants](#header-variants)). Hosts supply the
 app base URL (absolute or site-relative), deployment environment, optional
 feedback URL, and user roles. Logout remains `/logout`. Hosts mark the active
 nav item by setting `current: true` on a `HeaderNavItem` in `primaryNav` before
 rendering (`aria-current="page"`). Layout chrome for the two-row ExUI arrangement
 (service name / Sign out, then nav / search) lives in `govuk-overrides.css`
 under `.hmcts-xui-header`. The same file widens `govuk-width-container` to the
-live ExUI page width (`max-width: 1920px`, `min-width: 900px`) so the demo and
-SSR hosts match Manage Cases desktop layout instead of the GOV.UK Frontend
-960px default. The empty `xui-header.css` export remains only while hosts still
+live ExUI maximum page width (`max-width: 1920px`) so the demo and SSR hosts
+match the Manage Cases desktop layout instead of the GOV.UK Frontend 960px
+default. It does not copy ExUI's fixed minimum widths: the container, header
+and footer stay fluid with GOV.UK Frontend's 15px/30px gutters, so pages reflow
+at 320 CSS pixels (WCAG 2.2 1.4.10) instead of scrolling sideways. The empty `xui-header.css` export remains only while hosts still
 resolve that path.
 
 ### `HeaderContext` input
@@ -146,11 +152,47 @@ resolve that path.
 
 ### Header variants
 
-Themes still resolve from roles for service naming:
+`buildHeaderModel` picks the theme from the user's roles. The first matching
+row wins, mirroring ExUI's `themeConfigs`:
 
-**Default / MyHMCTS** — service name “Manage Cases”
+| Theme (`theme.key`) | Roles | Service name | Logo (`theme.logo`) | Body class (`theme.bodyClass`) | Header colour |
+|---------------------|-------|--------------|---------------------|--------------------------------|---------------|
+| `judicial` | `judge`, `judiciary` or `panelmember` | Judicial Case Manager | `judicial` (crest) | `theme-judicial` | `#8d0f0e` |
+| `solicitor` | `pui-case-manager` | Manage Cases | `myhmcts` (MyHMCTS) | `theme-solicitor` | `#202020` |
+| `legalops` | any other role | Manage Cases | `none` | `theme-legalops` | `#202020` |
 
-**Judicial** — service name “Judicial Case Manager” (judge / judiciary / panelmember roles)
+The service name and logo come from the model, so the template holds no theme
+content. The colour comes from CSS only: add `theme.bodyClass` to `<body>` and
+`govuk-overrides.css` colours the header from it. A page with no theme class
+gets `#202020`.
+
+The host is PCS frontend. Its layouts extend GOV.UK Frontend's
+`template.njk`, so they pass the class through `bodyClasses`
+([hmcts/pcs-frontend#2477](https://github.com/hmcts/pcs-frontend/pull/2477)):
+
+```njk
+{% extends "govuk/template.njk" %}
+{% set bodyClasses = headerModel.theme.bodyClass if headerModel and headerModel.theme %}
+
+{% block header %}
+  {{ hmctsXuiHeader(headerModel) }}
+{% endblock %}
+```
+
+ExUI is the visual reference for the themes only; this package does not change
+ExUI.
+
+The judicial crest is served from `/assets/ui-component-lib/images/` (the
+package `src/styles/images` directory, copied with the styles) and has empty
+alt text, because the service name beside it names the service. In the demo,
+`?theme=judicial`, `?theme=solicitor` or `?theme=legalops` on any page signs the
+shell in with a role for that theme.
+
+![Legal Ops header](docs/screenshots/header-legalops.png)
+
+![Solicitor header](docs/screenshots/header-solicitor.png)
+
+![Judicial header](docs/screenshots/header-judicial.png)
 
 ## Footer
 
@@ -159,9 +201,12 @@ Themes still resolve from roles for service naming:
 (shape matching the published **with only meta links** fixture:
 `meta.items` plus `contentLicence: null`).
 
-`hmctsUiFooter` wraps the official `govukFooter` macro for crown/copyright
-chrome, and supplies meta support links via custom `meta.html` (shared
-new-tab notice plus visually hidden “(opens in new tab)” text). Hosts must
+`hmctsUiFooter` passes that model straight to the official `govukFooter`
+macro, as in the Design System's
+[Footer with links](https://design-system.service.gov.uk/components/footer/)
+example. It adds no markup of its own: the output is byte-identical to
+`govukFooter` with the same options (asserted in `test/contract.test.mjs`).
+Hosts must
 resolve `govuk/components/...` on their Nunjucks search path and load GOV.UK
 Frontend CSS (peer dependency `govuk-frontend@6.6.0`). Prefer compiling that
 CSS from Sass (`@use "govuk-frontend/dist/govuk/index"` or
@@ -171,17 +216,40 @@ entry and the PCS consumer Webpack Sass build. Selective component imports
 are a later host optimisation once you no longer need the full Design System
 surface.
 
-Pass an XUI base URL when the links should resolve directly to XUI. The meta
-links are Accessibility, Terms and conditions, Cookies, Privacy policy,
-Get help, then Site map (`/sitemap`). Each opens in a new tab with
-`target="_blank"` / `rel="noreferrer noopener"`. Per
-[GOV.UK Design System link guidance](https://design-system.service.gov.uk/styles/links/#opening-links-in-a-new-tab)
-for lots of new-tab links, the footer shows a shared notice (“The following
-links open in a new tab”) and keeps `(opens in new tab)` in each link’s
-accessible name via `govuk-visually-hidden` (not an ARIA-only label, and not
-repeated as visible text on every link). Before upgrading consuming services,
-deploy an XUI version with the `/sitemap` page from
+The support links are Accessibility, Terms and conditions, Cookies, Privacy,
+Get help, then Site map (`/sitemap`). They open in the same tab, as in the
+Design System example, and use its link text (“Privacy”, “Accessibility”,
+“Cookies”, “Terms and conditions”). The Privacy link still points at
+`/privacy-policy`. XUI serves all six pages; `/sitemap` arrived with
 [EXUI-5193](https://github.com/hmcts/rpx-xui-webapp/pull/5483).
+
+### Use in PCS frontend
+
+PCS frontend takes the footer the same way as the header: it builds both models
+per request, resolving their links against XUI (`xui.uri`), and renders both
+package macros from the package's Nunjucks path. PCS has no `/sitemap` page of
+its own, so the footer must get the XUI base URL, just as the header does.
+
+```ts
+import { buildFooterModel, buildHeaderModel } from '@hmcts-cft/cft-ui-component-lib';
+
+const xuiBaseUri: string = config.get('xui.uri');
+res.locals.headerModel = buildHeaderModel({ xuiBaseUrl: xuiBaseUri, user: { roles } });
+res.locals.footerModel = buildFooterModel({ baseUrl: xuiBaseUri });
+```
+
+```njk
+{% from "xui-header/macro.njk" import hmctsXuiHeader %}
+{% from "footer/macro.njk" import hmctsUiFooter %}
+
+{% block header %}{{ hmctsXuiHeader(headerModel) }}{% endblock %}
+{% block footer %}{{ hmctsUiFooter(footerModel) }}{% endblock %}
+```
+
+`./gradlew :ui-component-lib:pcsConsumerCheck` builds both models this way,
+renders PCS's real `stepsTemplate.njk`, and fails unless the footer is
+byte-identical to `govukFooter`, every support link points at XUI, and none
+opens a new tab.
 
 ### `FooterContext` input
 
@@ -286,6 +354,8 @@ installed. Initialise only `SortableTable` from MoJ’s per-component bundle
 | `workFilter` | object | no | Overrides for details summary, form action, location items |
 | `sections` | `MyWorkTab[]` | no | Tab/table definitions; defaults to ExUI-shaped empty/sample sections |
 
+A body cell can carry an `href`. The template then renders its text as a `govuk-link` (escaped, in Nunjucks) before passing the row to `govukTable`, so a case name can open its case details page as it does in ExUI. The demo links every My work and All work case name this way.
+
 ![My work with work filter details](docs/screenshots/my-work-filter.png)
 
 ## All work
@@ -303,6 +373,56 @@ shape as My work with Tasks / Cases defaults and form action
 [`govukButton`](https://design-system.service.gov.uk/components/button/). Full NoC journeys stay host-owned.
 
 ![Notice of change start page](docs/screenshots/notice-of-change.png)
+
+## Case details
+
+`buildCaseDetailsModel(context)` returns the case view (case details page) for
+`hmctsUiCaseDetails`: the case number heading and title lines, the Next step event form
+([`govukSelect`](https://design-system.service.gov.uk/components/select/) and a Go
+[`govukButton`](https://design-system.service.gov.uk/components/button/)), and the case's tabs as
+[`govukTabs`](https://design-system.service.gov.uk/components/tabs/). Every component comes from a
+`govuk-frontend` macro; field values are plain text and are escaped.
+
+Each tab has a `kind`:
+
+| Kind | What it renders |
+|------|-----------------|
+| `fields` | `blocks` in page order: a `heading` (`h3`), a titled `group` of fields as a [summary card](https://design-system.service.gov.uk/components/summary-list/#summary-cards), or `fields` as a plain summary list. A field's value is `{ text }`, `{ lines }` (one line each) or `{ groups }` — CCD complex and collection fields, shown as summary cards inside the row's value, one level deep. Heading levels follow the page outline. |
+| `caseFile` | A document name search ([`govukInput`](https://design-system.service.gov.uk/components/text-input/), GET, returns to the tab), a [`govukDetails`](https://design-system.service.gov.uk/components/details/) per folder with its document links and count, and an [inset text](https://design-system.service.gov.uk/components/inset-text/) where the document viewer will go. |
+| `serviceRequest` | The service request message and a Refunds [`govukTable`](https://design-system.service.gov.uk/components/table/), with "No refunds recorded" when there are none. |
+
+```ts
+const caseDetailsModel = buildCaseDetailsModel({
+  caseReference: '1796744590535240',
+  titleLines: ['Property address: 1 Second Avenue, London, W3 7RX'],
+  events: [{ id: 'deleteDraft', name: 'Delete this case' }],
+  tabs: [
+    {
+      kind: 'fields',
+      label: 'Case Parties',
+      blocks: [
+        { type: 'group', title: 'Claimant', fields: [{ label: 'Name', value: { text: 'Alex Tenant' } }] }
+      ]
+    },
+    { kind: 'caseFile', label: 'Case File View', heading: 'Case file', folders: [{ name: 'Evidence' }] },
+    { kind: 'serviceRequest', label: 'Service Request', heading: 'Service requests' }
+  ]
+});
+```
+
+Next step submits `event=<id>` by GET to `/cases/case-details/<reference>/trigger` unless
+`eventFormAction` says otherwise. Panel ids default to the tab label in kebab case, so
+`#case-file-view` opens that tab. The demo serves a PCS possession claim at
+`/cases/case-details/<16-digit reference>` and `/cases/case-details/<jurisdiction>/<case type>/<reference>`,
+so the Case list links open it.
+
+![Case details: Case Parties tab](docs/screenshots/case-details-case-parties.png)
+
+Case Details, Case File View, Summary and Service Request:
+[case-details-case-details.png](docs/screenshots/case-details-case-details.png),
+[case-details-case-file-view.png](docs/screenshots/case-details-case-file-view.png),
+[case-details-summary.png](docs/screenshots/case-details-summary.png),
+[case-details-service-request.png](docs/screenshots/case-details-service-request.png).
 
 ## Search cases
 
@@ -370,7 +490,7 @@ for a local Manage Cases shell, gallery, and parity suite.
 ```bash
 # From this package, or from the repository root (`npm start` / `npm run dev`)
 npm test          # contracts, GOV.UK fixture parity, and c8 100% coverage gate
-npm start         # one-shot: build + demo SCSS, then http://localhost:3001/cases
+npm start         # one-shot: build + demo SCSS + Docweave, then http://localhost:3001/cases
 npm run dev       # watch: rebuild TS/SCSS and auto-restart the demo server
 PORT=3010 npm start   # if 3001 is already in use
 ```
@@ -417,6 +537,18 @@ macros, loads `govuk-frontend` JavaScript (`initAll`), and namespaces fixture
 `id`s so interactive components (accordion, character count, etc.) work on one
 page. The shell nav (including Gallery) is demo-only — it is not part of the
 shared production menu config.
+
+The Gallery also shows **Docweave** (`frontend/docweave`) beside the GOV.UK
+components: a generated order whose facts come from `govukInput` fields, the
+same order as `renderHtml` outputs it, and an editor with an in-memory template
+library. Docweave is a sibling package, not a dependency of this library, so
+`npm start` and `npm run dev` run `npm run build:docweave` first
+(`demo/build-docweave.mjs`). That runs `npm ci` in `frontend/docweave` when it
+has no `node_modules`, then Docweave's `build:browser` script, which writes a
+bundle and `docweave.css` to `frontend/docweave/dist/browser`. If the build
+fails (offline, say), the demo still starts and the Gallery says how to build
+Docweave. Re-run `npm run build:docweave` after changing Docweave; `npm run dev`
+does not watch it.
 
 Parity tests discover `node_modules/govuk-frontend/dist/govuk/components/*/fixtures.json`
 and assert that rendering each fixture’s `options` produces HTML identical to

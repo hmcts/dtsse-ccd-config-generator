@@ -41,18 +41,20 @@ public class DocJobRepository {
   }
 
   /**
-   * Submits a case's document at the case's revision in this transaction. A request the same as
-   * the one last handed to the service cancels any pending work; one the same as the pending
-   * request leaves it, and its revision, as they are; anything else replaces the pending request.
-   * A row a worker holds stays held: the worker's result is refused, and the newer request runs
-   * once it lets go.
+   * Submits a case's document at the case's revision in this transaction, at {@code priority}: jobs
+   * are claimed lowest priority first, then oldest first. A request the same as the one last handed
+   * to the service cancels any pending work; one the same as the pending request leaves it, and its
+   * revision, as they are, apart from taking the more urgent priority; anything else replaces the
+   * pending request. A job keeps the most urgent priority it was submitted at, so a case event moves
+   * its case's pending background job forward. A row a worker holds stays held: the worker's result
+   * is refused, and the newer request runs once it lets go.
    *
    * @return whether this queued a render: false when the request is the one last handed over or
    *     the one already pending
    */
-  public boolean submit(long caseReference, String key, String requestJson) {
+  public boolean submit(long caseReference, String key, String requestJson, int priority) {
     MapSqlParameterSource params = params("case", caseReference, "key", key,
-        "request", requestJson);
+        "request", requestJson, "priority", priority);
     boolean delivered = !jdbc.queryForList("""
         select 1 from bundling.doc_rendered
         where case_reference = :case and job_key = :key
@@ -63,16 +65,24 @@ public class DocJobRepository {
           params);
       return false;
     }
-    return jdbc.update("""
-        insert into bundling.doc_job (case_reference, job_key, case_revision, fingerprint, request)
+    boolean queued = jdbc.update("""
+        insert into bundling.doc_job
+          (case_reference, job_key, case_revision, fingerprint, request, priority)
         values (:case, :key, (select case_revision from ccd.case_data where reference = :case),
-          md5(cast(:request as jsonb)::text)::uuid, cast(:request as jsonb))
+          md5(cast(:request as jsonb)::text)::uuid, cast(:request as jsonb), :priority)
         on conflict (case_reference, job_key) do update
           set case_revision = excluded.case_revision, fingerprint = excluded.fingerprint,
               request = excluded.request, attempts = 0, next_attempt_at = null,
-              submitted_at = now()
+              submitted_at = now(), priority = least(doc_job.priority, excluded.priority)
           where doc_job.fingerprint <> excluded.fingerprint
         """, params) == 1;
+    if (!queued) {
+      jdbc.update("""
+          update bundling.doc_job set priority = :priority
+          where case_reference = :case and job_key = :key and priority > :priority
+          """, params);
+    }
+    return queued;
   }
 
   /**
@@ -86,7 +96,7 @@ public class DocJobRepository {
           where (lease_expires_at is null or lease_expires_at <= now())
             and (next_attempt_at is null or next_attempt_at <= now())
             and attempts < :maxAttempts
-          order by coalesce(next_attempt_at, submitted_at)
+          order by priority, coalesce(next_attempt_at, submitted_at)
           limit :limit
           for update skip locked
         )

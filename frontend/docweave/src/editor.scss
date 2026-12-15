@@ -48,10 +48,13 @@
   content: "";
 }
 
-.docweave-editor img.ProseMirror-separator {
-  display: inline !important;
-  margin: 0 !important;
-  border: none !important;
+// prosemirror-view adds this image after a fact that ends a paragraph, in
+// Chrome and Safari. Host img rules must not show it, so the selector is
+// specific enough (0,3,1) to beat them; see test/editor-css-cascade.test.ts.
+.docweave-editor .ProseMirror img.ProseMirror-separator {
+  display: inline;
+  margin: 0;
+  border: none;
 }
 
 .docweave-editor .ProseMirror-gapcursor {
@@ -396,8 +399,11 @@ li.docweave-clause--modified > p {
   height: 100%;
 }
 
-.docweave-templates [hidden] {
-  display: none !important;
+// The picker's classes set display, so restate what [hidden] means. The
+// element selector (0,2,1) outranks every class rule here, including
+// .docweave-templates__error:not(:empty), and host rules of two classes.
+dialog.docweave-templates [hidden] {
+  display: none;
 }
 
 .docweave-templates__visually-hidden,

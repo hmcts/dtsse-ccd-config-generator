@@ -31,3 +31,13 @@
   padding: govuk-spacing(4);
   background: govuk-colour("black", $variant: "tint-95");
 }
+
+.docweave-gallery__editor {
+  min-height: 20rem;
+  background: govuk-colour("white");
+}
+
+.docweave-gallery__output {
+  padding: govuk-spacing(4);
+  background: govuk-colour("white");
+}

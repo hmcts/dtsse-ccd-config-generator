@@ -19,8 +19,9 @@
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && node ./scripts/prepare-cjs.mjs",
     "build:demo-styles": "sass --load-path=node_modules --pkg-importer=node demo/application.scss demo/public/application.css --no-source-map && sass --load-path=node_modules --pkg-importer=node demo/moj.scss demo/public/moj.css --no-source-map",
-    "start": "npm run build && npm run build:demo-styles && node demo/server.mjs",
-    "dev": "npm run build && npm run build:demo-styles && node demo/dev.mjs",
+    "build:docweave": "node demo/build-docweave.mjs",
+    "start": "npm run build && npm run build:demo-styles && npm run build:docweave && node demo/server.mjs",
+    "dev": "npm run build && npm run build:demo-styles && npm run build:docweave && node demo/dev.mjs",
     "lint": "oxlint --deny-warnings",
     "lint:fix": "oxlint --fix --deny-warnings",
     "test": "npm run lint && npm run build && npm run build:demo-styles && npm run test:coverage",
@@ -74,6 +75,11 @@
       "import": "./dist/notice-of-change/index.js",
       "require": "./dist/cjs/notice-of-change/index.js"
     },
+    "./case-details": {
+      "types": "./dist/case-details/index.d.ts",
+      "import": "./dist/case-details/index.js",
+      "require": "./dist/cjs/case-details/index.js"
+    },
     "./create-case/create-case-cascade.mjs": "./src/create-case/create-case-cascade.mjs",
     "./nunjucks/xui-header/macro.njk": "./src/nunjucks/xui-header/macro.njk",
     "./nunjucks/manage-cases-header/macro.njk": "./src/nunjucks/manage-cases-header/macro.njk",
@@ -85,6 +91,7 @@
     "./nunjucks/search-cases/macro.njk": "./src/nunjucks/search-cases/macro.njk",
     "./nunjucks/create-case/macro.njk": "./src/nunjucks/create-case/macro.njk",
     "./nunjucks/notice-of-change/macro.njk": "./src/nunjucks/notice-of-change/macro.njk",
+    "./nunjucks/case-details/macro.njk": "./src/nunjucks/case-details/macro.njk",
     "./styles/ui-component-lib.css": "./src/styles/ui-component-lib.css",
     "./styles/govuk-overrides.css": "./src/styles/govuk-overrides.css",
     "./styles/xui-header.css": "./src/styles/xui-header-shadow.css",
@@ -106,8 +113,8 @@
     "govuk-frontend": "6.6.0",
     "moment": "^2.31.0",
     "nunjucks": "^3.2.4",
-    "oxlint": "^1.97.0",
-    "sass-embedded": "1.108.2",
+    "oxlint": "^1.98.0",
+    "sass-embedded": "1.109.0",
     "typescript": "^7.0.0"
   },
   "overrides": {

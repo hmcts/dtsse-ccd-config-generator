@@ -13,3 +13,12 @@
   src: url("./fonts/gds-transport-bold.woff2") format("woff2");
   font-display: fallback;
 }
+
+/* Case details: the Next step select and its Go button sit on one line, right-aligned, as in ExUI. */
+.hmcts-ui-case-details__next-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-end;
+  column-gap: 15px;
+}

@@ -15,8 +15,7 @@
       id: params.caseReferenceSearch.input.id,
       name: params.caseReferenceSearch.input.name,
       label: {
-        text: params.caseReferenceSearch.input.label.text,
-        classes: "govuk-label--s"
+        text: params.caseReferenceSearch.input.label.text
       },
       classes: "govuk-input--width-10",
       autocomplete: "off",
@@ -54,9 +53,25 @@
 {% endset %}
 
 {#
+  Theme logo (model `theme.logo`, chosen from roles in buildHeaderModel).
+  Service navigation has no logo parameter, so it goes in the start slot.
+  The judicial crest is decorative: the service name next to it names the service.
+#}
+{% set logo = params.theme.logo if params.theme else "none" %}
+{% set startSlotHtml %}
+  {% if logo == "judicial" %}
+    <img class="hmcts-xui-header__logo hmcts-xui-header__logo--judicial" src="{{ params.assetsPath }}/images/govuk-crest-jcm.png" alt="" width="105" height="91">
+  {% elif logo == "myhmcts" %}
+    <span class="hmcts-xui-header__logo hmcts-xui-header__logo--myhmcts">MyHMCTS</span>
+  {% endif %}
+{% endset %}
+
+{#
   Manage Cases-style chrome: service navigation only (no govukHeader / crown).
-  Inverse + overrides provide the black bar; end slot keeps Sign out (top-right)
-  and case-reference search (bottom-right) matching ExUI.
+  The header colour comes from the theme class the host puts on <body>
+  (theme-judicial, theme-solicitor, theme-legalops); see govuk-overrides.css.
+  The end slot keeps Sign out (top-right) and case-reference search
+  (bottom-right) matching ExUI.
   @see https://design-system.service.gov.uk/components/service-navigation/
 #}
 {{ govukServiceNavigation({
@@ -65,6 +80,7 @@
   serviceUrl: params.serviceNavigation.serviceUrl,
   navigation: params.primaryNav.leftItems.concat(params.primaryNav.rightItems),
   slots: {
+    start: startSlotHtml | trim,
     end: {
       html: endSlotHtml,
       align: "inline"

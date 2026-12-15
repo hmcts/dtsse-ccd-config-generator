@@ -58,6 +58,8 @@ Follow the [AI Playbook for the UK Government](https://www.gov.uk/government/pub
 - Rewrite Docweave onto React/Vue/Angular/Svelte.
 - Replace published Nunjucks library contracts (macros, model builders, demo templates) with client-only templating or a frontend framework. Staff/judicial **host pages** may still rely on JavaScript — that is not the same as rewriting these packages.
 - Invent custom HTML/CSS that recreates GOV.UK Design System components. Call official `govuk-frontend` Nunjucks macros instead; only wrap them when the package needs thin product defaults. Custom lookalike markup makes upgrades harder, can introduce accessibility defects, and duplicates maintained upstream behaviour.
+- Use `!important` or inline styles (`style` attributes, `style` in macro `attributes`, `element.style` from JavaScript) to make a change look right. These are banned under any circumstances; resolve clashes with standard CSS specificity.
+- Treat anything other than the `govuk-frontend` HTML / Nunjucks macros as the source of truth for UI markup. Existing code that departs from them is debt to remove, not a pattern to copy.
 - Invent product policy (which roles see which nav).
 - Claim WCAG conformance without stating what was actually tested.
 - Bypass CI or weaken axe/contract assertions to make a change pass.

@@ -10,6 +10,7 @@ description: >-
 
 ## Requirements
 
+- **Mandatory, above all else:** the HTML and Nunjucks macros in `govuk-frontend` are the contract and the source of truth for any UI created from this repository. See [the contract](../../AGENTS.md#the-contract-govuk-frontend-comes-first). Nothing in this skill overrides it.
 - **Mandatory:** meet public sector accessibility duties; prefer Design System components that already target WCAG 2.2 AA.
 - **Mandatory:** render Design System components with official Nunjucks macros from `govuk-frontend`. Do **not** hand-write or AI-author lookalike HTML/CSS for buttons, inputs, error summaries, footers, headers, service navigation, phase banners, and other Design System components. Thin wrappers / composers that call those macros are allowed (for example `hmctsUiFooter` → `govukFooter`, or `hmctsXuiHeader` composing official macros); reinvented component markup is not.
 - **Recommended:** keep host Sass/`govuk-frontend` peer wiring current so macro output stays styled by the package version you depend on.
@@ -70,12 +71,13 @@ Footer meta links open in a new tab with `(opens in a new tab)` text and `rel="n
 - Prefer GOV.UK Frontend classes and Sass APIs over new custom design tokens.
 - Scope package-specific rules under clear prefixes (`.ui-component-lib-footer`, `.xui-header`, `.docweave-*`).
 - Ship plain CSS/SCSS that works if JavaScript fails (no CSS-in-JS).
-- Resolve style clashes with **standard CSS specificity** (more specific selectors, correct cascade order).
+- Resolve style clashes with **standard CSS specificity** (more specific selectors, correct cascade order). That is the only way to win a clash.
 - Put intentional GOV.UK / host overrides in a dedicated **`govuk-overrides`** CSS or SCSS file (`govuk-overrides.css` / `govuk-overrides.scss`), and load that file **last** so it overrides other stylesheets.
 
 **Do not**
 
-- Use `!important` — it is a code smell and must not be used to win specificity battles.
+- Use `!important`, under any circumstances. No exceptions, approvals or temporary uses.
+- Add inline styles to HTML elements, under any circumstances. That covers a `style` attribute in templates or HTML strings, `style` passed through a macro's `attributes`, and styles set from JavaScript (`element.style`, `style.cssText`, `setAttribute('style', …)`). Use a class in a stylesheet, or the `hidden` attribute.
 - Scatter GOV.UK override rules across component stylesheets; keep them in `govuk-overrides`.
 - Re-implement a Design System component’s entire stylesheet when the npm package can supply it.
 - Introduce utility-framework-only styling (Tailwind-as-architecture, etc.) without approval.

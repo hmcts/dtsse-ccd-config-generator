@@ -4,56 +4,83 @@
  * ExUI Manage Cases page width (rpx-xui-webapp app.component.scss).
  * Live ExUI widens `govuk-width-container` well past the GOV.UK Frontend
  * default ($govuk-page-width: 960px) so workbasket tables and filters can use
- * the desktop viewport. Keep the demo and SSR hosts on the same contract.
+ * the desktop viewport. Keep the demo and SSR hosts on the same maximum.
+ *
+ * Only the maximum comes from ExUI. Its fixed minimum widths (900px on the
+ * container, 1020px on the header and footer) do not: below them the page
+ * scrolls sideways instead of reflowing, which fails WCAG 2.2 1.4.10 Reflow at
+ * 320 CSS pixels (a 1280px screen zoomed to 400%). Solicitors use their own
+ * devices, so narrow viewports are expected. As in GOV.UK Frontend, the
+ * container stays fluid, with 15px gutters on mobile and 30px from the tablet
+ * breakpoint (govuk-media-query($from: tablet) is 40.0625em).
  */
 body .govuk-width-container {
   box-sizing: border-box;
   margin-right: auto;
   margin-left: auto;
   max-width: 1920px;
-  min-width: 900px;
-  padding-right: 30px;
-  padding-left: 30px;
+  padding-right: 15px;
+  padding-left: 15px;
 }
 
-#content {
-  max-width: 1920px;
-  min-width: 900px;
+@media (min-width: 40.0625em) {
+  body .govuk-width-container {
+    padding-right: 30px;
+    padding-left: 30px;
+  }
 }
 
+#content,
 .govuk-phase-banner {
   max-width: 1920px;
-  min-width: 900px;
-}
-
-.hmcts-xui-header,
-.govuk-footer {
-  min-width: 1020px;
 }
 
 .govuk-footer__meta {
   max-width: 1860px;
-  min-width: 960px;
 }
 
 /*
- * Manage Cases header: black service navigation (not the blue inverse brand),
- * two-row ExUI layout — service name + Sign out on row 1, nav + search on row 2.
+ * Manage Cases header: dark service navigation (not the blue inverse brand),
+ * two-row ExUI layout — logo + service name + Sign out on row 1, nav + search
+ * on row 2.
+ *
+ * Themes: the host adds the model's `theme.bodyClass` to <body>
+ * (theme-judicial, theme-solicitor, theme-legalops), matching ExUI's
+ * themeClass. The header colour is set from that class here. A page with no
+ * theme class gets the Legal Ops / Solicitor colour.
  */
+.hmcts-xui-header {
+  --hmcts-xui-header-colour: #202020;
+}
+
+.theme-legalops .hmcts-xui-header,
+.theme-solicitor .hmcts-xui-header {
+  --hmcts-xui-header-colour: #202020;
+}
+
+.theme-judicial .hmcts-xui-header {
+  --hmcts-xui-header-colour: #8d0f0e;
+}
+
 .hmcts-xui-header.govuk-service-navigation--inverse {
-  background-color: #0b0c0c;
+  background-color: var(--hmcts-xui-header-colour);
 }
 
 /* White bottom edge sits flush on the Beta banner. */
 .hmcts-xui-header.govuk-service-navigation--inverse .govuk-width-container {
-  border-top-color: #0b0c0c;
+  border-top-color: var(--hmcts-xui-header-colour);
   border-bottom-color: #ffffff;
 }
 
+/*
+ * Three columns: logo (empty when the theme has none), service name / nav,
+ * then Sign out / search. No column gap, so a theme without a logo does not
+ * leave a gap before the service name; the logo and end items carry margins.
+ */
 .hmcts-xui-header .govuk-service-navigation__inlining-container {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 15px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 0;
   align-items: center;
 }
 
@@ -61,14 +88,36 @@ body .govuk-width-container {
   display: contents;
 }
 
-.hmcts-xui-header .govuk-service-navigation__service-name {
+.hmcts-xui-header .hmcts-xui-header__logo {
   grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+  margin-right: 15px;
+}
+
+.hmcts-xui-header .hmcts-xui-header__logo--judicial {
+  display: block;
+  height: 40px;
+  width: auto;
+  margin-top: 10px;
+}
+
+.hmcts-xui-header .hmcts-xui-header__logo--myhmcts {
+  color: #ffffff;
+  font-family: "GDS Transport", arial, sans-serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.hmcts-xui-header .govuk-service-navigation__service-name {
+  grid-column: 2;
   grid-row: 1;
   align-self: center;
 }
 
 .hmcts-xui-header .govuk-service-navigation__wrapper {
-  grid-column: 1;
+  grid-column: 1 / 3;
   grid-row: 2;
   align-self: end;
 }
@@ -78,17 +127,19 @@ body .govuk-width-container {
 }
 
 .hmcts-xui-header .hmcts-xui-header__account {
-  grid-column: 2;
+  grid-column: 3;
   grid-row: 1;
   justify-self: end;
   align-self: center;
+  margin-left: 15px;
 }
 
 .hmcts-xui-header .hmcts-xui-header__case-reference-search {
-  grid-column: 2;
+  grid-column: 3;
   grid-row: 2;
   justify-self: end;
   align-self: end;
+  margin-left: 15px;
 }
 
 .hmcts-xui-header__account-list {
@@ -125,12 +176,18 @@ body .govuk-width-container {
   padding-bottom: 15px;
 }
 
+/* Label sits on the same line as the input, as in ExUI. */
 .hmcts-xui-header__case-reference-search .govuk-form-group {
+  align-items: center;
+  display: flex;
+  gap: 10px;
   margin-bottom: 0;
 }
 
 .hmcts-xui-header__case-reference-search .govuk-label {
   color: #ffffff;
+  margin-bottom: 0;
+  white-space: nowrap;
 }
 
 .hmcts-xui-header__case-reference-search .govuk-button {

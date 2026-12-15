@@ -6,6 +6,36 @@
   ],
   "packageRules": [
     {
+      "description": "Maven Central answers Mend-hosted Renovate with 429 Too Many Requests, so lookups for any artifact it serves fail and their updates stall. Look those artifacts up on Google's mirror of Maven Central instead. This replaces every registry Gradle declared for the dependency, so the HMCTS feed (the only other one this repo declares) is listed again.",
+      "matchDatasources": [
+        "maven"
+      ],
+      "matchRegistryUrls": [
+        "/^https://repo\\.maven\\.apache\\.org//"
+      ],
+      "registryUrls": [
+        "https://maven-central.storage-download.googleapis.com/maven2/",
+        "https://pkgs.dev.azure.com/hmcts/Artifacts/_packaging/hmcts-lib/maven/v1/"
+      ]
+    },
+    {
+      "description": "A Gradle plugin is found by its marker artifact on the Gradle Plugin Portal, which the rule above dropped for the test projects that also list mavenCentral() in pluginManagement. Put the Plugin Portal back for plugins.",
+      "matchDatasources": [
+        "maven"
+      ],
+      "matchDepTypes": [
+        "plugin"
+      ],
+      "matchRegistryUrls": [
+        "https://maven-central.storage-download.googleapis.com/maven2/"
+      ],
+      "registryUrls": [
+        "https://plugins.gradle.org/m2/",
+        "https://maven-central.storage-download.googleapis.com/maven2/",
+        "https://pkgs.dev.azure.com/hmcts/Artifacts/_packaging/hmcts-lib/maven/v1/"
+      ]
+    },
+    {
       "matchPackageNames": [
         "com.github.hmcts.rse-cft-lib:ccd-lib"
       ],
@@ -24,41 +54,11 @@
       ]
     },
     {
-      "description": "Spring Cloud 2025.1.x targets Spring Boot 4; keep this repo on the Boot 3 compatible 2025.0.x line.",
-      "matchPackageNames": [
-        "org.springframework.cloud:spring-cloud-dependencies"
-      ],
-      "allowedVersions": "/^2025\\.0\\./"
-    },
-    {
-      "description": "Azure Spring 7.x targets Spring Boot 4; keep this repo on the Boot 3 compatible 6.x line.",
-      "matchPackageNames": [
-        "com.azure.spring:spring-cloud-azure-dependencies",
-        "com.azure.spring:spring-cloud-azure-starter-servicebus-jms"
-      ],
-      "allowedVersions": "<7.0.0"
-    },
-    {
-      "description": "These HMCTS client major versions target Spring Boot 4; keep this repo on the Boot 3 compatible lines.",
-      "matchPackageNames": [
-        "com.github.hmcts:service-auth-provider-java-client",
-        "com.github.hmcts:core-case-data-store-client"
-      ],
-      "allowedVersions": "<6.0.0"
-    },
-    {
-      "description": "IDAM client 4.x targets Spring Boot 4; keep this repo on the Boot 3 compatible 3.x line.",
+      "description": "Skip ticket-branch builds such as 4.1.0-CCD-8220; take plain x.y.z releases only",
       "matchPackageNames": [
         "com.github.hmcts:idam-java-client"
       ],
-      "allowedVersions": "<4.0.0"
-    },
-    {
-      "description": "Case document AM client 1.60.x targets Spring Boot 4; keep this repo on the Boot 3 compatible 1.59.x line.",
-      "matchPackageNames": [
-        "com.github.hmcts:ccd-case-document-am-client"
-      ],
-      "allowedVersions": "<1.60.0"
+      "allowedVersions": "/^\\d+\\.\\d+\\.\\d+$/"
     }
   ]
 }

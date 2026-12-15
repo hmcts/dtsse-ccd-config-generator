@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -5,6 +6,7 @@ import express from 'express';
 import nunjucks from 'nunjucks';
 import {
   buildAllWorkModel,
+  buildCaseDetailsModel,
   buildCreateCaseModel,
   buildFiltersResultsPageModel,
   buildFooterModel,
@@ -33,8 +35,11 @@ import {
   SHELL_ROUTES,
   withCurrentNav
 } from './shell-nav.mjs';
+import { docweaveBrowserDir } from './build-docweave.mjs';
 import {
   DEMO_ALL_WORK_SECTIONS,
+  DEMO_CASE_DETAILS,
+  DEMO_MY_WORK_SECTIONS,
   DEMO_WORK_FILTER_LOCATIONS
 } from './sample-data.mjs';
 
@@ -107,6 +112,13 @@ app.use(
     path.join(mojPackageRoot, 'moj', 'components', 'sortable-table')
   )
 );
+// Docweave is built by demo/build-docweave.mjs (npm start / npm run dev).
+const docweaveAvailable = fs.existsSync(path.join(docweaveBrowserDir, 'docweave.js'));
+app.use('/assets/docweave', express.static(docweaveBrowserDir));
+app.get('/assets/docweave-gallery.mjs', (_request, response) => {
+  response.type('text/javascript');
+  response.sendFile(path.join(__dirname, 'docweave-gallery.mjs'));
+});
 app.get('/assets/create-case-cascade.mjs', (_request, response) => {
   response.type('text/javascript');
   response.sendFile(
@@ -114,11 +126,22 @@ app.get('/assets/create-case-cascade.mjs', (_request, response) => {
   );
 });
 
-function buildShellHeaderModel(currentPath) {
+/*
+ * Demo-only: `?theme=judicial|solicitor|legalops` signs the shell in with a
+ * role that the package's theme policy maps to that theme, so each header
+ * variant can be previewed. The theme itself still comes from buildHeaderModel.
+ */
+const DEMO_THEME_ROLES = {
+  judicial: ['caseworker-divorce-judge'],
+  solicitor: ['pui-case-manager'],
+  legalops: ['caseworker-civil']
+};
+
+function buildShellHeaderModel(currentPath, theme) {
   const headerModel = buildHeaderModel({
     xuiBaseUrl: demoBaseUrl,
     environment: 'aat',
-    user: { roles: ['caseworker-civil'] }
+    user: { roles: DEMO_THEME_ROLES[theme] ?? DEMO_THEME_ROLES.legalops }
   });
 
   // Replace role-derived XUI links with the local migration shell nav.
@@ -129,11 +152,17 @@ function buildShellHeaderModel(currentPath) {
   return headerModel;
 }
 
-function pageLocals(currentPath, extras = {}) {
+// Header model is per request (it depends on ?theme=), so it lives in res.locals.
+app.use((request, response, next) => {
+  const theme = typeof request.query.theme === 'string' ? request.query.theme : undefined;
+  response.locals.headerModel = buildShellHeaderModel(request.path, theme);
+  next();
+});
+
+function pageLocals(_currentPath, extras = {}) {
   return {
     govukVersion,
     components,
-    headerModel: buildShellHeaderModel(currentPath),
     footerModel: buildFooterModel({ xuiBaseUrl: demoBaseUrl }),
     ...extras
   };
@@ -181,6 +210,7 @@ for (const route of SHELL_ROUTES) {
       response.render('my-work.njk', pageLocals(route.path, {
         pageTitle: route.pageTitle,
         myWorkModel: buildMyWorkModel({
+          sections: DEMO_MY_WORK_SECTIONS,
           workFilter: { locationItems: DEMO_WORK_FILTER_LOCATIONS }
         })
       }));
@@ -233,16 +263,97 @@ for (const route of SHELL_ROUTES) {
   });
 }
 
+/*
+ * Case details (case view). ExUI serves it at /cases/case-details/<reference> and
+ * /cases/case-details/<jurisdiction>/<case type>/<reference>; the demo answers both
+ * with one sample PCS case under whatever 16-digit reference the URL names.
+ */
+function caseDetailsTabs(documentName) {
+  const query = (documentName ?? '').trim().toLowerCase();
+  return DEMO_CASE_DETAILS.tabs.map((tab) => {
+    if (tab.kind !== 'caseFile' || !query) {
+      return tab;
+    }
+    return {
+      ...tab,
+      searchValue: documentName,
+      folders: tab.folders.map((folder) => ({
+        ...folder,
+        documents: folder.documents.filter((document) =>
+          document.name.toLowerCase().includes(query)
+        )
+      }))
+    };
+  });
+}
+
+function caseReferenceOrNotFound(request, response) {
+  const reference = request.params.caseReference.replace(/\D/g, '');
+  if (reference.length !== 16) {
+    response.status(404).render('shell.njk', pageLocals('/cases', {
+      pageTitle: 'Case not found',
+      heading: 'Case not found',
+      body: 'Enter a 16-digit case reference, for example 1796-7445-9053-5240.'
+    }));
+    return undefined;
+  }
+  return reference;
+}
+
+function renderCaseDetails(request, response) {
+  const caseReference = caseReferenceOrNotFound(request, response);
+  if (!caseReference) {
+    return;
+  }
+  const documentName = typeof request.query.documentName === 'string'
+    ? request.query.documentName
+    : undefined;
+  const caseDetailsModel = buildCaseDetailsModel({
+    ...DEMO_CASE_DETAILS,
+    caseReference,
+    tabs: caseDetailsTabs(documentName)
+  });
+  response.render('case-details.njk', pageLocals('/cases', {
+    pageTitle: `Case details ${caseDetailsModel.caseReference}`,
+    caseDetailsModel
+  }));
+}
+
+function renderCaseEvent(request, response) {
+  const caseReference = caseReferenceOrNotFound(request, response);
+  if (!caseReference) {
+    return;
+  }
+  const event = DEMO_CASE_DETAILS.events.find(
+    (candidate) => candidate.id === request.query.event
+  );
+  response.render('shell.njk', pageLocals('/cases', {
+    pageTitle: event ? event.name : 'Event not found',
+    heading: event ? event.name : 'Event not found',
+    body: event
+      ? `The ${event.name} event for case ${caseReference} is not part of the demo yet.`
+      : 'Choose an event from Next step on the case details page.'
+  }));
+}
+
+app.get('/cases/case-details/:caseReference', renderCaseDetails);
+app.get('/cases/case-details/:jurisdiction/:caseType/:caseReference', renderCaseDetails);
+app.get('/cases/case-details/:caseReference/trigger', renderCaseEvent);
+
 app.get('/components', (_request, response) => {
   response.render('components.njk', pageLocals('/components', {
     pageTitle: 'GOV.UK Frontend components',
-    fixtureGallery: true
+    fixtureGallery: true,
+    docweaveAvailable
   }));
 });
 
 const server = app.listen(port, () => {
   console.log(`Manage Cases GOV.UK shell: ${demoBaseUrl}/cases`);
   console.log(`Component gallery: ${demoBaseUrl}/components`);
+  if (!docweaveAvailable) {
+    console.warn('Docweave is not built, so the gallery will not show it. Run npm run build:docweave.');
+  }
   console.log(
     `Rendering ${components.length} components / ${
       components.reduce((count, component) => count + component.fixtures.length, 0)
