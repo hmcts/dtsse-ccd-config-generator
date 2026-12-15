@@ -1,12 +1,15 @@
-export type HeaderThemeKey = 'judicial' | 'myhmcts' | 'default';
-/** @deprecated Crown logos are unused; kept only for transitional type imports. */
+export type HeaderThemeKey = 'judicial' | 'solicitor' | 'legalops';
+/** Brand mark shown before the service name; `none` renders no logo. */
 export type HeaderLogo = 'judicial' | 'myhmcts' | 'none';
+/** Class the host adds to `<body>`; `govuk-overrides.css` colours the header from it. */
+export type HeaderThemeBodyClass = `theme-${HeaderThemeKey}`;
 export type HeaderNavAlign = 'left' | 'right';
 export type HeaderEnvironment = 'prod' | 'aat';
 
 export type HeaderThemeConfig = {
   rolePattern: string;
   key: HeaderThemeKey;
+  logo: HeaderLogo;
   title: {
     text: string;
     href: string;
@@ -70,6 +73,9 @@ export type HeaderModel = {
   assetsPath: string;
   theme: {
     key: HeaderThemeKey;
+    /** Add to the host page's `<body>` class list; the header is coloured from it. */
+    bodyClass: HeaderThemeBodyClass;
+    logo: HeaderLogo;
   };
   title: {
     text: string;

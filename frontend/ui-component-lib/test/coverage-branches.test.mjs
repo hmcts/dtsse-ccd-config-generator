@@ -254,7 +254,7 @@ test('selectMenuItems falls back to an empty list when the pattern is missing', 
 });
 
 test('resolveTheme falls back when no roles match a theme pattern', () => {
-  assert.equal(resolveTheme({ user: { roles: [] } }).key, 'default');
+  assert.equal(resolveTheme({ user: { roles: [] } }).key, 'legalops');
 });
 
 test('linkTextForNewTab keeps visible labels without appending the new-tab suffix', () => {
@@ -315,7 +315,7 @@ test('buildHeaderModel still builds when production menu config is selected', ()
     user: { roles: ['pui-case-manager'] }
   });
 
-  assert.equal(model.theme.key, 'myhmcts');
+  assert.equal(model.theme.key, 'solicitor');
   assert.equal(
     model.primaryNav.rightItems.some((item) => item.text === 'Find case'),
     true

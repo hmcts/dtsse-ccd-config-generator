@@ -1,3 +1,8 @@
+/**
+ * The view model for the documentation page. The page itself is rendered on
+ * the server by views/docs.njk, so every GOV.UK component on it comes from its
+ * govuk-frontend Nunjucks macro.
+ */
 import {
   BUILD_PARAMETERS,
   SCRIPT_PARAMETERS,
@@ -8,42 +13,40 @@ import {
   type SectionInput,
 } from "./sections.js";
 
-const ARCHITECTURE_URL =
+export const ARCHITECTURE_URL =
   "https://github.com/hmcts/dtsse-ccd-config-generator/blob/master/frontend/docweave/architecture.md";
 
-export function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+export type DocsInputView = SectionInput & { id: string };
+
+export interface DocsOutputView {
+  label: string;
+  /** Names the data attribute main.ts writes this output into. */
+  kind: "output" | "snapshot";
 }
 
-function button(
-  text: string,
-  attribute: string,
-  secondary = false,
-): string {
-  const classes = secondary ? " govuk-button--secondary" : "";
-  return `<button type="button" class="govuk-button${classes}" data-module="govuk-button" ${attribute}>${text}</button>`;
+export interface DocsSectionView {
+  id: string;
+  kind: DocsSection["kind"];
+  title: string;
+  prose: readonly string[];
+  tryThis: readonly string[];
+  code: string;
+  codeRows: number;
+  codeLabel: string;
+  preamble: string;
+  inputs: DocsInputView[];
+  outputs: DocsOutputView[];
+  applicationExample?: string;
 }
 
-function renderInput(sectionId: string, input: SectionInput): string {
-  const id = inputControlId(sectionId, input.name);
-  if (input.kind === "checkbox") {
-    return `<div class="govuk-form-group">
-  <div class="govuk-checkboxes govuk-checkboxes--small" data-module="govuk-checkboxes">
-    <div class="govuk-checkboxes__item">
-      <input class="govuk-checkboxes__input" id="${id}" name="${escapeHtml(input.name)}" type="checkbox" value="yes"${input.checked ? " checked" : ""}>
-      <label class="govuk-label govuk-checkboxes__label" for="${id}">${escapeHtml(input.label)}</label>
-    </div>
-  </div>
-</div>`;
-  }
-  return `<div class="govuk-form-group">
-  <label class="govuk-label" for="${id}">${escapeHtml(input.label)}</label>
-  <input class="govuk-input" id="${id}" name="${escapeHtml(input.name)}" type="text" value="${escapeHtml(input.value)}">
-</div>`;
+export interface DocsPageView {
+  sections: DocsSectionView[];
+  architectureUrl: string;
+}
+
+/** The same height main.ts gives the code block, so it does not jump on load. */
+export function codeRows(code: string): number {
+  return Math.max(4, code.split("\n").length + 1);
 }
 
 function preamble(section: DocsSection): string {
@@ -52,70 +55,46 @@ function preamble(section: DocsSection): string {
     : `// (${BUILD_PARAMETERS.join(", ")}) => DocWeaveDocument`;
 }
 
-function output(label: string, attribute: string): string {
-  return `<div class="docs-output">
-        <h3 class="govuk-heading-s">${escapeHtml(label)}</h3>
-        <pre ${attribute}></pre>
-      </div>`;
-}
-
-function outputs(section: DocsSection): string {
+function outputs(section: DocsSection): DocsOutputView[] {
   if (section.kind === "script") {
-    return output("Snapshot after Run", "data-docs-output");
+    return [{ label: "Snapshot after Run", kind: "output" }];
   }
-  const html = output("renderHtml(controller.getSnapshot())", "data-docs-output");
+  const html: DocsOutputView = {
+    label: "renderHtml(controller.getSnapshot())",
+    kind: "output",
+  };
   return section.showSnapshot
-    ? html + output("controller.getSnapshot().current", "data-docs-snapshot")
-    : html;
+    ? [html, { label: "controller.getSnapshot().current", kind: "snapshot" }]
+    : [html];
 }
 
-export function renderSection(section: DocsSection): string {
-  const script = section.kind === "script";
-  const inputs = section.inputs.length === 0 ? "" : `
-<div class="docs-inputs" data-docs-inputs>
-  <h3 class="govuk-heading-s">Inputs</h3>
-  ${section.inputs.map((input) => renderInput(section.id, input)).join("\n")}
-</div>`;
-  const application = section.id === "templates" ? `
-<h3 class="govuk-heading-m">In an application</h3>
-<pre class="docs-code__static"><code>${escapeHtml(templatesInApplicationExample)}</code></pre>` : "";
-
-  return `<section class="docs-section" id="${section.id}" aria-labelledby="${section.id}-heading" data-docs-section="${section.id}" data-docs-kind="${section.kind}">
-  <h2 class="govuk-heading-l" id="${section.id}-heading">${escapeHtml(section.title)}</h2>
-  <div class="docs-section__prose">
-    ${section.prose.map((paragraph) => `<p class="govuk-body">${escapeHtml(paragraph)}</p>`).join("\n    ")}
-  </div>
-  <div class="docs-layout">
-    <div class="docs-code">
-      <label class="docs-code__label" for="${section.id}-code">${script ? "Code, run when you press Run" : "Code, run as you type"}</label>
-      <pre class="docs-code__preamble" aria-hidden="true">${escapeHtml(preamble(section))}</pre>
-      <textarea class="docs-code__editor" id="${section.id}-code" spellcheck="false" autocapitalize="off" autocomplete="off" data-docs-code>${escapeHtml(section.code)}</textarea>
-      <div class="docs-code__actions">
-        ${script ? button("Run", "data-docs-run") : button("Reset editor", "data-docs-reset-editor", true)}
-        ${button("Reset code", "data-docs-reset-code", true)}
-      </div>
-      <div class="docs-error" role="alert" hidden data-docs-error></div>${inputs}
-    </div>
-    <div class="docs-editor">
-      <h3 class="govuk-heading-s">Editor</h3>
-      <div class="docs-editor__surface" data-docs-mount></div>
-      ${outputs(section)}
-    </div>
-  </div>
-  <div class="docs-try">
-    <h3 class="govuk-heading-s">Try this</h3>
-    <ol class="govuk-list govuk-list--number">
-      ${section.tryThis.map((step) => `<li>${escapeHtml(step)}</li>`).join("\n      ")}
-    </ol>
-  </div>${application}
-</section>`;
+export function sectionView(section: DocsSection): DocsSectionView {
+  return {
+    id: section.id,
+    kind: section.kind,
+    title: section.title,
+    prose: section.prose,
+    tryThis: section.tryThis,
+    code: section.code,
+    codeRows: codeRows(section.code),
+    codeLabel: section.kind === "script"
+      ? "Code, run when you press Run"
+      : "Code, run as you type",
+    preamble: preamble(section),
+    inputs: section.inputs.map((input) => ({
+      ...input,
+      id: inputControlId(section.id, input.name),
+    })),
+    outputs: outputs(section),
+    ...(section.id === "templates"
+      ? { applicationExample: templatesInApplicationExample }
+      : {}),
+  };
 }
 
-export function renderDocs(): string {
-  return `<div class="docs-introduction">
-  <h1 class="govuk-heading-xl">Docweave</h1>
-  <p class="govuk-body-l">Docweave generates documents from code that stay editable by people and readable by machines.</p>
-</div>
-${sections.map(renderSection).join("\n")}
-<p class="govuk-body">The reconciliation rules and the invariants generated documents must obey are described in <a class="govuk-link" href="${ARCHITECTURE_URL}">architecture.md</a>. The <a class="govuk-link" href="./playground/">court order playground</a> is a fuller example.</p>`;
+export function docsPageView(): DocsPageView {
+  return {
+    sections: sections.map(sectionView),
+    architectureUrl: ARCHITECTURE_URL,
+  };
 }

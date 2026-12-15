@@ -146,6 +146,17 @@ const MARKERS: Record<"inserted" | "modified", ClauseMarker> = {
   },
 };
 
+/**
+ * A marker's element depends only on its kind, so ProseMirror keeps the one it
+ * drew rather than drawing every marker in the document again for each
+ * keystroke, which would also take focus from a revert button. Revert reads
+ * the current decorations, never the widget drawn first.
+ */
+const MARKER_KEYS: Record<keyof typeof MARKERS, string> = {
+  inserted: "docweave-clause-marker:inserted",
+  modified: "docweave-clause-marker:modified",
+};
+
 function createClauseMarker(
   ownerDocument: Document,
   marker: ClauseMarker,
@@ -176,9 +187,8 @@ function createDiffDecorations(
   generatedDocument?: ProseMirrorNode,
 ): DecorationSet {
   const decorations: Decoration[] = [];
-  const generatedClauses = generatedDocument
-    ? clauseNodesById(generatedDocument)
-    : new Map<string, ProseMirrorNode>();
+  const generatedClauses: ReadonlyMap<string, ProseMirrorNode> =
+    generatedDocument ? clauseNodesById(generatedDocument) : new Map();
 
   doc.descendants((node, position, parent) => {
     const isClause = isClauseNode(node, parent, doc);
@@ -196,13 +206,14 @@ function createDiffDecorations(
           (view) => createClauseMarker(view.dom.ownerDocument, MARKERS.inserted),
           {
             side: -1,
+            key: MARKER_KEYS.inserted,
             revert: (state: EditorState) =>
               deleteUserAuthoredNode(state, position),
             revertedMessage: MARKERS.inserted.revertedMessage,
           },
         ),
       );
-      return;
+      return !node.isTextblock;
     }
 
     const id = node.attrs.id;
@@ -227,6 +238,7 @@ function createDiffDecorations(
           (view) => createClauseMarker(view.dom.ownerDocument, MARKERS.modified),
           {
             side: -1,
+            key: MARKER_KEYS.modified,
             revert: (state: EditorState) =>
               restoreGeneratedNode(state, position, generatedNode),
             revertedMessage: MARKERS.modified.revertedMessage,
@@ -234,6 +246,8 @@ function createDiffDecorations(
         ),
       );
     }
+    // A paragraph's or heading's inline content holds no clauses.
+    return !node.isTextblock;
   });
 
   return DecorationSet.create(doc, decorations);
