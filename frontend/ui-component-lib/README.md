@@ -286,6 +286,8 @@ installed. Initialise only `SortableTable` from MoJ’s per-component bundle
 | `workFilter` | object | no | Overrides for details summary, form action, location items |
 | `sections` | `MyWorkTab[]` | no | Tab/table definitions; defaults to ExUI-shaped empty/sample sections |
 
+A body cell can carry an `href`. The template then renders its text as a `govuk-link` (escaped, in Nunjucks) before passing the row to `govukTable`, so a case name can open its case details page as it does in ExUI. The demo links every My work and All work case name this way.
+
 ![My work with work filter details](docs/screenshots/my-work-filter.png)
 
 ## All work

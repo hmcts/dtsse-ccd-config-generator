@@ -39,6 +39,20 @@
 
   {% set tabItems = [] %}
   {% for section in params.sections %}
+    {# A cell with an href links its text, for example a case name to its case details page. #}
+    {% set tableRows = [] %}
+    {% for row in section.table.rows %}
+      {% set tableRow = [] %}
+      {% for cell in row %}
+        {% if cell.href %}
+          {% set cellHtml %}<a class="govuk-link" href="{{ cell.href }}">{{ cell.text }}</a>{% endset %}
+          {% set tableRow = tableRow.concat([{ html: cellHtml, attributes: cell.attributes }]) %}
+        {% else %}
+          {% set tableRow = tableRow.concat([{ text: cell.text, attributes: cell.attributes }]) %}
+        {% endif %}
+      {% endfor %}
+      {% set tableRows = tableRows.concat([tableRow]) %}
+    {% endfor %}
     {% set tableHtml %}
       {# Visible without JS so each table has a heading; hidden when tabs JS runs. #}
       <h2 class="govuk-heading-l hmcts-ui-my-work__section-heading">{{ section.label }}</h2>
@@ -50,7 +64,7 @@
         captionClasses: "govuk-visually-hidden",
         attributes: section.table.attributes,
         head: section.table.head,
-        rows: section.table.rows
+        rows: tableRows
       }) }}
       {% if section.table.rows.length == 0 and section.table.emptyMessage %}
         <p class="govuk-body hmcts-ui-my-work__empty">{{ section.table.emptyMessage }}</p>

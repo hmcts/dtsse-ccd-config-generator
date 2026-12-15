@@ -1,5 +1,41 @@
 /** Demo-only sample rows/options — not part of package defaults. */
 
+import { DEFAULT_MY_WORK_SECTIONS } from '../dist/my-work/defaults.js';
+
+/*
+ * As in ExUI, a task's case name opens the case. The demo cases are the Case list's
+ * sample references; every one opens the demo case details page.
+ */
+export const DEMO_CASE_REFERENCES = [
+  '1662-0175-4350-0259',
+  '1662-0175-4350-0260',
+  '1662-0175-4350-0261'
+];
+
+/** A table cell that links a case name to its case details page, sorted by the name. */
+function caseNameCell(cell, caseReference) {
+  return {
+    ...cell,
+    href: `/cases/case-details/${caseReference}`,
+    attributes: { 'data-sort-value': cell.text, ...cell.attributes }
+  };
+}
+
+function withCaseLinks(sections) {
+  return sections.map((section) => ({
+    ...section,
+    table: {
+      ...section.table,
+      rows: section.table.rows.map(([first, ...rest], index) => [
+        caseNameCell(first, DEMO_CASE_REFERENCES[index % DEMO_CASE_REFERENCES.length]),
+        ...rest
+      ])
+    }
+  }));
+}
+
+export const DEMO_MY_WORK_SECTIONS = withCaseLinks(DEFAULT_MY_WORK_SECTIONS);
+
 export const DEMO_WORK_FILTER_LOCATIONS = [
   { value: '', text: 'All locations', selected: true },
   { value: 'london', text: 'London' },
@@ -7,7 +43,7 @@ export const DEMO_WORK_FILTER_LOCATIONS = [
   { value: 'birmingham', text: 'Birmingham' }
 ];
 
-export const DEMO_ALL_WORK_SECTIONS = [
+const ALL_WORK_SECTIONS = [
   {
     id: 'all-tasks',
     label: 'Tasks',
@@ -80,6 +116,8 @@ export const DEMO_ALL_WORK_SECTIONS = [
     }
   }
 ];
+
+export const DEMO_ALL_WORK_SECTIONS = withCaseLinks(ALL_WORK_SECTIONS);
 
 /*
  * Case details: a PCS possession claim as Manage Cases shows it to the claimant's

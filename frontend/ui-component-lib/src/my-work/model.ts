@@ -26,7 +26,8 @@ function cloneSections(sections: MyWorkTab[]): MyWorkTab[] {
       rows: section.table.rows.map((row) =>
         row.map((cell) => ({
           text: cell.text,
-          ...(cell.attributes ? { attributes: { ...cell.attributes } } : {})
+          ...(cell.attributes ? { attributes: { ...cell.attributes } } : {}),
+          ...(cell.href ? { href: cell.href } : {})
         }))
       ),
       ...(section.table.emptyMessage

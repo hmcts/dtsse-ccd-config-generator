@@ -37,6 +37,7 @@ import {
 import {
   DEMO_ALL_WORK_SECTIONS,
   DEMO_CASE_DETAILS,
+  DEMO_MY_WORK_SECTIONS,
   DEMO_WORK_FILTER_LOCATIONS
 } from './sample-data.mjs';
 
@@ -183,6 +184,7 @@ for (const route of SHELL_ROUTES) {
       response.render('my-work.njk', pageLocals(route.path, {
         pageTitle: route.pageTitle,
         myWorkModel: buildMyWorkModel({
+          sections: DEMO_MY_WORK_SECTIONS,
           workFilter: { locationItems: DEMO_WORK_FILTER_LOCATIONS }
         })
       }));
