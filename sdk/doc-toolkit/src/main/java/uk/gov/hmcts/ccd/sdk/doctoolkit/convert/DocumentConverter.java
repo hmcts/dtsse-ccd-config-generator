@@ -16,8 +16,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import org.apache.pdfbox.pdmodel.PDDocument;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PdfStandard;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PrintColour;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PrintOptions;
@@ -36,7 +34,6 @@ import uk.gov.hmcts.ccd.sdk.doctoolkit.docmosis.DocmosisRenderService;
  * holds no state between calls.
  */
 public final class DocumentConverter {
-  private static final Logger log = LoggerFactory.getLogger(DocumentConverter.class);
   private static final Set<String> UNTYPED =
       Set.of("", "application/octet-stream", "binary/octet-stream");
 

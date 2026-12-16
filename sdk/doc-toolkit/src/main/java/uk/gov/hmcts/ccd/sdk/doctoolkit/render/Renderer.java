@@ -30,6 +30,7 @@ import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.ConvertedPdf;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.DocumentConverter;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.HtmlToPdf;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.PrintPart;
+import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.SupportedMediaTypes;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.pdf.AssemblyContent;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.pdf.AssemblyRequest;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.pdf.AssemblyResult;
@@ -46,7 +47,7 @@ import uk.gov.hmcts.ccd.sdk.doctoolkit.pdf.PdfSource;
  */
 public final class Renderer {
   private static final Logger log = LoggerFactory.getLogger(Renderer.class);
-  private static final String PDF = "application/pdf";
+  private static final String PDF = SupportedMediaTypes.PDF;
 
   /** The largest source fetched from CDAM. */
   static final long MAX_SOURCE_BYTES = 300L * 1024 * 1024;
