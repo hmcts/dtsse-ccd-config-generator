@@ -2,6 +2,7 @@ package uk.gov.hmcts.ccd.sdk.taskmanagement;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -47,23 +48,37 @@ public class TaskOutboxRepository {
     }
   }
 
-  public List<TaskOutboxRecord> findPending(int limit, int maxAttempts) {
+  /**
+   * Claims up to {@code limit} due records, oldest first, and marks them {@code PROCESSING} until the processing
+   * timeout. The claim is one statement: rows another poller is claiming at the same moment are skipped rather
+   * than waited for, so concurrent pollers on other replicas each get a different batch. A claimed record that
+   * is neither processed nor failed within the timeout becomes due again.
+   */
+  public List<TaskOutboxRecord> claimPending(int limit, int maxAttempts) {
     LocalDateTime now = LocalDateTime.now();
-    return jdbc.query(
+    // The status filter compares the enum with literals (not status::text) so a partial index on unprocessed
+    // rows can serve it.
+    List<TaskOutboxRecord> claimed = jdbc.query(
         """
-            select id, payload::text, requested_action, attempt_count
-            from ccd.task_outbox
-            where status::text in (:newStatus, :failedStatus, :processingStatus)
-             and (next_attempt_at is null or next_attempt_at <= :now)
-             and (:maxAttempts = 0 or attempt_count < :maxAttempts)
-            order by id
-            limit :limit
+            with due as (
+              select id
+              from ccd.task_outbox
+              where status in ('NEW', 'FAILED', 'PROCESSING')
+               and (next_attempt_at is null or next_attempt_at <= :now)
+               and (:maxAttempts = 0 or attempt_count < :maxAttempts)
+              order by id
+              limit :limit
+              for update skip locked
+            )
+            update ccd.task_outbox t
+            set status = 'PROCESSING', updated = :now, next_attempt_at = :processingUntil
+            from due
+            where t.id = due.id
+            returning t.id, t.payload::text as payload, t.requested_action, t.attempt_count
             """,
         Map.of(
-            "newStatus", TaskOutboxStatus.NEW.name(),
-            "failedStatus", TaskOutboxStatus.FAILED.name(),
-            "processingStatus", TaskOutboxStatus.PROCESSING.name(),
             "now", now,
+            "processingUntil", now.plus(processingTimeout),
             "limit", limit,
             "maxAttempts", maxAttempts
         ),
@@ -74,31 +89,10 @@ public class TaskOutboxRepository {
             rs.getInt("attempt_count")
         )
     );
-  }
-
-  public boolean markProcessing(long id) {
-    LocalDateTime now = LocalDateTime.now();
-    LocalDateTime nextAttemptAt = now.plus(processingTimeout);
-    int updated = jdbc.update(
-        """
-            update ccd.task_outbox
-            set status = cast(:status as ccd.task_outbox_status), updated = :updated, next_attempt_at = :nextAttemptAt
-            where id = :id
-             and status::text in (:newStatus, :failedStatus, :processingStatus)
-             and (next_attempt_at is null or next_attempt_at <= :now)
-            """,
-        Map.of(
-            "id", id,
-            "status", TaskOutboxStatus.PROCESSING.name(),
-            "newStatus", TaskOutboxStatus.NEW.name(),
-            "failedStatus", TaskOutboxStatus.FAILED.name(),
-            "processingStatus", TaskOutboxStatus.PROCESSING.name(),
-            "updated", now,
-            "nextAttemptAt", nextAttemptAt,
-            "now", now
-        )
-    );
-    return updated == 1;
+    // update ... returning does not keep the order of the claimed rows.
+    return claimed.stream()
+        .sorted(Comparator.comparingLong(TaskOutboxRecord::id))
+        .toList();
   }
 
   @Transactional

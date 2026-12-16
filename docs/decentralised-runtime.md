@@ -325,6 +325,33 @@ The validator runs during application boot and fails the service fast if the top
 
 Messages that are late being published are reported by [queue monitoring](queue-monitoring.md).
 
+## Scheduled jobs and running several replicas
+
+Several SDK modules run work from Spring's `@Scheduled`:
+
+| Job | Module | Default schedule | Runs on |
+|---|---|---|---|
+| `TaskOutboxPoller` | `task-management` | every second | every replica; each claims a different batch |
+| `CcdCaseEventScheduler` | `ccd-servicebus-support` | every 10 seconds | every replica; each claims different cases |
+| `RetainAndDisposeTask` | `decentralised-runtime` | 02:00 daily | one replica at a time (advisory lock) |
+| `BankHolidaysRefresher` | `bank-holidays` | daily | every replica |
+
+All of them, and any `@Scheduled` methods of your own, share the application's one task scheduler. Spring Boot gives it **one thread** unless you configure more, so a job that runs for a long time delays every other job on that replica. For example, a retain and dispose run that makes thousands of CCD calls stops task outbox and Service Bus publishing on its replica until it finishes. If Task Management is slow, the outbox poller does the same to Service Bus publishing.
+
+Give the scheduler a thread for each SDK job you use, plus your own:
+
+```yaml
+spring:
+  task:
+    scheduling:
+      pool:
+        size: 4
+```
+
+With `spring.threads.virtual.enabled: true` Spring Boot schedules on virtual threads instead, and this limit does not apply.
+
+The task outbox and Service Bus publisher lock the rows they claim with `for update skip locked`, so adding replicas adds throughput. One replica's outbox throughput is roughly `task-management.outbox.poller.batch-size` (default 5) records per poll, plus the time Task Management takes to answer each one in turn. Raise the batch size if the outbox builds a backlog.
+
 ## External events
 
 An external event is one a bespoke frontend, such as a citizen or judicial journey, drives through CCD's API.

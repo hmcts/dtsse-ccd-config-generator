@@ -9,7 +9,6 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
 import uk.gov.hmcts.ccd.sdk.taskmanagement.model.TaskAction;
@@ -29,11 +28,6 @@ class TaskOutboxPollerTest {
       new ObjectMapper()
   );
 
-  @BeforeEach
-  void setUp() {
-    when(repository.markProcessing(1L)).thenReturn(true);
-  }
-
   @Test
   void marksInitiateProcessedWhenTaskManagementReturnsSuccessfulEmptyResponse() {
     TaskOutboxRecord record = new TaskOutboxRecord(
@@ -49,7 +43,7 @@ class TaskOutboxPollerTest {
         TaskAction.INITIATE.getId(),
         0
     );
-    when(repository.findPending(5, 0)).thenReturn(List.of(record));
+    when(repository.claimPending(5, 0)).thenReturn(List.of(record));
     when(taskManagementApiClient.createTask(any())).thenReturn(ResponseEntity.ok().build());
 
     poller.poll();
@@ -72,7 +66,7 @@ class TaskOutboxPollerTest {
         TaskAction.RECONFIGURE.getId(),
         0
     );
-    when(repository.findPending(5, 0)).thenReturn(List.of(record));
+    when(repository.claimPending(5, 0)).thenReturn(List.of(record));
     when(taskManagementApiClient.reconfigureTask(any())).thenReturn(ResponseEntity.noContent().build());
 
     poller.poll();
@@ -95,7 +89,7 @@ class TaskOutboxPollerTest {
         TaskAction.COMPLETE.getId(),
         0
     );
-    when(repository.findPending(5, 0)).thenReturn(List.of(record));
+    when(repository.claimPending(5, 0)).thenReturn(List.of(record));
     when(taskManagementApiClient.getTasks(eq("1234567890123456"), eq(List.of("registerNewCase"))))
         .thenReturn(ResponseEntity.ok(GetTasksResponse.builder().tasks(List.of()).build()));
 
@@ -119,7 +113,7 @@ class TaskOutboxPollerTest {
         TaskAction.COMPLETE.getId(),
         0
     );
-    when(repository.findPending(5, 0)).thenReturn(List.of(record));
+    when(repository.claimPending(5, 0)).thenReturn(List.of(record));
     when(taskManagementApiClient.getTasks(eq("1234567890123456"), eq(List.of("registerNewCase"))))
         .thenReturn(ResponseEntity.ok().build());
 
@@ -130,8 +124,7 @@ class TaskOutboxPollerTest {
   }
 
   private void verifyNoMoreInteractionsAfterProcessing() {
-    verify(repository).findPending(5, 0);
-    verify(repository).markProcessing(1L);
+    verify(repository).claimPending(5, 0);
     verifyNoMoreInteractions(repository);
   }
 }
