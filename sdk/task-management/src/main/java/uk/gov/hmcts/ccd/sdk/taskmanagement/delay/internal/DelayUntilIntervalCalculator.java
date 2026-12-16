@@ -20,8 +20,8 @@ class DelayUntilIntervalCalculator implements DelayUntilCalculator {
 
   @Override
   public boolean supports(DelayUntilRequest delayUntilRequest) {
-    return Optional.ofNullable(delayUntilRequest.getDelayUntilOrigin()).isPresent()
-        && Optional.ofNullable(delayUntilRequest.getDelayUntil()).isEmpty();
+    return delayUntilRequest.getDelayUntilOrigin() != null
+        && delayUntilRequest.getDelayUntil() == null;
   }
 
   @Override
@@ -78,7 +78,7 @@ class DelayUntilIntervalCalculator implements DelayUntilCalculator {
     LocalTime baseReferenceTime = referenceDate.toLocalTime();
     LocalDateTime dateTime = calculateDate.atTime(baseReferenceTime);
 
-    if (Optional.ofNullable(dateTypeTime).isPresent()) {
+    if (dateTypeTime != null) {
       dateTime = calculateDate.atTime(LocalTime.parse(dateTypeTime));
     }
     return dateTime;

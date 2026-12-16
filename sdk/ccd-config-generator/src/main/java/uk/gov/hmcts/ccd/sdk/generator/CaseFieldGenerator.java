@@ -6,7 +6,6 @@ import static uk.gov.hmcts.ccd.sdk.FieldUtils.isUnwrappedField;
 
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.google.common.base.Strings;
-import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import java.io.File;
@@ -33,10 +32,6 @@ import uk.gov.hmcts.ccd.sdk.type.FieldType;
 @Component
 class CaseFieldGenerator<T, S, R extends HasRole> implements ConfigGenerator<T, S, R> {
 
-  // The field type set from code always takes precedence,
-  // so eg. if a field changes type it gets updated.
-  private static final ImmutableSet<String> OVERWRITES_FIELDS = ImmutableSet.of();
-
   @Override
   public void write(
       File outputFolder, ResolvedCCDConfig<T, S, R> config) {
@@ -53,7 +48,7 @@ class CaseFieldGenerator<T, S, R extends HasRole> implements ConfigGenerator<T, 
     fields.addAll(explicitFields);
 
     Path path = Paths.get(outputFolder.getPath(), "CaseField.json");
-    JsonUtils.mergeInto(path, fields, new JsonUtils.OverwriteSpecific(OVERWRITES_FIELDS), "ID");
+    JsonUtils.mergeInto(path, fields, new JsonUtils.AddMissing(), "ID");
   }
 
   public static List<Map<String, Object>> toComplex(Class dataClass, String caseTypeId) {

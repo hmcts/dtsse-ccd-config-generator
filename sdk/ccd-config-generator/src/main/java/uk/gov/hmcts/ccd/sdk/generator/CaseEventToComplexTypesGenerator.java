@@ -34,7 +34,7 @@ class CaseEventToComplexTypesGenerator<T, S, R extends HasRole> implements
       ImmutableListMultimap<String, Map<String, Object>> entriesByCaseField = Multimaps
           .index(entries, x -> x.get("CaseFieldID").toString());
 
-      if (entriesByCaseField.size() > 0) {
+      if (!entriesByCaseField.isEmpty()) {
         File folder = GeneratorUtils.ensureDirectory(root, "CaseEventToComplexTypes", event.getId());
         for (String fieldID : entriesByCaseField.keySet()) {
           Path output = Paths.get(folder.getPath(), fieldID + ".json");
@@ -114,15 +114,13 @@ class CaseEventToComplexTypesGenerator<T, S, R extends HasRole> implements
           // Only an explicit publish(...) or publishAs(...) is written: the event-level
           // publishToCamunda() cascade applies to CaseEventToFields, not to complex-type members.
           if (null != field.getPublish()) {
-            data.put("Publish", field.getPublish() ? "Y" : "N");
+            data.put("Publish", JsonUtils.yn(field.getPublish()));
           }
           if (null != field.getPublishAs()) {
             data.put("PublishAs", field.getPublishAs());
           }
         }
-        if (null != complex.getComplexFields()) {
-          expand(complex.getComplexFields(), entries, eventId, rfn, locator);
-        }
+        expand(complex.getComplexFields(), entries, eventId, rfn, locator);
       }
     }
   }

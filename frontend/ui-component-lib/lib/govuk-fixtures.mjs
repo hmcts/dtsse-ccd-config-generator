@@ -144,8 +144,11 @@ export async function loadVisibleFixtures() {
     let data;
     try {
       data = JSON.parse(await readFile(fixturesPath, 'utf8'));
-    } catch {
-      continue;
+    } catch (error) {
+      if (error?.code === 'ENOENT') {
+        continue;
+      }
+      throw error;
     }
 
     const fixtures = (data.fixtures || []).filter((fixture) => !fixture.hidden);

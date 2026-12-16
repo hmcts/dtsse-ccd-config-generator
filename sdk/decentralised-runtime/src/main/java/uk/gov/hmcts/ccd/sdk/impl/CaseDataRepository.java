@@ -122,7 +122,6 @@ class CaseDataRepository {
         ));
   }
 
-  @SneakyThrows
   long upsertCase(DecentralisedCaseEvent event, Optional<JsonNode> dataUpdate) {
     return upsert(event, dataUpdate).id();
   }

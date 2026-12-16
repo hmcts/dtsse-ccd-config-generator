@@ -2,10 +2,8 @@ package uk.gov.hmcts.ccd.sdk.doctoolkit.pdf;
 
 import java.io.IOException;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -21,8 +19,6 @@ final class TocRenderer {
   private static final int DATE_XX_OFFSET = 460;
   private static final int PAGE_XX_OFFSET = 545;
   private static final int FOLDER_FONT_SIZE = 13;
-  private static final DateTimeFormatter DATE_FORMAT =
-      DateTimeFormatter.ofPattern("d MMM yyyy", Locale.UK);
 
   private final PDDocument document;
   private final PdfFonts fonts;
@@ -45,9 +41,7 @@ final class TocRenderer {
       PdfUtility.addText(document, getPage(), description, 50, 80, fonts.regular(), 12,
           SPACE_PER_LINE);
     }
-    int descriptionLines =
-        PdfUtility.splitString(description, SPACE_PER_LINE, fonts.regular(), 12).length;
-    int indexVerticalOffset = Math.max(descriptionLines * 20 + 70, 90);
+    int indexVerticalOffset = indexVerticalOffset(description, fonts);
     PdfUtility.addCenterText(document, getPage(), INDEX_PAGE, indexVerticalOffset,
         fonts.bold(), 14);
 
@@ -69,7 +63,7 @@ final class TocRenderer {
     PdfUtility.addLink(document, getPage(), destination, title, TITLE_XX_OFFSET, yyOffset,
         fonts.regular(), 12, SPACE_PER_TITLE_LINE, noOfLines);
     if (date.isPresent()) {
-      PdfUtility.addText(document, getPage(), DATE_FORMAT.format(date.get()), DATE_XX_OFFSET,
+      PdfUtility.addText(document, getPage(), PdfUtility.DATE_FORMAT.format(date.get()), DATE_XX_OFFSET,
           yyOffset - 3, fonts.regular(), 12, SPACE_PER_LINE);
     }
     PdfUtility.addText(document, getPage(), String.valueOf(pageIndex + 1), PAGE_XX_OFFSET,
@@ -150,11 +144,15 @@ final class TocRenderer {
   }
 
   private static int initialLines(String description, PdfFonts fonts) {
-    int descriptionLines =
-        PdfUtility.splitString(description, SPACE_PER_LINE, fonts.regular(), 12).length;
-    int indexVerticalOffset = Math.max(descriptionLines * 20 + 70, 90);
+    int indexVerticalOffset = indexVerticalOffset(description, fonts);
     int headerVerticalOffset = indexVerticalOffset + 30;
     return (int) ((headerVerticalOffset - TOP_MARGIN_OFFSET) / 20) + 2;
+  }
+
+  private static int indexVerticalOffset(String description, PdfFonts fonts) {
+    int descriptionLines =
+        PdfUtility.splitString(description, SPACE_PER_LINE, fonts.regular(), 12).length;
+    return Math.max(descriptionLines * 20 + 70, 90);
   }
 
   private void addSpaceAfterFolder() {

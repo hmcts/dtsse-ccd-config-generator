@@ -8,7 +8,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 import java.util.Map;
-import lombok.SneakyThrows;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.CaseCategory;
@@ -18,7 +17,6 @@ import uk.gov.hmcts.ccd.sdk.generator.JsonUtils.AddMissing;
 @Component
 public class CategoriesGenerator<T, S, R extends HasRole> implements ConfigGenerator<T, S, R> {
 
-  @SneakyThrows
   public void write(final File outputFolder, ResolvedCCDConfig<T, S, R> config) {
     final Path path = Paths.get(outputFolder.getPath(), "Categories.json");
 
@@ -28,7 +26,6 @@ public class CategoriesGenerator<T, S, R extends HasRole> implements ConfigGener
     mergeInto(path, rows, new AddMissing(), "CategoryID");
   }
 
-  @SneakyThrows
   private static Map<String, Object> toJson(String caseType, CaseCategory categories) {
     Map<String, Object> field = JsonUtils.caseRow(caseType, "01/10/2022");
     field.put("CategoryID", categories.getCategoryID());

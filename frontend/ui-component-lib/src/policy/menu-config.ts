@@ -38,7 +38,7 @@ export function mergeMenuConfigs(
 
   for (const [rolePattern, overlayItems] of Object.entries(overlayConfig)) {
     if (!mergedConfig[rolePattern]) {
-      mergedConfig[rolePattern] = overlayItems.map((item) => ({ ...item }));
+      mergedConfig[rolePattern] = overlayItems.map(cloneMenuItem);
       continue;
     }
 
@@ -51,7 +51,7 @@ export function mergeMenuConfigs(
       );
 
       if (!baseItem) {
-        existingItems.push({ ...overlayItem });
+        existingItems.push(cloneMenuItem(overlayItem));
         continue;
       }
 
