@@ -137,8 +137,8 @@ class MessagePublisher implements InitializingBean {
     messageInformation.setPreviousStateId(oldState);
     messageInformation.setNewStateId(caseDetails.getState());
 
-    var ccdDetails = mapper.readValue(
-        mapper.writeValueAsString(caseDetails),
+    var ccdDetails = mapper.convertValue(
+        caseDetails,
         uk.gov.hmcts.ccd.domain.model.definition.CaseDetails.class
     );
     AdditionalMessageInformation additionalMessageInformation = new AdditionalMessageInformation();
