@@ -42,12 +42,12 @@
       "enabled": false
     },
     {
-      "description": "Gradle 9 is a manual upgrade (#705 was closed, #711). Keep wrappers still on 8.x on the 8.x line so Renovate stops listing Gradle 9 under 'PR Closed (Blocked)' on the dependency dashboard, while 8.x patch updates continue. Wrappers already on 9.x are not matched. Replaces a rule that matched the package name 'gradle-wrapper', which is the manager's name, not the package's, so it matched nothing.",
+      "description": "Gradle 9 is a manual upgrade (#705 was closed, #711). Keep wrappers still on 8.x on the 8.x line so Renovate stops listing Gradle 9 under 'PR Closed (Blocked)' on the dependency dashboard, while 8.x patch updates continue. Wrappers already on 9.x are not matched. Replaces a rule that matched the package name 'gradle-wrapper', which is the manager's name, not the package's, so it matched nothing. The range is a regex: Renovate cannot parse '<N.0.0' under maven or gradle versioning, so the earlier '<N.0.0' form matched nothing.",
       "matchManagers": [
         "gradle-wrapper"
       ],
-      "matchCurrentVersion": "<9.0.0",
-      "allowedVersions": "<9.0.0"
+      "matchCurrentVersion": "/^[0-8]\\./",
+      "allowedVersions": "/^[0-8]\\./"
     },
     {
       "enabled": false,
@@ -63,20 +63,20 @@
       "allowedVersions": "/^\\d+\\.\\d+\\.\\d+$/"
     },
     {
-      "description": "core-case-data-store-client 6.x was closed unmerged (#956). Keep dependencies still on 5.x or earlier below 6.0.0 so Renovate stops listing it under 'PR Closed (Blocked)' on the dependency dashboard. Dependencies already on 6.x are not matched and keep their updates. Remove this rule to have Renovate propose 6.x again.",
+      "description": "core-case-data-store-client 6.x was closed unmerged (#956). Keep dependencies still on 5.x or earlier below 6.0.0 so Renovate stops listing it under 'PR Closed (Blocked)' on the dependency dashboard. Dependencies already on 6.x are not matched and keep their updates. Remove this rule to have Renovate propose 6.x again. The range is a regex: Renovate cannot parse '<N.0.0' under maven or gradle versioning, so the earlier '<N.0.0' form matched nothing.",
       "matchPackageNames": [
         "com.github.hmcts:core-case-data-store-client"
       ],
-      "matchCurrentVersion": "<6.0.0",
-      "allowedVersions": "<6.0.0"
+      "matchCurrentVersion": "/^[0-5]\\./",
+      "allowedVersions": "/^[0-5]\\./"
     },
     {
-      "description": "idam-java-client 4.x was closed unmerged (#942). Keep dependencies still on 3.x below 4.0.0 so Renovate stops listing it under 'PR Closed (Blocked)' on the dependency dashboard. Dependencies already on 4.x are not matched and keep their updates. Remove this rule to have Renovate propose 4.x again.",
+      "description": "idam-java-client 4.x was closed unmerged (#942). Keep dependencies still on 3.x below 4.0.0 so Renovate stops listing it under 'PR Closed (Blocked)' on the dependency dashboard. Dependencies already on 4.x are not matched and keep their updates. Remove this rule to have Renovate propose 4.x again. The range is a regex: Renovate cannot parse '<N.0.0' under maven or gradle versioning, so the earlier '<N.0.0' form matched nothing. allowedVersions also keeps the plain x.y.z filter from the rule above, which this rule's allowedVersions replaces.",
       "matchPackageNames": [
         "com.github.hmcts:idam-java-client"
       ],
-      "matchCurrentVersion": "<4.0.0",
-      "allowedVersions": "<4.0.0"
+      "matchCurrentVersion": "/^[0-3]\\./",
+      "allowedVersions": "/^[0-3]\\.\\d+\\.\\d+$/"
     }
   ]
 }
