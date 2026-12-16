@@ -9,6 +9,9 @@ on:
       - 'sdk/decentralised-runtime/src/main/resources/dataruntime-db/migration/**'
   merge_group:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
@@ -16,6 +19,7 @@ concurrency:
 jobs:
   chaos:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
