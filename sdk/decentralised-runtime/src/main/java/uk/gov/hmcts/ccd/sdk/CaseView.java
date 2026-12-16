@@ -5,6 +5,9 @@ import java.util.Set;
 /**
  * Provides case data to CCD when CCD loads cases.
  *
+ * <p>Implementations must not modify persistent state or trigger events. This applies both to standalone reads
+ * and to projections within an event submission.
+ *
  * <p>
  * Decentralised services typically implement the request-only overload and ignore the JSON blob,
  * while legacy services can override the request-plus-blob overload to continue working with the blob.
