@@ -7,6 +7,7 @@ import {
   DEFAULT_SEARCH_CASES_INTRO,
   DEFAULT_SERVICE_ITEMS
 } from './defaults.js';
+import { withSelectedItem } from '../choice-items.js';
 import type {
   SearchCasesContext,
   SearchCasesDateInputParams,
@@ -58,15 +59,7 @@ function buildServicesSelect(
     label: {
       text: 'Services'
     },
-    items: items.map((item) => {
-      const selected = value === undefined
-        ? Boolean(item.selected)
-        : item.value === value;
-
-      return selected
-        ? { value: item.value, text: item.text, selected: true }
-        : { value: item.value, text: item.text };
-    })
+    items: withSelectedItem(items, value)
   };
 }
 
