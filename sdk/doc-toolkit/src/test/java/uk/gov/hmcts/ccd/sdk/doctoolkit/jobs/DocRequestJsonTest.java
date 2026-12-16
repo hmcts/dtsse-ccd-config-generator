@@ -83,11 +83,19 @@ class DocRequestJsonTest {
             .title("Coversheet").unchanged().build())
         .document(PdfPart.builder(DocSource.cdam(CLAIM)).date(LocalDate.of(2026, 1, 2))
             .confidential().build())
+        .document(PdfPart.builder(DocSource.cdam(ORDER)).fitted().build())
         .watermark(Watermark.image(PNG))
         .print(PrintOptions.bulkPrint())
         .category("letters")
         .classification(Classification.RESTRICTED)
         .build();
+  }
+
+  @Test
+  void partThatIsNotFittedIsStoredAsBefore() {
+    // Requests stored before fitting existed keep their JSON, and so their fingerprints.
+    assertThat(DocRequestJson.write(everyBundleOption())).doesNotContain("fitted");
+    assertThat(DocRequestJson.write(everyLetterOption())).contains("\"fitted\":true");
   }
 
   @Test

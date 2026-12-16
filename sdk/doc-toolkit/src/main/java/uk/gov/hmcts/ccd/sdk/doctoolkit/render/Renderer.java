@@ -198,12 +198,16 @@ public final class Renderer {
         Path pdf = toPdf(part.source(), job);
         Path marked = PdfBundleAssembler.watermark(pdf,
             AssemblyMapping.watermark(request.watermark(), job).orElseThrow(), job);
-        return PrintPart.convert(new ConversionSource(marked, part.source().name(), PDF));
+        return printPart(part, new ConversionSource(marked, part.source().name(), PDF));
       }
-      return PrintPart.convert(prepare(part.source(), job));
+      return printPart(part, prepare(part.source(), job));
     } catch (DocumentFailure failure) {
       throw documentsFailed(request.fileName(), List.of(failure.reported(part, List.of())));
     }
+  }
+
+  private static PrintPart printPart(PdfPart part, ConversionSource source) {
+    return part.fitted() ? PrintPart.fit(source) : PrintPart.convert(source);
   }
 
   private Rendered print(String title, List<PrintPart> parts, PrintOptions options, Path job,

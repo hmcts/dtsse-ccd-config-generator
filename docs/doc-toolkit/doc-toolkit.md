@@ -93,7 +93,7 @@ PdfRequest.builder("CPC-01 1234")
 | `classification(...)` | `PUBLIC` |
 
 Top-level documents come before sections, and sections nest. `build()` rejects a request that
-would produce nothing, `unchanged()` parts anywhere but a printed plain join, and a printed plain
+would produce nothing, `unchanged()` or `fitted()` parts anywhere but a printed plain join, and a printed plain
 join with placeholders (a letter is sent complete or not at all) or the confidential marking (it
 prints each part as it is; a printed bundle carries the marking).
 
@@ -148,6 +148,46 @@ policy, with `isTransient()` true, so it can be tried again rather than publishe
 turned, even page counts, a 20 MiB limit and greyscale above 80% of it; change any of it with
 `toBuilder()`. A printed plain join prints each part on its own sheets, `unchanged()` parts as they
 are; a printed bundle is assembled, then printed whole.
+
+By default, printing renders each page to an image at a fixed resolution. A PDF part marked
+`fitted()` instead places each page inside the margins, centred and turned to portrait. Text
+and images remain PDF content. The toolkit draws printable annotations and form fields
+separately. Other file types follow the usual conversion path. A letter with fitted pages
+is not identified as PDF/X-1a.
+
+#### Printing evidence
+
+Fitting is opt-in. The fitter keeps the source page resources available to annotations
+that rely on them, and honours `NoRotate` so a stamp stays on the right row of a rotated
+statement. Both print paths regenerate missing text and choice field appearances when
+the field has no saved appearances. If the form requests a refresh, they refresh the form.
+
+Both paths reject printable annotations that still lack a usable appearance or placement
+with `INVALID_CONTENT`. Route those failures for manual review. Do not silently omit the
+document or retry it as an image. Pop-ups and zero-size signature widgets do not print.
+
+Fitting also rejects, with `INVALID_CONTENT`, content that bulk print left blank or garbled
+without an error in testing:
+
+- visible text, in a font that is not embedded, whose characters are outside the Latin set the
+  printer's substitute fonts carry, such as Welsh ŵ and ŷ, or any character of a CID font. Only
+  characters the page draws count; invisible text, such as a scan's OCR layer, does not;
+- a greyscale JPEG 2000 image with no colour space in its PDF dictionary, which printed squashed
+  beside a black slab;
+- a JPEG 2000 image with transparency inside it (`SMaskInData`), which printed blank, or with
+  more than 8 bits a component.
+
+Latin text in a font that is not embedded, such as Helvetica or Arial, ZapfDingbats, and
+Symbol still fit. Symbol's Greek letters and signs print blank, but rejecting the part would
+lose the whole of it. Colour JPEG 2000, and greyscale JPEG 2000 with its colour space given,
+printed correctly.
+
+**A successful conversion does not guarantee that the print copy preserves the evidence.**
+These checks cannot detect every rendering error, such as a stale appearance that disagrees
+with a field value. The PDF/X warning concerns conformance only. Before using fitting for
+evidence, compare the final assembled letter with the original using an independent renderer
+and the downstream print renderer. Include signatures, corrections, cancellation stamps,
+rotated pages and filled forms.
 
 ## Making a document now
 
