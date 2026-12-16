@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ResolvableType;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ClassUtils;
 import org.springframework.util.function.SingletonSupplier;
 import uk.gov.hmcts.ccd.decentralised.dto.DecentralisedCaseDetails;
@@ -58,11 +59,18 @@ class CaseProjectionService {
     this.bindings = SingletonSupplier.of(() -> buildBindings(caseViews, configRegistry.asMap()));
   }
 
+  /**
+   * Loads and projects in one transaction, so the case view's reads share the connection that the SDK's own reads,
+   * such as case event history, use. Without one, a view that holds a connection, as JPA does under open-in-view,
+   * borrows a second for each SDK read, and concurrent loads can exhaust the pool. Not read-only, as a view may write.
+   */
+  @Transactional
   DecentralisedCaseDetails load(long caseRef) {
     DecentralisedCaseDetails raw = caseDataRepository.getCase(caseRef);
     return applyProjection(raw);
   }
 
+  @Transactional
   List<DecentralisedCaseDetails> load(List<Long> caseRefs) {
     return caseDataRepository.getCases(caseRefs).stream()
         .map(this::applyProjection)
