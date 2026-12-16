@@ -124,7 +124,7 @@ class node_editor_client,node_editor_controller,node_editor_builder,node_editor_
 class node_tasks,node_task_outbox,node_holidays,node_developer,node_editor_user toneIndigo
 ```
 
-GitHub does not follow Mermaid `click` links, so the source for each part is listed here:
+Source for each part in the diagram is listed here:
 
 | Area | Part | Source |
 | --- | --- | --- |
