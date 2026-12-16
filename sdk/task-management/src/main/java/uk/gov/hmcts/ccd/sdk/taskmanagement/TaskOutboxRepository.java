@@ -53,16 +53,13 @@ public class TaskOutboxRepository {
         """
             select id, payload::text, requested_action, attempt_count
             from ccd.task_outbox
-            where status::text in (:newStatus, :failedStatus, :processingStatus)
+            where status in ('NEW', 'FAILED', 'PROCESSING')
              and (next_attempt_at is null or next_attempt_at <= :now)
              and (:maxAttempts = 0 or attempt_count < :maxAttempts)
             order by id
             limit :limit
             """,
         Map.of(
-            "newStatus", TaskOutboxStatus.NEW.name(),
-            "failedStatus", TaskOutboxStatus.FAILED.name(),
-            "processingStatus", TaskOutboxStatus.PROCESSING.name(),
             "now", now,
             "limit", limit,
             "maxAttempts", maxAttempts
@@ -84,15 +81,12 @@ public class TaskOutboxRepository {
             update ccd.task_outbox
             set status = cast(:status as ccd.task_outbox_status), updated = :updated, next_attempt_at = :nextAttemptAt
             where id = :id
-             and status::text in (:newStatus, :failedStatus, :processingStatus)
+             and status in ('NEW', 'FAILED', 'PROCESSING')
              and (next_attempt_at is null or next_attempt_at <= :now)
             """,
         Map.of(
             "id", id,
             "status", TaskOutboxStatus.PROCESSING.name(),
-            "newStatus", TaskOutboxStatus.NEW.name(),
-            "failedStatus", TaskOutboxStatus.FAILED.name(),
-            "processingStatus", TaskOutboxStatus.PROCESSING.name(),
             "updated", now,
             "nextAttemptAt", nextAttemptAt,
             "now", now

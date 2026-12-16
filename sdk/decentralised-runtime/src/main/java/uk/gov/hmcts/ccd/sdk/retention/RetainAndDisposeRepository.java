@@ -20,13 +20,13 @@ class RetainAndDisposeRepository {
     return db.sql("""
             select reference, jurisdiction, case_type_id, state
             from ccd.case_data
-            where reference in (:caseReferences)
+            where reference = any(:caseReferences)
               and case_type_id in (:caseTypeIds)
               and state <> :disposalState
               and resolved_ttl is null
             order by reference asc
             """)
-        .param("caseReferences", caseReferences)
+        .param("caseReferences", caseReferences.toArray(Long[]::new))
         .param("caseTypeIds", caseTypeIds)
         .param("disposalState", DISPOSAL_STATE_ID)
         .query(RetainAndDisposeCase.class)
@@ -71,7 +71,7 @@ class RetainAndDisposeRepository {
             with candidate_counts as (
               select case_type_id, state, count(*) as candidate_count
               from ccd.case_data
-              where reference in (:caseReferences)
+              where reference = any(:caseReferences)
                 and state <> :disposalState
                 and resolved_ttl is null
               group by case_type_id, state
@@ -88,7 +88,7 @@ class RetainAndDisposeRepository {
             group by candidates.case_type_id, candidates.state, candidates.candidate_count
             order by candidates.case_type_id asc, candidates.state asc
             """)
-        .param("caseReferences", caseReferences)
+        .param("caseReferences", caseReferences.toArray(Long[]::new))
         .param("disposalState", DISPOSAL_STATE_ID)
         .query(CandidatePopulation.class)
         .list();

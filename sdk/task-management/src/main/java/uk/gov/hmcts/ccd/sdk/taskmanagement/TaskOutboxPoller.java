@@ -69,7 +69,7 @@ public class TaskOutboxPoller {
 
         ResponseEntity<?> response = processor.process(record);
         statusCode = response != null ? response.getStatusCode().value() : 500;
-        log.info("Task outbox {} response body {}", record.id(), response != null ? response.getBody() : null);
+        log.debug("Task outbox {} response body {}", record.id(), response != null ? response.getBody() : null);
         if (isUnsuccessfulRequest(record, response)) {
           continue;
         }
@@ -119,7 +119,9 @@ public class TaskOutboxPoller {
 
   private ResponseEntity<?> createTask(TaskOutboxRecord record) throws IOException {
     TaskCreateRequest request = objectMapper.readValue(record.payload(), TaskCreateRequest.class);
-    log.warn("Task outbox {} sending payload {}", record.id(), objectMapper.writeValueAsString(request));
+    if (log.isDebugEnabled()) {
+      log.debug("Task outbox {} sending payload {}", record.id(), objectMapper.writeValueAsString(request));
+    }
     return taskManagementApiClient.createTask(request);
   }
 
