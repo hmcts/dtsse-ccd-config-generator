@@ -62,15 +62,16 @@ class CaseProjectionService {
   /**
    * Loads and projects in one transaction, so the case view's reads share the connection that the SDK's own reads,
    * such as case event history, use. Without one, a view that holds a connection, as JPA does under open-in-view,
-   * borrows a second for each SDK read, and concurrent loads can exhaust the pool. Not read-only, as a view may write.
+   * borrows a second for each SDK read, and concurrent loads can exhaust the pool.
+   * Standalone reads are read-only. Event submissions join the existing writable transaction.
    */
-  @Transactional
+  @Transactional(readOnly = true)
   DecentralisedCaseDetails load(long caseRef) {
     DecentralisedCaseDetails raw = caseDataRepository.getCase(caseRef);
     return applyProjection(raw);
   }
 
-  @Transactional
+  @Transactional(readOnly = true)
   List<DecentralisedCaseDetails> load(List<Long> caseRefs) {
     return caseDataRepository.getCases(caseRefs).stream()
         .map(this::applyProjection)

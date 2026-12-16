@@ -37,7 +37,7 @@ class CaseViewConnectionIntegrationTest {
   private CcdEventTestSupport<TestCase, TestState> events;
 
   @Test
-  void viewingACaseUsesOneConnection() {
+  void viewingACaseUsesOneReadOnlyConnection() {
     long reference = events.seed(TestState.Open, new TestCase("stored"));
 
     assertThat(events.view(reference).value()).isEqualTo("stored (read again)");
@@ -92,6 +92,7 @@ class CaseViewConnectionIntegrationTest {
     public TestCase getCase(CaseViewRequest<TestState> request, TestCase blobCase) {
       Connection held = DataSourceUtils.getConnection(dataSource);
       try {
+        assertThat(jdbc.queryForObject("show transaction_read_only", String.class)).isEqualTo("on");
         String value = jdbc.queryForObject("select data ->> 'value' from ccd.case_data where reference = ?",
             String.class, request.caseRef());
         return new TestCase(value + " (read again)");
