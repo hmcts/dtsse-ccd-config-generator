@@ -42,10 +42,12 @@
       "enabled": false
     },
     {
-      "matchPackageNames": [
+      "description": "Gradle 9 is a manual upgrade (#705 was closed, #711). Keep wrappers still on 8.x on the 8.x line so Renovate stops listing Gradle 9 under 'PR Closed (Blocked)' on the dependency dashboard, while 8.x patch updates continue. Wrappers already on 9.x are not matched. Replaces a rule that matched the package name 'gradle-wrapper', which is the manager's name, not the package's, so it matched nothing.",
+      "matchManagers": [
         "gradle-wrapper"
       ],
-      "enabled": false
+      "matchCurrentVersion": "<9.0.0",
+      "allowedVersions": "<9.0.0"
     },
     {
       "enabled": false,
@@ -59,6 +61,22 @@
         "com.github.hmcts:idam-java-client"
       ],
       "allowedVersions": "/^\\d+\\.\\d+\\.\\d+$/"
+    },
+    {
+      "description": "core-case-data-store-client 6.x was closed unmerged (#956). Keep dependencies still on 5.x or earlier below 6.0.0 so Renovate stops listing it under 'PR Closed (Blocked)' on the dependency dashboard. Dependencies already on 6.x are not matched and keep their updates. Remove this rule to have Renovate propose 6.x again.",
+      "matchPackageNames": [
+        "com.github.hmcts:core-case-data-store-client"
+      ],
+      "matchCurrentVersion": "<6.0.0",
+      "allowedVersions": "<6.0.0"
+    },
+    {
+      "description": "idam-java-client 4.x was closed unmerged (#942). Keep dependencies still on 3.x below 4.0.0 so Renovate stops listing it under 'PR Closed (Blocked)' on the dependency dashboard. Dependencies already on 4.x are not matched and keep their updates. Remove this rule to have Renovate propose 4.x again.",
+      "matchPackageNames": [
+        "com.github.hmcts:idam-java-client"
+      ],
+      "matchCurrentVersion": "<4.0.0",
+      "allowedVersions": "<4.0.0"
     }
   ]
 }
