@@ -1,4 +1,4 @@
-# Proposed API Spec: Task Termination (Cancel + Complete)
+# Task Management API: Task Termination (Cancel + Complete)
 
 ## Purpose
 Terminate tasks directly in Task Management without Camunda or DMN evaluation.
@@ -15,7 +15,7 @@ Payload fields use `snake_case`.
 ### Request
 ```json
 {
-  "action": "Cancel",
+  "action": "cancel",
   "task_ids": [
     "b49d2f4f-1d9e-4c2a-9f0a-8b0d9b2c90aa",
     "e99b6b54-2b51-4d7c-93c1-9c6c1b7f9014"
@@ -26,7 +26,7 @@ Payload fields use `snake_case`.
 ### Request Fields
 
 #### action
-Termination action. String. Allowed values: `Cancel`, `Complete`. Required.
+Termination action. String. Allowed values: `cancel`, `complete` (lowercase). Required.
 
 #### task_ids
 List of task IDs to terminate. Array of UUID strings. Required.
@@ -42,4 +42,5 @@ Values must be unique; an empty list returns `400 Bad Request`.
 
 ## Notes
 - Task Management does not evaluate rules; the service computes the task IDs to terminate.
+- The SDK's outbox poller finds those IDs with `GET /tasks?case_id=...&task_types=...` before calling this endpoint.
 - Cancellation groups (process category identifiers) are resolved in service code before calling this endpoint.

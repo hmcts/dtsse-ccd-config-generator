@@ -4,15 +4,21 @@
 
 # To run the sdk tests
 
-./gradlew -i e2e:check
+./gradlew :sdk:check
+
+One module at a time: `./gradlew :sdk:<module>:check`, e.g. `./gradlew :sdk:doc-toolkit:check`.
 
 # To run the e2e tests
+
+./gradlew -i e2e:check
+
+This runs the e2e app's unit tests and `e2e:cftlibTest`. To run only the cftlib tests:
 
 ./gradlew -i e2e:cftlibTest
 
 # Logging
 
-gradlew `e2e:cftlibtest` runs a `CallbackLoggingFilter` that captures every HTTP request/response hitting the embedded CCD stack (callbacks plus persistence endpoints) and writes JSON lines to `build/logs/http-traffic.log`. Use that file when you need to inspect payloads instead of relying on stdout.
+`e2e:cftlibTest` runs a `CallbackLoggingFilter` that captures every HTTP request/response hitting the embedded CCD stack (callbacks plus persistence endpoints) and writes JSON lines to `build/logs/http-traffic.log`. Use that file when you need to inspect payloads instead of relying on stdout.
 
 # Dirs
 

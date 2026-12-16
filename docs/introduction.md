@@ -75,3 +75,5 @@ See [Routing configuration](./routing-configuration.md) for full details, includ
 - [Concurrency considerations](./concurrency.md)
 - [Migrating existing services](./fdw-data-migration.md)
 - [Retain and dispose](./retain-and-dispose.md)
+- [Decentralisation for existing services](./decentralisation-for-existing-services.md)
+- [Elasticsearch indexing](./elasticsearch-indexing.md)
