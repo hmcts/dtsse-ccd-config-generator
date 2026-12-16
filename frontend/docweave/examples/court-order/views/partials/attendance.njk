@@ -1,11 +1,13 @@
+{% from "govuk/components/hint/macro.njk" import govukHint %}
 {% from "govuk/components/input/macro.njk" import govukInput %}
 {% from "govuk/components/radios/macro.njk" import govukRadios %}
 
 <div class="attendance-panel__intro">
   <h2 class="govuk-heading-m" id="attendance-heading">Attendance</h2>
-  <div id="attendance-hint" class="govuk-hint">
-    Choose attendance and optionally enter a representative's name.
-  </div>
+  {{ govukHint({
+    id: "attendance-hint",
+    text: "Choose attendance and optionally enter a representative's name."
+  }) }}
 </div>
 
 {% set parties = [
