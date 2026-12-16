@@ -39,11 +39,13 @@
     "build:lib": "rm -rf dist/lib dist/cjs dist/docweave.css && tsc -p tsconfig.lib.json && sass --load-path=node_modules src/editor.scss dist/docweave.css --no-source-map",
     "build:browser": "rm -rf dist/browser && esbuild src/index.ts --bundle --format=esm --target=es2022 --minify --outfile=dist/browser/docweave.js && sass --load-path=node_modules src/editor.scss dist/browser/docweave.css --no-source-map",
     "start": "NODE_ENV=production node dist/demo/court-order/server/server.js",
-    "lint": "oxlint --deny-warnings",
-    "lint:fix": "oxlint --fix --deny-warnings",
+    "lint": "oxlint --deny-warnings && npm run lint:css",
+    "lint:fix": "oxlint --fix --deny-warnings && npm run lint:css:fix",
     "test": "npm run build:lib && npm run test:built",
     "test:built": "npm run typecheck && npm run lint && tsx --test test/*.test.ts test/demo/*.test.ts && node test/package-smoke.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint:css": "stylelint \"src/**/*.{css,scss}\" \"examples/**/*.{css,scss}\"",
+    "lint:css:fix": "stylelint --fix \"src/**/*.{css,scss}\" \"examples/**/*.{css,scss}\""
   },
   "dependencies": {
     "prosemirror-commands": "1.7.2",
@@ -80,7 +82,11 @@
     "jsdom": "31.3.0",
     "nunjucks": "3.2.4",
     "oxlint": "^1.98.0",
+    "postcss-scss": "4.0.9",
     "sass-embedded": "1.109.0",
+    "stylelint": "16.26.1",
+    "stylelint-config-gds": "2.0.0",
+    "stylelint-order": "8.1.1",
     "supertest": "7.3.2",
     "tsx": "4.23.16",
     "typescript": "7.0.2",
@@ -89,5 +95,9 @@
   "allowScripts": {
     "esbuild@0.28.2": true,
     "fsevents@2.3.3": true
+  },
+  "overrides": {
+    "stylelint-config-standard": "36.0.0",
+    "stylelint-config-standard-scss": "13.0.0"
   }
 }

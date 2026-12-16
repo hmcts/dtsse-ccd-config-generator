@@ -103,6 +103,20 @@ npm install
 
 Update any human-facing version strings in package READMEs that mention the pin.
 
+Bring the CSS lint into step with the new release, because its code is the
+standard our CSS is written to:
+
+1. Diff `stylelint.config.js` at the new tag against the old one
+   (`https://github.com/alphagov/govuk-frontend/blob/vTARGET/stylelint.config.js`)
+   and copy the changes into `frontend/govuk-frontend-stylelint.mjs`, updating
+   the version in its header comment.
+2. Read the `stylelint`, `stylelint-config-gds`, `stylelint-order`,
+   `postcss-scss`, `stylelint-config-standard` and
+   `stylelint-config-standard-scss` versions from that tag's
+   `package-lock.json`. Pin the first four as exact devDependencies, and the
+   last two in `overrides`, in both packages.
+3. Run `npm run lint:css:fix` then `npm run lint` in each package.
+
 ### 3. Confirm install paths still match how we wire Nunjucks and Sass
 
 After install, verify these still resolve (names can move on major bumps):
