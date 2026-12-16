@@ -91,6 +91,17 @@ jobs:
     - name: Run ${{ matrix.name }}
       if: steps.changes.outputs.docs_only != 'true'
       run: ./gradlew ${{ matrix.tasks }} -i --stacktrace
+    - name: Upload test reports
+      # With -i the run log is too long to find a failing assertion in; the HTML reports show it directly.
+      if: failure() && steps.changes.outputs.docs_only != 'true'
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ matrix.name }}-test-reports
+        path: |
+          sdk/*/build/reports/tests/
+          test-projects/e2e/build/reports/tests/
+        if-no-files-found: ignore
+        retention-days: 7
     - name: Stage coverage data
       if: steps.changes.outputs.docs_only != 'true'
       run: |
@@ -174,6 +185,15 @@ jobs:
     - name: Run e2e checks
       if: steps.changes.outputs.docs_only != 'true'
       run: ./gradlew :e2e:check -x :e2e:test -i --stacktrace
+    - name: Upload test reports
+      # With -i the run log is too long to find a failing assertion in; the HTML reports show it directly.
+      if: failure() && steps.changes.outputs.docs_only != 'true'
+      uses: actions/upload-artifact@v7
+      with:
+        name: e2e-test-reports
+        path: test-projects/e2e/build/reports/tests/
+        if-no-files-found: ignore
+        retention-days: 7
     - name: Stage coverage data
       if: steps.changes.outputs.docs_only != 'true'
       run: |
