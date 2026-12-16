@@ -90,6 +90,50 @@ afterEach(() => {
 });
 
 describe("rich-text clipboard paste", () => {
+  it("never parses pasted HTML in the live document", async (t) => {
+    // In a browser, markup parsed into an element of the live document loads
+    // images, so an onerror handler in pasted HTML would run. jsdom loads no
+    // images, so check where the markup is parsed instead.
+    const { createDocEditor } = await import("../src/index.js");
+    const controller = createDocEditor({ mount: "#editor" });
+    t.after(() => controller.destroy());
+
+    const html = '<p>Order<img src="x" onerror="window.pwned = true"></p>';
+    const liveParses: string[] = [];
+    const descriptor = Object.getOwnPropertyDescriptor(
+      dom.window.Element.prototype,
+      "innerHTML",
+    )!;
+    Object.defineProperty(dom.window.Element.prototype, "innerHTML", {
+      ...descriptor,
+      set(this: Element, value: string) {
+        if (this.ownerDocument === dom.window.document && value.includes("onerror")) {
+          liveParses.push(value);
+        }
+        descriptor.set!.call(this, value);
+      },
+    });
+    t.after(() =>
+      Object.defineProperty(dom.window.Element.prototype, "innerHTML", descriptor)
+    );
+
+    const paste = new dom.window.Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(paste, "clipboardData", {
+      value: {
+        getData: (type: string) =>
+          type === "text/html" ? html : type === "text/plain" ? "Order" : "",
+      },
+    });
+    dom.window.document.querySelector(".ProseMirror")!.dispatchEvent(paste);
+
+    assert.equal(paste.defaultPrevented, true);
+    assert.deepEqual(liveParses, []);
+    assert.match(
+      dom.window.document.querySelector(".ProseMirror")!.textContent ?? "",
+      /Order/,
+    );
+  });
+
   for (const fixture of fixtures) {
     for (const template of [false, true]) {
       it(

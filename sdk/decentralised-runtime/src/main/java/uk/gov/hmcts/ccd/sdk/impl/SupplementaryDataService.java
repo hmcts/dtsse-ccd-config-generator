@@ -43,11 +43,10 @@ class SupplementaryDataService {
           operationSet.forEach((key, value) -> {
             var path = key.split("\\.");
             log.info(
-                "Updating supplementary data for caseRef: {}, operationType: {}, path: {}, value: {}",
+                "Updating supplementary data for caseRef: {}, operationType: {}, path: {}",
                 caseRef,
                 operationType,
-                path,
-                value
+                key
             );
             var updatedValue = ndb.queryForObject(
                 """
