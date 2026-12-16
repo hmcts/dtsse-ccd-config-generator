@@ -55,7 +55,9 @@ SCSS: `examples/court-order/application.scss` uses `@use "govuk-frontend/dist/go
 | Fonts | Self-hosted GDS Transport in `ui-component-lib.css` with `font-display: fallback` | Keep self-hosting; do not hotlink fonts |
 | Demo CSS | `demo/application.scss` compiles `@use "govuk-frontend/dist/govuk/index"` via `sass-embedded` (`npm run build:demo-styles`) | Prefer Sass over linking release `govuk-frontend.min.css`; hosts may later import only the components they use |
 
-Footer meta links open in a new tab with `(opens in a new tab)` text and `rel="noreferrer noopener"` — preserve that when refactoring (`footer/defaults.ts`).
+Footer support links open in the **same tab**, as in the Design System footer (`footer/defaults.ts`). If a link ever has to open a new tab, follow the [links guidance](https://design-system.service.gov.uk/styles/links/#opening-links-in-a-new-tab): "(opens in new tab)" in the link text and `rel="noreferrer noopener"`.
+
+**Header and footer scope.** The Design System says the GOV.UK header (crown) must only be used on gov.uk, service.gov.uk and blog.gov.uk domains, and scopes the GOV.UK footer to services on the GOV.UK website. Manage Cases is not on GOV.UK, which is why the header has no crown. The [Generic header](https://design-system.service.gov.uk/components/generic-header/) (6.3.0) is the GDS route for services that are not on GOV.UK. Changing to it, or changing the footer, is a design decision: see Known gaps in `frontend/AGENTS.md`.
 
 ## Semantic HTML rules
 
@@ -65,6 +67,18 @@ Footer meta links open in a new tab with `(opens in a new tab)` text and `rel="n
 - Do not rely on CSS order to invent a reading order different from the DOM.
 
 ## CSS architecture
+
+### How GDS says to extend GOV.UK Frontend
+
+[Extending and modifying components](https://design-system.service.gov.uk/get-started/extending-and-modifying-components/) gives an order of preference. This repo follows it, minus the last step:
+
+1. **Override classes first:** spacing, width, typography, display (`govuk-!-margin-bottom-4`, `govuk-!-width-two-thirds`). They are the Design System's own API and carry `!important` *inside GOV.UK Frontend*. Using the classes is fine. Writing `!important` yourself is never allowed.
+2. **Your own prefix** for every new class, macro and Sass variable: `hmcts-` or a package prefix (`hmcts-xui-header`, `hmcts-ui-*`, `docweave-*`).
+3. **BEM modifiers with your prefix** for small variations (`hmcts-xui-header__logo--judicial`).
+4. **Do not overwrite GOV.UK selectors.** GDS warns this can break when you update. Where an override is unavoidable, it goes in `govuk-overrides`, scoped under an `hmcts-` or theme parent (`.hmcts-xui-header .govuk-service-navigation__container`), and is rechecked on every upgrade.
+5. **Forking** (copying a component and renaming its prefix) is the GDS last resort. It is **not allowed here**, because it breaks the contract. A need that only a fork can meet goes back to design as a requirement change.
+
+Recheck any modified component against WCAG 2.2 AA. Its accessibility is now ours.
 
 **Do**
 
@@ -94,6 +108,8 @@ Fixtures live under `node_modules/govuk-frontend/dist/govuk/components/<name>/fi
 For a full upgrade checklist (bump both packages, keep peer/dev pins aligned, and require **100% byte-for-byte** fixture parity via `test/govuk-parity.test.mjs`), follow [govuk-frontend-upgrade/SKILL.md](../govuk-frontend-upgrade/SKILL.md).
 
 ## Content design
+
+Full pattern and content rules: [patterns-and-content/SKILL.md](../patterns-and-content/SKILL.md).
 
 - User-facing strings in shared packages (footer links, skip link, open-in-new-window text) are product content — change only with content design review.
 - Follow [Writing for GOV.UK](https://www.gov.uk/guidance/content-design/writing-for-gov-uk) and Design System content guidance on component pages.

@@ -31,14 +31,14 @@ Prefer extending existing contract/a11y tests over new mock-heavy suites.
 ### Nunjucks / models (ui-component-lib)
 
 - Theme selection and nav filtering by role (`contract.test.mjs`).
-- Rendered markers: `govuk-header`, `govuk-service-navigation`, `govuk-phase-banner`, case-ref search (`govuk-input` / `govuk-button`), logout href, stylesheet hooks (mirrored in Gradle consumer script).
+- Rendered markers: no `govuk-header` crown, `govuk-service-navigation`, `govuk-phase-banner`, case-ref search (`govuk-input` / `govuk-button`), logout href, stylesheet hooks (mirrored in Gradle consumer script).
 - No declarative Shadow DOM on the production header (`shadowrootmode` must stay absent).
 - Footer output byte-identical to the official `govukFooter` macro, with the Design System support links (same tab).
 
 ### GOV.UK wrappers
 
 - Use [GOV.UK Frontend HTML fixtures](https://frontend.design-system.service.gov.uk/testing-your-html/) when claiming parity with official components.
-- For composed chrome, assert byte-identical HTML for each official macro’s params (header homepage, phase banner), not the full shell.
+- For composed chrome, assert byte-identical HTML for each official macro’s params (phase banner, footer), and assert the header has no crown, not the full shell.
 - When **upgrading** `govuk-frontend`, follow [govuk-frontend-upgrade/SKILL.md](../govuk-frontend-upgrade/SKILL.md): every visible fixture must stay byte-identical via `govuk-parity.test.mjs` — do not fuzzy-match or invent lookalike HTML to clear failures.
 
 ### Docweave editor
@@ -63,7 +63,16 @@ Record in the PR if a manual item was skipped and why.
 
 ## Browser and device compatibility
 
-Follow [browsers and devices](https://www.gov.uk/service-manual/technology/designing-for-different-browsers-and-devices) and [HMCTS frontend standards](https://hmcts.github.io/standards/practices/frontend.html) (latest Chrome, Edge, Firefox, Safari; responsive where the audience requires it).
+Follow [browsers and devices](https://www.gov.uk/service-manual/technology/designing-for-different-browsers-and-devices) and [HMCTS frontend standards](https://hmcts.github.io/standards/practices/frontend.html). From February 2026 the Service Manual list is the latest stable versions of:
+
+- iOS: Safari, Chrome, Edge
+- Android: Chrome, Samsung Internet, Firefox
+- Windows: Edge, Chrome, Firefox
+- macOS: Safari, Chrome, Firefox
+
+The bar is that users can reach and use every feature they need. Small visual differences are fine. Internal services may pick browsers from their own analytics. GOV.UK Frontend grades browsers A to C by `type="module"` support (grade X, including IE11, gets CSS but no JS), so a browser in grade X must still get a working HTML page.
+
+Assistive technology: test the Service Manual combinations in [accessibility-and-performance/SKILL.md](../accessibility-and-performance/SKILL.md#assistive-technology-the-service-manual-expects).
 
 Package-specific expectations by audience:
 
