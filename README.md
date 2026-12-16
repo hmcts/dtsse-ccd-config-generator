@@ -4,6 +4,7 @@ Write CCD configuration in Java.
 
 ### Table of contents
 * [Why](#why)
+* [Architecture overview](docs/architecture.md)
 * [Local development (this repository)](#local-development-this-repository)
 * [Installation](#installation)
   + [SDK libraries](#sdk-libraries)
@@ -40,6 +41,8 @@ Write CCD configuration in Java.
 * Less boilerplate code with inline event callbacks
 
 [Video guide](https://www.youtube.com/watch?v=sJfVXC6ihJU&list=PLrBWj5Zm4IGFwqewMqrMwQOkhMMDd5Tu4)
+
+For a map of the repository's main parts and how they relate, see the [architecture overview](docs/architecture.md).
 
 ## Local development (this repository)
 
