@@ -11,8 +11,6 @@ import java.util.Map;
 import lombok.Builder;
 import lombok.Value;
 import lombok.extern.jackson.Jacksonized;
-import uk.gov.hmcts.ccd.sdk.taskmanagement.model.TaskPermission;
-import uk.gov.hmcts.ccd.sdk.taskmanagement.model.TaskPermissionListDeserializer;
 
 @Value
 @Builder(toBuilder = true)

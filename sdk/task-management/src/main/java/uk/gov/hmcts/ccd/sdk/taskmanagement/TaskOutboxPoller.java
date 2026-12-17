@@ -69,7 +69,6 @@ public class TaskOutboxPoller {
 
         ResponseEntity<?> response = processor.process(record);
         statusCode = response != null ? response.getStatusCode().value() : 500;
-        log.debug("Task outbox {} response body {}", record.id(), response != null ? response.getBody() : null);
         if (isUnsuccessfulRequest(record, response)) {
           continue;
         }
@@ -77,13 +76,9 @@ public class TaskOutboxPoller {
         repository.markProcessed(record.id(), statusCode);
         log.info("Task outbox {} processed with status {}", record.id(), statusCode);
       } catch (FeignException ex) {
-        log.warn(
-            "Task outbox {} create failed with status {}: {}",
-            record.id(),
-            ex.status(),
-            ex.contentUTF8(),
-            ex
-        );
+        // The response body can echo the task, which carries party names, so it is kept on the
+        // outbox row by handleFailure rather than written to the log.
+        log.warn("Task outbox {} request failed with status {}", record.id(), ex.status());
         handleFailure(record, ex.status(), ex.contentUTF8());
       } catch (IOException ex) {
         log.error("Task outbox {} payload could not be parsed", record.id(), ex);
@@ -119,9 +114,6 @@ public class TaskOutboxPoller {
 
   private ResponseEntity<?> createTask(TaskOutboxRecord record) throws IOException {
     TaskCreateRequest request = objectMapper.readValue(record.payload(), TaskCreateRequest.class);
-    if (log.isDebugEnabled()) {
-      log.debug("Task outbox {} sending payload {}", record.id(), objectMapper.writeValueAsString(request));
-    }
     return taskManagementApiClient.createTask(request);
   }
 

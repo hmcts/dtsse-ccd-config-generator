@@ -48,9 +48,9 @@
 
 .demo-layout {
   display: grid;
+  align-items: start;
   grid-template-columns: minmax(20rem, 28rem) minmax(30rem, 1fr);
   gap: govuk-spacing(6);
-  align-items: start;
 }
 
 .demo-controls,
@@ -86,8 +86,8 @@
 
 .document-inspector pre {
   max-height: 30rem;
-  overflow: auto;
   padding: govuk-spacing(3);
+  overflow: auto;
   background: govuk-colour("black", $variant: "tint-95");
   font-size: 0.875rem;
 }

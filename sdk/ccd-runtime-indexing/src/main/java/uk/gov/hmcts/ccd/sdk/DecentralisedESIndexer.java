@@ -22,6 +22,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -53,6 +54,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Slf4j
 class DecentralisedESIndexer implements SmartLifecycle, DisposableBean {
   private static final String NOTIFICATION_CHANNEL = "ccd_es_queue_changed";
+  private static final String GLOBAL_SEARCH_INDEX = "global_search";
   private static final int NOTIFICATION_RECONNECT_DELAY_MS = 1000;
 
   enum BulkActionOutcome {
@@ -349,15 +351,15 @@ class DecentralisedESIndexer implements SmartLifecycle, DisposableBean {
           map.remove("last_state_modified_date");
           map.remove("last_modified");
           map.remove("created_date");
-          map.put("index_id", "global_search");
+          map.put("index_id", GLOBAL_SEARCH_INDEX);
 
           appendBulkIndex(
               operations,
-              "global_search",
+              GLOBAL_SEARCH_INDEX,
               docId,
               version,
               mapper.writeValueAsString(map));
-          operationMetadata.add(new IndexOperation(claim, eventId, "global_search"));
+          operationMetadata.add(new IndexOperation(claim, eventId, GLOBAL_SEARCH_INDEX));
         }
       }
 
@@ -455,7 +457,7 @@ class DecentralisedESIndexer implements SmartLifecycle, DisposableBean {
           .toList(), List.of(), false);
     }
 
-    var transientFailureClaims = new java.util.HashSet<IndexClaim>();
+    var transientFailureClaims = new HashSet<IndexClaim>();
     var successfulOperations = new ArrayList<SuccessfulIndexOperation>();
     var deadLetters = new ArrayList<DeadLetter>();
 
@@ -603,7 +605,7 @@ class DecentralisedESIndexer implements SmartLifecycle, DisposableBean {
     return error.reason() != null ? error.reason() : error.toString();
   }
 
-  public void filter(Map<String, Object> map, String... forKeys) {
+  private static void filter(Map<String, Object> map, String... forKeys) {
     if (null != map) {
       var keyset = Set.of(forKeys);
       map.keySet().removeIf(k -> !keyset.contains(k));

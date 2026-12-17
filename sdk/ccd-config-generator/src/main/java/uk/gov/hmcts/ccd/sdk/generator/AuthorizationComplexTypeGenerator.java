@@ -8,7 +8,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 import java.util.Map;
-import lombok.SneakyThrows;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.ComplexTypeAuthorisation;
@@ -20,7 +19,6 @@ import uk.gov.hmcts.ccd.sdk.generator.JsonUtils.AddMissing;
 public class AuthorizationComplexTypeGenerator<T, S, R extends HasRole>
     implements ConfigGenerator<T, S, R> {
 
-  @SneakyThrows
   public void write(final File outputFolder, ResolvedCCDConfig<T, S, R> config) {
     List<ComplexTypeAuthorisation<R>> grants = config.getComplexTypeAuthorisations();
     if (grants == null || grants.isEmpty()) {

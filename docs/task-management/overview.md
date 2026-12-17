@@ -4,6 +4,8 @@ API details live in:
 - [Task creation](api/task-creation.md)
 - [Task termination](api/task-termination.md)
 
+A worked example of the current flow: [registerNewCase as-is](as-is-example.md).
+
 ## As-Is Overview (Current WA Flow)
 
 This describes the current CCD → WA task creation path and the components involved.
@@ -46,7 +48,7 @@ sequenceDiagram
   WATMGT->>CFTDB: Persist task record
 ```
 
-## Proposed - API-First Tasks
+## API-First Tasks
 
 ### Goals
 - Task rules live in Java (testable code), not DMNs.

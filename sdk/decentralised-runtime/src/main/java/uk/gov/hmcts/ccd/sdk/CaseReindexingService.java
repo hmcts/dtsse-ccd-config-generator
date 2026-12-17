@@ -2,6 +2,7 @@ package uk.gov.hmcts.ccd.sdk;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -44,7 +45,7 @@ public class CaseReindexingService {
             from ccd.case_data
             where coalesce(last_modified, created_date) >= :since
             """,
-        java.util.Map.of("since", since),
+        Map.of("since", since),
         Long.class
     );
   }
@@ -63,7 +64,7 @@ public class CaseReindexingService {
             set case_revision = greatest(ccd.es_queue.case_revision, excluded.case_revision),
                 enqueued_at = least(ccd.es_queue.enqueued_at, excluded.enqueued_at)
             """,
-        java.util.Map.of(
+        Map.of(
             "since", since,
             "priority_offset_seconds", reindexQueuePriorityOffsetSeconds
         )

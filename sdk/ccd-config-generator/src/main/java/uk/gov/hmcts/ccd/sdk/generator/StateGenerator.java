@@ -16,7 +16,6 @@ import uk.gov.hmcts.ccd.sdk.api.HasRole;
 @Component
 class StateGenerator<T, S, R extends HasRole> implements ConfigGenerator<T, S, R> {
 
-  @SneakyThrows
   public void write(File root, ResolvedCCDConfig<T, S, R> config) {
     List<Map<String, Object>> result = Lists.newArrayList();
     int i = 1;

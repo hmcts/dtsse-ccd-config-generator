@@ -4,9 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.jms.JMSException;
+import jakarta.jms.Message;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -84,6 +88,60 @@ class CcdCaseEventPublisherIntegrationTest {
 
     assertThat(retry.sentIds()).containsExactly(a1, a2, a3);
     assertThat(publishedIds()).containsExactlyInAnyOrder(a1, a2, a3, b1, b2, c1);
+  }
+
+  @Test
+  void setsTheRoutingAndSessionPropertiesFromThePayload() {
+    seedCases(CASE_A);
+    long id = enqueue(CASE_A);
+    jdbc.update("""
+        update ccd.message_queue_candidates
+           set message_information = message_information
+               || jsonb_build_object('JurisdictionId', 'PCS', 'CaseTypeId', 'PCS_CASE', 'EventId', 'createClaim')
+         where id = ?
+        """, id);
+
+    var broker = new RecordingJmsTemplate(any -> false);
+    publisher(broker, 3).publishPendingCaseEvents();
+
+    // Subscriptions filter on these, and JMSXGroupID is the session id that keeps a case's events in order.
+    assertThat(broker.propertiesSent()).containsExactly(Map.of(
+        "jurisdiction_id", "PCS",
+        "case_type_id", "PCS_CASE",
+        "case_id", String.valueOf(CASE_A),
+        "JMSXGroupID", String.valueOf(CASE_A),
+        "event_id", "createClaim"));
+  }
+
+  @Test
+  void removesOnlyPublishedMessagesOlderThanTheRetentionPeriod() {
+    seedCases(CASE_A);
+    long old = enqueue(CASE_A);
+    long recent = enqueue(CASE_A);
+    jdbc.update("update ccd.message_queue_candidates set published = now() - interval '91 days' where id = ?", old);
+    jdbc.update("update ccd.message_queue_candidates set published = now() - interval '89 days' where id = ?",
+        recent);
+    long pending = enqueue(CASE_A);
+
+    publisher(new RecordingJmsTemplate(any -> false), 3).publishPendingCaseEvents();
+
+    assertThat(jdbc.queryForList("select id from ccd.message_queue_candidates", Long.class))
+        .containsExactlyInAnyOrder(recent, pending);
+  }
+
+  @Test
+  void keepsPublishedMessagesWhenRetentionIsOff() {
+    seedCases(CASE_A);
+    long old = enqueue(CASE_A);
+    jdbc.update("update ccd.message_queue_candidates set published = now() - interval '1000 days' where id = ?",
+        old);
+
+    var properties = properties(3);
+    properties.setPublishedRetentionDays(0);
+    new CcdCaseEventPublisher(repository, new RecordingJmsTemplate(any -> false), properties, transactionManager)
+        .publishPendingCaseEvents();
+
+    assertThat(jdbc.queryForList("select id from ccd.message_queue_candidates", Long.class)).containsExactly(old);
   }
 
   @Test
@@ -184,10 +242,14 @@ class CcdCaseEventPublisherIntegrationTest {
   }
 
   private CcdCaseEventPublisher publisher(JmsTemplate broker, int batchSize) {
+    return new CcdCaseEventPublisher(repository, broker, properties(batchSize), transactionManager);
+  }
+
+  private static CcdServiceBusProperties properties(int batchSize) {
     var properties = new CcdServiceBusProperties();
     properties.setDestination("ccd-case-events-test");
     properties.setBatchSize(batchSize);
-    return new CcdCaseEventPublisher(repository, broker, properties, transactionManager);
+    return properties;
   }
 
   private void seedCases(Long... references) {
@@ -236,6 +298,7 @@ class CcdCaseEventPublisherIntegrationTest {
     private final List<Send> sends = Collections.synchronizedList(new ArrayList<>());
     private final Set<Long> inFlight = ConcurrentHashMap.newKeySet();
     private final Set<Long> overlappingSends = ConcurrentHashMap.newKeySet();
+    private final List<Map<String, String>> propertiesSent = Collections.synchronizedList(new ArrayList<>());
 
     RecordingJmsTemplate(Predicate<Long> failing) {
       this.failing = failing;
@@ -244,7 +307,31 @@ class CcdCaseEventPublisherIntegrationTest {
     @Override
     public void convertAndSend(String destination, Object message, MessagePostProcessor postProcessor) {
       JsonNode payload = (JsonNode) message;
+      propertiesSent.add(stringPropertiesSetBy(postProcessor));
       send(payload.get("QueueId").asLong(), payload.get("CaseId").asLong());
+    }
+
+    List<Map<String, String>> propertiesSent() {
+      return propertiesSent;
+    }
+
+    /** Runs the publisher's post-processor on a message that records the string properties it is given. */
+    private static Map<String, String> stringPropertiesSetBy(MessagePostProcessor postProcessor) {
+      Map<String, String> set = new LinkedHashMap<>();
+      Message message = (Message) Proxy.newProxyInstance(Message.class.getClassLoader(),
+          new Class<?>[] {Message.class}, (proxy, method, args) -> {
+            if (method.getName().equals("setStringProperty")) {
+              set.put((String) args[0], (String) args[1]);
+              return null;
+            }
+            throw new UnsupportedOperationException(method.getName());
+          });
+      try {
+        postProcessor.postProcessMessage(message);
+      } catch (JMSException e) {
+        throw new IllegalStateException(e);
+      }
+      return set;
     }
 
     List<Long> sentIds() {

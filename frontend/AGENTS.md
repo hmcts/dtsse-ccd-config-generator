@@ -191,17 +191,20 @@ Before you finish, look at the change from each angle. Each has caught real defe
 From the repository root:
 
 ```bash
-./gradlew :ui-component-lib:check        # Oxlint + unit + contract + fixture parity + PCS consumer render
+./gradlew :ui-component-lib:check        # Oxlint + Stylelint + unit + contract + fixture parity + PCS consumer render
 ./gradlew :ui-component-lib:pcsConsumerRun   # optional: disposable PCS with the packed library
-./gradlew :docweave:check                # Docweave Oxlint + typecheck + tests
+./gradlew :docweave:check                # Docweave Oxlint + Stylelint + typecheck + tests
 
 cd frontend/ui-component-lib && npm ci   # first time / after dependency changes
 npm run dev                              # demo shell on :3001, watch + restart (preferred)
 npm start                                # one-shot build + serve
-npm run lint                             # per package (also frontend/docweave)
+npm run lint                             # Oxlint (JS/TS) then Stylelint (CSS/Sass), per package (also frontend/docweave)
+npm run lint:css:fix                     # Stylelint autofix (property order, colour and comment style)
 
 cd frontend/docweave && npm ci && npm run dev   # Docweave interactive demo
 ```
+
+**CSS linting follows govuk-frontend's own code.** Each package's `stylelint.config.mjs` builds on [`govuk-frontend-stylelint.mjs`](govuk-frontend-stylelint.mjs), a copy of the Stylelint config in the govuk-frontend release we peer on (`stylelint-config-gds`, `stylelint-order` property order, custom-property naming), with Stylelint and the config packages pinned to the versions in that release's `package-lock.json`. The shipped govuk-frontend code is the standard: when it and the published GDS guidance differ, follow the code. The only change is that plain `.css` files take the CSS variant of the GDS config, because govuk-frontend has no plain CSS. A rule is disabled only with a `stylelint-disable` comment that says why. The current ones cover ProseMirror's own class names and element-qualified selectors whose specificity is deliberate and tested.
 
 CI: `.github/workflows/ui-component-consumer-check.yml`, `.github/workflows/docweave-check.yml`. The CCD HTTP traffic log in the root guidance is no substitute for axe, keyboard or (citizen) no-JS checks.
 

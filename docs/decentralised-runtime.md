@@ -214,7 +214,7 @@ erDiagram
 
 ## Elasticsearch indexing
 
-The SDK maintains a queue of cases requiring Elasticsearch indexing in `ccd.es_queue`.
+The SDK maintains a queue of cases requiring Elasticsearch indexing in `ccd.es_queue`. See [Elasticsearch indexing](./elasticsearch-indexing.md) for details.
 
 - **Reindex helper:** `CaseReindexingService` (in `sdk/decentralised-runtime`) lets you count and enqueue cases modified since a given date. Autowire the bean and call `enqueueCasesModifiedSince(LocalDate)` to repopulate `ccd.es_queue` without bumping `case_revision`; the decentralised indexer uses `EXTERNAL_GTE` so same-revision rewrites are accepted while older revisions still conflict. A successful reindex automatically clears older `ccd.es_dead_letter_queue` rows for the same case reference and `index_id`.
 

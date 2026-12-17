@@ -129,9 +129,14 @@ export function uniquifyFixtureHtml(html, namespace) {
 
 /**
  * Load every non-hidden fixture from govuk-frontend.
+ *
+ * A component folder without a fixtures.json is skipped. Any other failure,
+ * such as an unreadable file or malformed JSON, throws, so the parity tests
+ * fail instead of silently testing fewer components.
  */
-export async function loadVisibleFixtures() {
-  const { componentsRoot } = resolveGovukPaths();
+export async function loadVisibleFixtures(
+  componentsRoot = resolveGovukPaths().componentsRoot
+) {
   const entries = await readdir(componentsRoot, { withFileTypes: true });
   const components = [];
 
@@ -141,11 +146,23 @@ export async function loadVisibleFixtures() {
     }
 
     const fixturesPath = path.join(componentsRoot, entry.name, 'fixtures.json');
+    let source;
+    try {
+      source = await readFile(fixturesPath, 'utf8');
+    } catch (error) {
+      if (error.code === 'ENOENT') {
+        continue;
+      }
+      throw error;
+    }
+
     let data;
     try {
-      data = JSON.parse(await readFile(fixturesPath, 'utf8'));
-    } catch {
-      continue;
+      data = JSON.parse(source);
+    } catch (error) {
+      throw new Error(`Malformed GOV.UK Frontend fixtures: ${fixturesPath}`, {
+        cause: error
+      });
     }
 
     const fixtures = (data.fixtures || []).filter((fixture) => !fixture.hidden);

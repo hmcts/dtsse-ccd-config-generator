@@ -6,6 +6,14 @@
   ],
   "packageRules": [
     {
+      "description": "frontend/docweave and frontend/ui-component-lib set min-release-age=7 in their .npmrc, so npm refuses any version published in the last 7 days. Without a matching age, Renovate proposes a release the day it comes out, npm cannot resolve it when Renovate updates the lockfile, and the update shows as Errored on the dependency dashboard (sass-embedded 2.x, #1519). Give npm updates the same 7-day minimum release age. internalChecksFilter strict stops Renovate creating a branch or PR until a release has passed it, and makes it fall back to the newest release that has. Keep this in step with min-release-age in both .npmrc files.",
+      "matchManagers": [
+        "npm"
+      ],
+      "minimumReleaseAge": "7 days",
+      "internalChecksFilter": "strict"
+    },
+    {
       "description": "Maven Central answers Mend-hosted Renovate with 429 Too Many Requests, so lookups for any artifact it serves fail and their updates stall. Look those artifacts up on Google's mirror of Maven Central instead. This replaces every registry Gradle declared for the dependency, so the HMCTS feed (the only other one this repo declares) is listed again.",
       "matchDatasources": [
         "maven"
@@ -77,6 +85,46 @@
       ],
       "matchCurrentVersion": "/^[0-3]\\./",
       "allowedVersions": "/^[0-3]\\.\\d+\\.\\d+$/"
+    },
+    {
+      "description": "The frontend packages (frontend/docweave, frontend/ui-component-lib) follow govuk-frontend v6.6.0, which lints with stylelint 16 and stylelint-config-gds 2.0.0. stylelint-config-gds 3 needs stylelint ^17.4.0 and is not compatible with stylelint 18 (#1510 and #1511 broke the frontend checks on master). stylelint-config-gds 2 needs stylelint ^16 and the overrides pin stylelint-config-standard 36 and stylelint-config-standard-scss 13, so all four stay on their current major until govuk-frontend moves. Remove this rule to have Renovate propose them again.",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchPackageNames": [
+        "stylelint"
+      ],
+      "allowedVersions": "<17.0.0"
+    },
+    {
+      "description": "The frontend packages (frontend/docweave, frontend/ui-component-lib) follow govuk-frontend v6.6.0, which lints with stylelint 16 and stylelint-config-gds 2.0.0. stylelint-config-gds 3 needs stylelint ^17.4.0 and is not compatible with stylelint 18 (#1510 and #1511 broke the frontend checks on master). stylelint-config-gds 2 needs stylelint ^16 and the overrides pin stylelint-config-standard 36 and stylelint-config-standard-scss 13, so all four stay on their current major until govuk-frontend moves. Remove this rule to have Renovate propose them again.",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchPackageNames": [
+        "stylelint-config-gds"
+      ],
+      "allowedVersions": "<3.0.0"
+    },
+    {
+      "description": "The frontend packages (frontend/docweave, frontend/ui-component-lib) follow govuk-frontend v6.6.0, which lints with stylelint 16 and stylelint-config-gds 2.0.0. stylelint-config-gds 3 needs stylelint ^17.4.0 and is not compatible with stylelint 18 (#1510 and #1511 broke the frontend checks on master). stylelint-config-gds 2 needs stylelint ^16 and the overrides pin stylelint-config-standard 36 and stylelint-config-standard-scss 13, so all four stay on their current major until govuk-frontend moves. Remove this rule to have Renovate propose them again.",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchPackageNames": [
+        "stylelint-config-standard"
+      ],
+      "allowedVersions": "<37.0.0"
+    },
+    {
+      "description": "The frontend packages (frontend/docweave, frontend/ui-component-lib) follow govuk-frontend v6.6.0, which lints with stylelint 16 and stylelint-config-gds 2.0.0. stylelint-config-gds 3 needs stylelint ^17.4.0 and is not compatible with stylelint 18 (#1510 and #1511 broke the frontend checks on master). stylelint-config-gds 2 needs stylelint ^16 and the overrides pin stylelint-config-standard 36 and stylelint-config-standard-scss 13, so all four stay on their current major until govuk-frontend moves. Remove this rule to have Renovate propose them again.",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchPackageNames": [
+        "stylelint-config-standard-scss"
+      ],
+      "allowedVersions": "<14.0.0"
     }
   ]
 }

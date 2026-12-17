@@ -573,10 +573,13 @@ public class JsonCallbackBridge {
   }
 
   private Optional<URI> absoluteUri(String value) {
+    if (value == null) {
+      return Optional.empty();
+    }
     try {
       URI uri = new URI(value);
       return uri.isAbsolute() ? Optional.of(uri) : Optional.empty();
-    } catch (URISyntaxException | NullPointerException e) {
+    } catch (URISyntaxException e) {
       return Optional.empty();
     }
   }

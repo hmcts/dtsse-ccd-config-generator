@@ -15,6 +15,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.GradleException;
 import org.gradle.api.Project;
@@ -22,6 +23,7 @@ import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.file.FileTree;
 import org.gradle.api.file.RegularFileProperty;
+import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputFiles;
@@ -63,6 +65,8 @@ public abstract class JacksonCompatibilityCheck extends DefaultTask {
       "(\"(?:\\\\.|[^\"\\\\])*+\"|'(?:\\\\.|[^'\\\\])*+')|(#[^\\r\\n]*)");
   private static final Pattern YAML_MAPPING = Pattern.compile(
       "^([ \\t]*)([^\\s#'\"\\-&*!|>\\[{][^:]*?|'[^']*'|\"[^\"]*\")[ \\t]*:(?=[ \\t]|$)([^\\r\\n]*)$");
+  private static final Pattern STOP_BUBBLING =
+      Pattern.compile("(?m)^\\s*config\\.stopBubbling\\s*=\\s*true\\s*$");
   private static final String LOMBOK_KEY = "lombok.jacksonized.jacksonVersion";
 
   public JacksonCompatibilityCheck() {
@@ -81,7 +85,7 @@ public abstract class JacksonCompatibilityCheck extends DefaultTask {
   public abstract Property<Boolean> getReportOnly();
 
   @Input
-  public abstract org.gradle.api.provider.ListProperty<String> getAllowedSourceFiles();
+  public abstract ListProperty<String> getAllowedSourceFiles();
 
   @Internal
   public abstract DirectoryProperty getProjectDirectory();
@@ -135,7 +139,7 @@ public abstract class JacksonCompatibilityCheck extends DefaultTask {
         + "This scan does not prove that stored case JSON survives a round trip.\n\n"
         + findings.stream()
             .map(finding -> (isAllowed(finding, allowedFiles) ? "ALLOWED " : "ERROR ") + finding)
-            .collect(java.util.stream.Collectors.joining("\n")) + "\n";
+            .collect(Collectors.joining("\n")) + "\n";
     Path output = getReportFile().get().getAsFile().toPath();
     Files.createDirectories(output.getParent());
     Files.writeString(output, report, StandardCharsets.UTF_8);
@@ -185,7 +189,7 @@ public abstract class JacksonCompatibilityCheck extends DefaultTask {
       if (config.isFile()) {
         String text = withoutComments(Files.readString(config.toPath(), StandardCharsets.UTF_8), "lombok.config");
         instructions.add(text);
-        if (Pattern.compile("(?m)^\\s*config\\.stopBubbling\\s*=\\s*true\\s*$").matcher(text).find()) {
+        if (STOP_BUBBLING.matcher(text).find()) {
           break;
         }
       }

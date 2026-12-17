@@ -22,11 +22,13 @@
     "build:docweave": "node demo/build-docweave.mjs",
     "start": "npm run build && npm run build:demo-styles && npm run build:docweave && node demo/server.mjs",
     "dev": "npm run build && npm run build:demo-styles && npm run build:docweave && node demo/dev.mjs",
-    "lint": "oxlint --deny-warnings",
-    "lint:fix": "oxlint --fix --deny-warnings",
+    "lint": "oxlint --deny-warnings && npm run lint:css",
+    "lint:fix": "oxlint --fix --deny-warnings && npm run lint:css:fix",
     "test": "npm run lint && npm run build && npm run build:demo-styles && npm run test:coverage",
     "test:coverage": "c8 --all --check-coverage --statements 100 --lines 100 --branches 100 --functions 100 --include 'dist/**/*.js' --exclude 'dist/cjs/**' --exclude 'dist/**/*.d.ts' --exclude 'dist/**/types.js' node --test test/*.test.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint:css": "stylelint \"src/**/*.{css,scss}\" \"demo/*.{css,scss}\"",
+    "lint:css:fix": "stylelint --fix \"src/**/*.{css,scss}\" \"demo/*.{css,scss}\""
   },
   "exports": {
     "./package.json": "./package.json",
@@ -114,11 +116,17 @@
     "moment": "^2.31.0",
     "nunjucks": "^3.2.4",
     "oxlint": "^1.98.0",
-    "sass-embedded": "1.109.0",
+    "postcss-scss": "4.0.9",
+    "sass-embedded": "2.1.0",
+    "stylelint": "16.26.1",
+    "stylelint-config-gds": "2.0.0",
+    "stylelint-order": "9.0.0",
     "typescript": "^7.0.0"
   },
   "overrides": {
     "glob": "^15.0.0",
-    "minimatch": "^11.0.8"
+    "minimatch": "^11.0.8",
+    "stylelint-config-standard": "36.0.1",
+    "stylelint-config-standard-scss": "13.1.0"
   }
 }

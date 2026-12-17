@@ -16,8 +16,8 @@
 .fixture-gallery__fixture {
   margin-top: govuk-spacing(6);
   padding: govuk-spacing(4);
-  background: govuk-colour("white");
   border: 1px solid govuk-colour("black", $variant: "tint-80");
+  background: govuk-colour("white");
 }
 
 .fixture-gallery__fixture-title {
@@ -25,7 +25,7 @@
 }
 
 .fixture-gallery__canvas {
-  /* Contain floated fixtures such as exit-this-page (float: right from tablet). */
+  // Contain floated fixtures such as exit-this-page (float: right from tablet).
   display: flow-root;
   margin-top: govuk-spacing(3);
   padding: govuk-spacing(4);

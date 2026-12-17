@@ -107,7 +107,12 @@ export function createClipboardPlugin(): Plugin {
   return new Plugin({
     props: {
       transformPastedHTML(html, view) {
-        const container = view.dom.ownerDocument.createElement("div");
+        // Pasted HTML is untrusted: it can come from any web page. An element of
+        // the live document loads images even while detached, so markup such as
+        // <img src=x onerror=...> would run script in the host page. A document
+        // of its own, as insertHtml uses, runs no scripts or image handlers.
+        const container = view.dom.ownerDocument.implementation
+          .createHTMLDocument("").body;
         container.innerHTML = html;
 
         if (container.querySelector("li[data-listid][data-aria-level]")) {
