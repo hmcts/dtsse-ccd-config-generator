@@ -63,7 +63,7 @@ class SimpleCaseTaskListTest {
         assertThat(ids(caseFields)).contains("aboutYouStatus", "aboutYouEntryPage", "tenancyStatus",
             "checkAndSubmitEntryPage", "simpleCaseClaimTaskListShown", "taskList_aboutYou_done");
 
-        JsonNode tab = mapper.readTree(new File(caseType, "CaseTypeTab/2_" + SimpleCaseConfiguration.CLAIM_TAB
+        JsonNode tab = mapper.readTree(new File(caseType, "CaseTypeTab/2_" + SimpleCaseConfiguration.CLAIM_TAB + "caseworker-divorce-courtadmin_beta"
             + ".json"));
         assertThat(tab.get(0).get("TabLabel").asText()).isEqualTo("Claim");
         assertThat(ids(tab, "CaseFieldID")).contains("aboutYouStatus", "taskList_tenancy_available");

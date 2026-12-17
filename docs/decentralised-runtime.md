@@ -298,7 +298,7 @@ configBuilder.decentralisedEvent("makeClaim", this::submit, this::start)
     .section("aboutYou", "About you and your contact preferences", s -> s
         .group("1. Your claim")
         .entryPage(data -> data.isWales() ? "aboutYouWales" : "claimantInformation") // default: first shown page
-        .completedBy("contactPreferences")       // default: last page; may depend on the data
+        .completedBy("contactPreferences")       // default: last shown page; may depend on the data
         .appliesWhen(data -> true)               // default: always
         .requires("otherSectionId"))             // sections declared earlier
     .page("claimantInformation", this::midEvent)
@@ -329,10 +329,10 @@ The results of `entryPage(Function)` and `completedBy(Function)` depend on the d
 
 ### Generated definition
 
-For each task list event the generator adds, on the tab named in `taskList(...)` (created when the service has not declared it, with a show condition that holds only while a task list is shown for the case; a tab the service declared keeps its own):
+For each task list event the generator adds, on the tab named in `taskList(...)` (created when the service has not declared it, with a show condition that holds only while a task list is shown for the case, and limited to the roles granted on the task list events, history-only roles excluded, because the case view cannot tell users apart; a tab the service declared keeps its own roles and condition):
 
 - a label for each status of each section, shown by a show condition on the section's status field, so Manage Case can translate the fixed text. The link is `/cases/case-details/<jurisdiction>/<caseType>/${[CASE_REFERENCE]}/trigger/<event>/<event>${<section>EntryPage}`;
-- a heading for each `group(...)`, shown only while at least one section of the group has a status (`<section>Status="*"`, joined with `OR`), so a group whose sections do not apply shows no heading;
+- a heading for each `group(...)`, shown only while at least one section of the group, which runs to the next named group, has a status (`<section>Status="*"`, joined with `OR`), so a group whose sections do not apply shows no heading;
 - hidden case fields `<section>Status`, `<section>EntryPage` and `<event>TaskListShown`. A section ID such as `about-you` is written `aboutYou`. Section IDs name case fields, so the generated IDs must be unique across a case type's task list events, after camel-casing, and must not clash with a case field.
 - Label IDs are `taskList_<section>_<status>` and `taskList_<section>_group`, with the section written as in the field IDs. CCD allows a case field ID 70 characters, so the build fails with the ID named when a generated ID is longer; shorten the event or section ID.
 

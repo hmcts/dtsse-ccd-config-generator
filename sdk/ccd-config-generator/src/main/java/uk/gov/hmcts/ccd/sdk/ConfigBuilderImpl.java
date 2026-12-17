@@ -144,10 +144,14 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
               TaskListTab.MAX_FIELD_ID_LENGTH));
         }
       });
-      Optional.ofNullable(shownConditionsOfCreatedTabs.get(tab.getTabID()))
-          .ifPresent(conditions -> conditions.add(TaskListTab.shownCondition(taskList)));
+      Optional.ofNullable(shownConditionsOfCreatedTabs.get(tab.getTabID())).ifPresent(conditions -> {
+        conditions.add(TaskListTab.shownCondition(taskList));
+        event.getGrants().keySet().stream().filter(role -> !event.getHistoryOnlyRoles().contains(role.getRole()))
+            .forEach(tab.getForRoles()::add);
+      });
     }
-    // A tab the SDK created holds nothing but task lists, so it is shown only while one is. A tab the service
+    // A tab the SDK created holds nothing but task lists, so it is shown only while one is, and only to the roles
+    // that can use the events, which the case view cannot tell apart per user. A tab the service
     // declared stays as it is: the labels' own conditions need a status, which only a shown task list has.
     shownConditionsOfCreatedTabs.forEach((tabId, conditions) -> config.tabs.stream()
         .filter(tab -> tab.getTabID().equals(tabId))

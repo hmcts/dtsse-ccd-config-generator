@@ -876,4 +876,41 @@ public class TaskListSessionTest {
 
     assertThat(hiddenFirstPageSession().viewValues(projected)).containsEntry("oneEntryPage", "pageB");
   }
+
+  @Test
+  public void aPageHiddenInAnEarlyPassKeepsItsAnswersWhenTheFinalHiddenSetShowsItAgain() {
+    var circular = sessionWith(fields -> fields
+        .section("one", "One", s -> { })
+        .page("pageX").mandatory(TaskListCase::getClaimsRent)
+        .page("pageB").showCondition("claimsRent=\"Yes\"").mandatory(TaskListCase::getCountry)
+        .page("pageA").showCondition("country!=\"Yes\"").mandatory(TaskListCase::getYourName));
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"Yes","claimsRent":"No","yourName":"Ada","savedPageIds":["pageX","pageA"]}""");
+
+    var submitted = (TaskListCase) circular.mergeForSubmit(new TaskListCase());
+
+    assertThat(submitted.getYourName()).isEqualTo("Ada");
+    assertThat(circular.incompleteErrors(submitted)).isEmpty();
+  }
+
+  @Test
+  public void aPageWhoseOnlyQuestionIsAskedOnAnotherPageToIsStillAQuestionPage() {
+    var rent = sessionWith(fields -> fields
+        .section("one", "One", s -> { })
+        .page("pageC").mandatory(TaskListCase::getCountry)
+        .page("pageEngland").showCondition("country=\"England\"").mandatory(TaskListCase::getNotes)
+        .page("pageWales").showCondition("country=\"Wales\"").mandatory(TaskListCase::getNotes));
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"England","savedPageIds":["pageC","pageEngland"]}""");
+    assertThat(rent.viewValues(MAPPER.createObjectNode())).containsEntry("oneStatus", "IN_PROGRESS");
+
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"England","notes":"750","savedPageIds":["pageC","pageEngland"]}""");
+    var answered = sessionWith(fields -> fields
+        .section("one", "One", s -> { })
+        .page("pageC").mandatory(TaskListCase::getCountry)
+        .page("pageEngland").showCondition("country=\"England\"").mandatory(TaskListCase::getNotes)
+        .page("pageWales").showCondition("country=\"Wales\"").mandatory(TaskListCase::getNotes));
+    assertThat(answered.viewValues(MAPPER.createObjectNode())).containsEntry("oneStatus", "DONE");
+  }
 }

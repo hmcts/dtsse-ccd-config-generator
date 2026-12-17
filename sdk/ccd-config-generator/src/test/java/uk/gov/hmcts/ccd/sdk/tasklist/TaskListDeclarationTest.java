@@ -140,6 +140,34 @@ public class TaskListDeclarationTest {
   }
 
   @Test
+  public void aTabTheSdkCreatesIsLimitedToTheRolesThatCanUseTheEvent() {
+    var builder = TaskListFixtures.newBuilder();
+    TaskListFixtures.threeSections(builder);
+    builder.build();
+    var other = TaskListFixtures.newBuilder();
+    TaskListFixtures.event(other).grantHistoryOnly(UserRole.HMCTS_ADMIN).taskList(t -> t.tab("nextSteps")).fields()
+        .section("one", "One", s -> { }).page("p1").mandatory(TaskListCase::getCountry);
+
+    assertThat(other.build().getTabs().getFirst().getForRoles()).containsExactly(UserRole.LOCAL_AUTHORITY);
+  }
+
+  @Test
+  public void aGroupHeadingCoversTheSectionsWithNoGroupOfTheirOwnThatFollow() {
+    var builder = TaskListFixtures.newBuilder();
+    TaskListFixtures.event(builder).taskList(t -> t.tab("nextSteps")).fields()
+        .section("first", "First", s -> s.group("G")).page("p1").mandatory(TaskListCase::getCountry)
+        .section("second", "Second", s -> { }).page("p2").mandatory(TaskListCase::getYourName)
+        .section("third", "Third", s -> s.group("H")).page("p3").mandatory(TaskListCase::getNotes);
+
+    var fields = builder.build().getTabs().getFirst().getFields();
+
+    assertThat(fields.stream().filter(field -> field.getId().equals("taskList_first_group")).findFirst().orElseThrow()
+        .getShowCondition()).isEqualTo("firstStatus=\"*\" OR secondStatus=\"*\"");
+    assertThat(fields.stream().filter(field -> field.getId().equals("taskList_third_group")).findFirst().orElseThrow()
+        .getShowCondition()).isEqualTo("thirdStatus=\"*\"");
+  }
+
+  @Test
   public void addsToATabTheServiceDeclared() {
     var builder = TaskListFixtures.newBuilder();
     builder.tab("nextSteps", "Next steps").field("country");

@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.api.callback.MidEvent;
@@ -127,14 +128,9 @@ public final class TaskListSession {
         .filter(key -> !pages.isAnswerKey(key) && payload.has(key)).toList());
     ObjectNode merged = mergeWithDerivedRouting(draft, payload);
     Set<String> except = currentPageId == null ? Set.of() : Set.of(currentPageId);
-    Set<String> hiddenPages = Set.of();
-    for (int pass = 0; pass <= pageCount(); pass++) {
-      Set<String> hidden = pages.hiddenPages(withMetadata(merged), except);
-      if (hidden.equals(hiddenPages)) {
-        break;
-      }
-      hiddenPages = hidden;
-      Set<String> hiddenKeys = forSubmit ? pages.ownedKeysOf(hiddenPages) : pages.answerKeysOf(hiddenPages);
+    Function<Set<String>, Set<String>> keysOf = forSubmit ? pages::ownedKeysOf : pages::answerKeysOf;
+    Set<String> hiddenKeys = keysOf.apply(stableHiddenPages(merged, except, keysOf));
+    if (!hiddenKeys.isEmpty()) {
       pages.removeAnswers(draft, hiddenKeys);
       if (forSubmit) {
         pages.removeAnswers(payload, hiddenKeys);
@@ -142,6 +138,26 @@ public final class TaskListSession {
       merged = mergeWithDerivedRouting(draft, payload);
     }
     return merged;
+  }
+
+  /**
+   * The pages whose show condition is false once the answers of the pages hidden so far are taken away, so a page
+   * that depends on an answer of a hidden page is hidden too. Each pass starts from the data as it was, so a page
+   * hidden early whose answers made another page hidden is shown again if that is what the final set implies.
+   */
+  private Set<String> stableHiddenPages(JsonNode data, Set<String> except,
+                                        Function<Set<String>, Set<String>> keysOf) {
+    Set<String> hidden = Set.of();
+    for (int pass = 0; pass <= pageCount(); pass++) {
+      ObjectNode probe = ((ObjectNode) data).deepCopy();
+      pages.removeAnswers(probe, keysOf.apply(hidden));
+      Set<String> now = pages.hiddenPages(withMetadata(probe), except);
+      if (now.equals(hidden)) {
+        break;
+      }
+      hidden = now;
+    }
+    return hidden;
   }
 
   private int pageCount() {
@@ -331,7 +347,7 @@ public final class TaskListSession {
    */
   private Set<String> completingPagesOfOwnSection(String pageId, Object caseData, boolean exceptWhenPageCompletes) {
     Set<String> completing = new HashSet<>();
-    Set<String> hidden = pages.hiddenPages(withMetadata(snapshot(caseData)), Set.of());
+    Set<String> hidden = hiddenPagesOf(snapshot(caseData));
     taskList.getSections().stream()
         .filter(section -> section.containsPage(pageId))
         .filter(section -> !exceptWhenPageCompletes || !section.completedByFor(caseData, hidden).contains(pageId))
@@ -366,17 +382,7 @@ public final class TaskListSession {
    * on an answer of a hidden page is hidden too.
    */
   private Set<String> hiddenPagesOf(JsonNode data) {
-    ObjectNode remaining = ((ObjectNode) data).deepCopy();
-    Set<String> hidden = Set.of();
-    for (int pass = 0; pass <= pageCount(); pass++) {
-      Set<String> now = pages.hiddenPages(remaining, Set.of());
-      if (now.equals(hidden)) {
-        break;
-      }
-      hidden = now;
-      pages.removeAnswers(remaining, pages.ownedKeysOf(hidden));
-    }
-    return hidden;
+    return stableHiddenPages(data, Set.of(), pages::ownedKeysOf);
   }
 
   private List<String> shownQuestionPages(TaskListSection<Object> section, Set<String> hidden) {

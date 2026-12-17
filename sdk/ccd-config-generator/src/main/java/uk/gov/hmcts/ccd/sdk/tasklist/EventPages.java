@@ -91,7 +91,8 @@ public final class EventPages {
 
   /**
    * An editable key belongs to each page it is editable on, so the user can replace or clear it from any of them.
-   * Whether a page is answered, and what a hidden page takes with it, rest on the keys only that page owns.
+   * A page is answered by every editable key it has. Hiding pages takes a key away only when every page it is
+   * editable on is hidden.
    */
   @SuppressWarnings({"rawtypes", "unchecked"})
   public static EventPages from(FieldCollection fieldCollection) {
@@ -283,10 +284,11 @@ public final class EventPages {
   }
 
   /**
-   * Whether the page asks the user a question: it owns at least one editable key.
+   * Whether the page asks the user a question: it has at least one editable key, one asked on other pages too
+   * included.
    */
   public boolean isQuestionPage(String pageId) {
-    return !soleOwnedKeys(pageId).isEmpty();
+    return !ownedKeys(pageId).isEmpty();
   }
 
   /**
@@ -303,7 +305,7 @@ public final class EventPages {
    * show conditions against {@code data}.
    */
   public boolean isAnswered(String pageId, JsonNode answers, JsonNode data, boolean visited) {
-    Set<String> owned = soleOwnedKeys(pageId);
+    Set<String> owned = ownedKeys(pageId);
     Tally tally = new Tally();
     fieldsOf(pageId).stream()
         .filter(field -> owned.contains(field.id()))
@@ -385,7 +387,7 @@ public final class EventPages {
   }
 
   /**
-   * The editable keys that only this page asks, which decide whether it is answered and what hiding it removes.
+   * The editable keys that only this page asks.
    */
   public Set<String> soleOwnedKeys(String pageId) {
     return pageId == null ? Set.of() : soleOwnedKeys.getOrDefault(pageId, Set.of());

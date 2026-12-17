@@ -7,7 +7,7 @@
     "LiveFrom": "01/01/2017",
     "TabDisplayOrder": 2,
     "TabFieldDisplayOrder": 3,
-    "TabID": "nextSteps",
+    "TabID": "nextStepscaseworker-publiclaw-courtadmin",
     "TabLabel": "Next steps",
     "UserRole": ""
   },
@@ -19,7 +19,7 @@
     "LiveFrom": "01/01/2017",
     "TabDisplayOrder": 2,
     "TabFieldDisplayOrder": 2,
-    "TabID": "nextSteps",
+    "TabID": "nextStepscaseworker-publiclaw-courtadmin",
     "TabLabel": "Next steps",
     "UserRole": ""
   },
@@ -31,7 +31,7 @@
     "LiveFrom": "01/01/2017",
     "TabDisplayOrder": 2,
     "TabFieldDisplayOrder": 7,
-    "TabID": "nextSteps",
+    "TabID": "nextStepscaseworker-publiclaw-courtadmin",
     "TabLabel": "Next steps",
     "UserRole": ""
   },
@@ -43,7 +43,7 @@
     "LiveFrom": "01/01/2017",
     "TabDisplayOrder": 2,
     "TabFieldDisplayOrder": 6,
-    "TabID": "nextSteps",
+    "TabID": "nextStepscaseworker-publiclaw-courtadmin",
     "TabLabel": "Next steps",
     "UserRole": ""
   },
@@ -55,10 +55,10 @@
     "LiveFrom": "01/01/2017",
     "TabDisplayOrder": 2,
     "TabFieldDisplayOrder": 1,
-    "TabID": "nextSteps",
+    "TabID": "nextStepscaseworker-publiclaw-courtadmin",
     "TabLabel": "Next steps",
     "TabShowCondition": "makeClaimTaskListShown=\"Yes\"",
-    "UserRole": ""
+    "UserRole": "caseworker-publiclaw-courtadmin"
   },
   {
     "CaseFieldID": "rentEntryPage",
@@ -68,7 +68,7 @@
     "LiveFrom": "01/01/2017",
     "TabDisplayOrder": 2,
     "TabFieldDisplayOrder": 5,
-    "TabID": "nextSteps",
+    "TabID": "nextStepscaseworker-publiclaw-courtadmin",
     "TabLabel": "Next steps",
     "UserRole": ""
   },
@@ -80,7 +80,7 @@
     "LiveFrom": "01/01/2017",
     "TabDisplayOrder": 2,
     "TabFieldDisplayOrder": 4,
-    "TabID": "nextSteps",
+    "TabID": "nextStepscaseworker-publiclaw-courtadmin",
     "TabLabel": "Next steps",
     "UserRole": ""
   },
@@ -92,7 +92,7 @@
     "LiveFrom": "01/01/2017",
     "TabDisplayOrder": 2,
     "TabFieldDisplayOrder": 9,
-    "TabID": "nextSteps",
+    "TabID": "nextStepscaseworker-publiclaw-courtadmin",
     "TabLabel": "Next steps",
     "UserRole": ""
   },
@@ -104,7 +104,7 @@
     "LiveFrom": "01/01/2017",
     "TabDisplayOrder": 2,
     "TabFieldDisplayOrder": 11,
-    "TabID": "nextSteps",
+    "TabID": "nextStepscaseworker-publiclaw-courtadmin",
     "TabLabel": "Next steps",
     "UserRole": ""
   },
@@ -116,7 +116,7 @@
     "LiveFrom": "01/01/2017",
     "TabDisplayOrder": 2,
     "TabFieldDisplayOrder": 10,
-    "TabID": "nextSteps",
+    "TabID": "nextStepscaseworker-publiclaw-courtadmin",
     "TabLabel": "Next steps",
     "UserRole": ""
   },
@@ -128,7 +128,7 @@
     "LiveFrom": "01/01/2017",
     "TabDisplayOrder": 2,
     "TabFieldDisplayOrder": 12,
-    "TabID": "nextSteps",
+    "TabID": "nextStepscaseworker-publiclaw-courtadmin",
     "TabLabel": "Next steps",
     "UserRole": ""
   },
@@ -140,7 +140,7 @@
     "LiveFrom": "01/01/2017",
     "TabDisplayOrder": 2,
     "TabFieldDisplayOrder": 18,
-    "TabID": "nextSteps",
+    "TabID": "nextStepscaseworker-publiclaw-courtadmin",
     "TabLabel": "Next steps",
     "UserRole": ""
   },
@@ -152,7 +152,7 @@
     "LiveFrom": "01/01/2017",
     "TabDisplayOrder": 2,
     "TabFieldDisplayOrder": 20,
-    "TabID": "nextSteps",
+    "TabID": "nextStepscaseworker-publiclaw-courtadmin",
     "TabLabel": "Next steps",
     "UserRole": ""
   },
@@ -164,7 +164,7 @@
     "LiveFrom": "01/01/2017",
     "TabDisplayOrder": 2,
     "TabFieldDisplayOrder": 19,
-    "TabID": "nextSteps",
+    "TabID": "nextStepscaseworker-publiclaw-courtadmin",
     "TabLabel": "Next steps",
     "UserRole": ""
   },
@@ -176,7 +176,7 @@
     "LiveFrom": "01/01/2017",
     "TabDisplayOrder": 2,
     "TabFieldDisplayOrder": 21,
-    "TabID": "nextSteps",
+    "TabID": "nextStepscaseworker-publiclaw-courtadmin",
     "TabLabel": "Next steps",
     "UserRole": ""
   },
@@ -184,11 +184,11 @@
     "CaseFieldID": "taskList_aboutYou_group",
     "CaseTypeID": "TaskListGolden",
     "Channel": "CaseWorker",
-    "FieldShowCondition": "aboutYouStatus=\"*\"",
+    "FieldShowCondition": "aboutYouStatus=\"*\" OR rentStatus=\"*\"",
     "LiveFrom": "01/01/2017",
     "TabDisplayOrder": 2,
     "TabFieldDisplayOrder": 8,
-    "TabID": "nextSteps",
+    "TabID": "nextStepscaseworker-publiclaw-courtadmin",
     "TabLabel": "Next steps",
     "UserRole": ""
   },
@@ -200,7 +200,7 @@
     "LiveFrom": "01/01/2017",
     "TabDisplayOrder": 2,
     "TabFieldDisplayOrder": 17,
-    "TabID": "nextSteps",
+    "TabID": "nextStepscaseworker-publiclaw-courtadmin",
     "TabLabel": "Next steps",
     "UserRole": ""
   },
@@ -212,7 +212,7 @@
     "LiveFrom": "01/01/2017",
     "TabDisplayOrder": 2,
     "TabFieldDisplayOrder": 13,
-    "TabID": "nextSteps",
+    "TabID": "nextStepscaseworker-publiclaw-courtadmin",
     "TabLabel": "Next steps",
     "UserRole": ""
   },
@@ -224,7 +224,7 @@
     "LiveFrom": "01/01/2017",
     "TabDisplayOrder": 2,
     "TabFieldDisplayOrder": 15,
-    "TabID": "nextSteps",
+    "TabID": "nextStepscaseworker-publiclaw-courtadmin",
     "TabLabel": "Next steps",
     "UserRole": ""
   },
@@ -236,7 +236,7 @@
     "LiveFrom": "01/01/2017",
     "TabDisplayOrder": 2,
     "TabFieldDisplayOrder": 14,
-    "TabID": "nextSteps",
+    "TabID": "nextStepscaseworker-publiclaw-courtadmin",
     "TabLabel": "Next steps",
     "UserRole": ""
   },
@@ -248,7 +248,7 @@
     "LiveFrom": "01/01/2017",
     "TabDisplayOrder": 2,
     "TabFieldDisplayOrder": 16,
-    "TabID": "nextSteps",
+    "TabID": "nextStepscaseworker-publiclaw-courtadmin",
     "TabLabel": "Next steps",
     "UserRole": ""
   }

@@ -64,15 +64,20 @@ public final class TaskListTab {
   }
 
   /**
-   * True when a section of the group, which runs from {@code first}, has a status: the status field of a section
+   * True when a section of the group has a status. The group runs from {@code first} to the next named group, as a
+   * section with no group of its own belongs to the one before it: the status field of a section
    * that does not apply is left empty, and {@code "*"} matches any value.
    */
   private static <T> String anySectionApplies(List<TaskListSection<T>> sections, int first, String group) {
     List<String> conditions = new ArrayList<>();
-    for (int index = first; index < sections.size() && group.equals(sections.get(index).getGroup()); index++) {
+    for (int index = first; index < sections.size() && belongsTo(group, sections.get(index)); index++) {
       conditions.add(statusField(sections.get(index)) + "=\"*\"");
     }
     return String.join(" OR ", conditions);
+  }
+
+  private static boolean belongsTo(String group, TaskListSection<?> section) {
+    return section.getGroup() == null || group.equals(section.getGroup());
   }
 
   /**
