@@ -15,9 +15,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # Only the sdk build is published, so the test-project submodules are not checked out and their build
+      # scripts never run in the job that holds the publish token.
       - uses: actions/checkout@v7
-        with:
-          submodules: recursive
       # The JDK the CI workflows build and test with, so the published jars are built as they were tested.
       - name: Set up JDK 21
         uses: actions/setup-java@v6
@@ -44,4 +44,4 @@ jobs:
           AZURE_DEVOPS_ARTIFACT_USERNAME: ${{ secrets.AZURE_DEVOPS_ARTIFACT_USERNAME }}
           AZURE_DEVOPS_ARTIFACT_TOKEN: ${{ secrets.AZURE_DEVOPS_ARTIFACT_TOKEN }}
           RELEASE_VERSION: ${{ steps.release_version.outputs.release_version }}
-        run: ./gradlew -i publishToAzureArtifacts
+        run: ./gradlew -p sdk -i publishToAzureArtifacts
