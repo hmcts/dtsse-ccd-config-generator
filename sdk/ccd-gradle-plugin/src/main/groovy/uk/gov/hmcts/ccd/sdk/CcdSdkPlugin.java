@@ -68,7 +68,7 @@ public class CcdSdkPlugin implements Plugin<Project> {
 
     CCDConfig config = project.getExtensions().create("ccd", CCDConfig.class);
     config.configDir = project.getObjects().directoryProperty();
-    config.configDir.set(project.getBuildDir());
+    config.configDir.set(project.getLayout().getBuildDirectory());
     // Register the config directory as a task output to use Gradle's up-to-date checking.
     generate.getOutputs().dir(config.configDir);
 
