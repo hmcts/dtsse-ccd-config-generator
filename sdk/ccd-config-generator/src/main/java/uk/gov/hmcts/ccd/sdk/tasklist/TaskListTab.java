@@ -24,6 +24,9 @@ import uk.gov.hmcts.ccd.sdk.api.TabField;
  */
 public final class TaskListTab {
 
+  /** The length CCD allows a case field ID, which its case_field.reference column holds. */
+  public static final int MAX_FIELD_ID_LENGTH = 70;
+
   public static final String NEVER_SHOW = "[STATE]=\"NEVER_SHOW\"";
 
   private static final String YES = "\"Yes\"";
@@ -44,16 +47,15 @@ public final class TaskListTab {
 
     List<TaskListSection<T>> sections = taskList.getSections();
     String lastGroup = null;
-    int groupNumber = 0;
     for (int index = 0; index < sections.size(); index++) {
       TaskListSection<T> section = sections.get(index);
       if (section.getGroup() != null && !section.getGroup().equals(lastGroup)) {
         lastGroup = section.getGroup();
-        fields.add(label(labelId(taskList, "group" + ++groupNumber), anySectionApplies(sections, index, lastGroup),
+        fields.add(label(labelId(camelCase(section.getId()) + "_group"), anySectionApplies(sections, index, lastGroup),
             "<h2 class=\"govuk-heading-m\">" + escape(lastGroup) + "</h2>"));
       }
       for (TaskStatus status : TaskStatus.values()) {
-        fields.add(label(labelId(taskList, camelCase(section.getId()) + "_" + camelCase(
+        fields.add(label(labelId(camelCase(section.getId()) + "_" + camelCase(
                 status.name().toLowerCase().replace('_', '-'))),
             statusField(section) + "=\"" + status.name() + "\"",
             row(taskList, section, status, jurisdictionId, caseTypeId)));
@@ -117,6 +119,14 @@ public final class TaskListTab {
     return camelCase(section.getId()) + "EntryPage";
   }
 
+  /**
+   * The condition under which the task list is shown: the case view fills its shown field only for a case it applies
+   * to.
+   */
+  public static String shownCondition(TaskList<?> taskList) {
+    return shownField(taskList) + "=" + YES;
+  }
+
   public static String shownField(TaskList<?> taskList) {
     return camelCase(taskList.getEventId()) + "TaskListShown";
   }
@@ -129,8 +139,8 @@ public final class TaskListTab {
         + "/" + eventId + pageExpression;
   }
 
-  private static String labelId(TaskList<?> taskList, String suffix) {
-    return "taskList_" + camelCase(taskList.getEventId()) + "_" + suffix;
+  private static String labelId(String suffix) {
+    return "taskList_" + suffix;
   }
 
   private static TabField hidden(String id) {

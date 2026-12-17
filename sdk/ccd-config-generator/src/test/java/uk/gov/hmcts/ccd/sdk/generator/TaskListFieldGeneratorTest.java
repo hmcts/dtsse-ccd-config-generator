@@ -42,7 +42,7 @@ public class TaskListFieldGeneratorTest {
       assertThat(field.get("FieldType")).isEqualTo("YesOrNo");
     });
     assertThat(fields).anySatisfy(field -> {
-      assertThat(field.get("ID")).isEqualTo("taskList_makeClaim_aboutYou_inProgress");
+      assertThat(field.get("ID")).isEqualTo("taskList_aboutYou_inProgress");
       assertThat(field.get("FieldType")).isEqualTo("Label");
     });
     assertThat(fields).extracting(field -> field.get("ID")).doesNotHaveDuplicates();

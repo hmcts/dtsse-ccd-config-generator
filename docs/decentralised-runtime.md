@@ -297,7 +297,7 @@ configBuilder.decentralisedEvent("makeClaim", this::submit, this::start)
     .fields()
     .section("aboutYou", "About you and your contact preferences", s -> s
         .group("1. Your claim")
-        .entryPage(data -> data.isWales() ? "aboutYouWales" : "claimantInformation") // default: first page
+        .entryPage(data -> data.isWales() ? "aboutYouWales" : "claimantInformation") // default: first shown page
         .completedBy("contactPreferences")       // default: last page; may depend on the data
         .appliesWhen(data -> true)               // default: always
         .requires("otherSectionId"))             // sections declared earlier
@@ -329,11 +329,12 @@ The results of `entryPage(Function)` and `completedBy(Function)` depend on the d
 
 ### Generated definition
 
-For each task list event the generator adds, on the tab named in `taskList(...)` (created when the service has not declared it):
+For each task list event the generator adds, on the tab named in `taskList(...)` (created when the service has not declared it, with a show condition that holds only while a task list is shown for the case; a tab the service declared keeps its own):
 
 - a label for each status of each section, shown by a show condition on the section's status field, so Manage Case can translate the fixed text. The link is `/cases/case-details/<jurisdiction>/<caseType>/${[CASE_REFERENCE]}/trigger/<event>/<event>${<section>EntryPage}`;
 - a heading for each `group(...)`, shown only while at least one section of the group has a status (`<section>Status="*"`, joined with `OR`), so a group whose sections do not apply shows no heading;
 - hidden case fields `<section>Status`, `<section>EntryPage` and `<event>TaskListShown`. A section ID such as `about-you` is written `aboutYou`. Section IDs name case fields, so the generated IDs must be unique across a case type's task list events, after camel-casing, and must not clash with a case field.
+- Label IDs are `taskList_<section>_<status>` and `taskList_<section>_group`, with the section written as in the field IDs. CCD allows a case field ID 70 characters, so the build fails with the ID named when a generated ID is longer; shorten the event or section ID.
 
 Every page of the event gets a mid-event callback, served by the SDK, that saves progress.
 
@@ -357,7 +358,7 @@ With a task list event, the runtime:
 - at start, mid-event and submit, puts the saved draft underneath the payload, because Manage Case sends only the pages the user visited in the session. The draft wins for the answers the user can give; a key the user cannot answer, such as one a callback wrote, keeps the stored case's value when it has one. The answers of pages whose show condition is false are left out (at submit, every hidden page's answers, stored values included);
 - after each page's handler, writes back what changed, records the page as saved unless its handler returned errors (warnings do not stop it: CCD holds the user at the page itself until they acknowledge them), replaces the page's own answers whole, removes those the user emptied or a callback cleared, and withdraws the confirmation of the page's section when an earlier answer in it changed;
 - when the case is viewed in a state the event can start from, works out each section's status from the answers and saved pages and fills the generated fields;
-- refuses a submission with the submit section's error until every section that applies is Done, and discards the draft after a submission that succeeds.
+- refuses a submission with the submit section's error until every section that applies is Done, and discards the draft once a successful submission has committed, so a rollback leaves it.
 
 A service tunes this with a `TaskListHooks<CaseData>` bean, every method of which is optional: `usesTaskList(caseReference, eventId)` to switch the task list off for some users (for example citizens), `deriveRouting(data)` to work out the flags its callbacks set and show conditions read, `ignoredDraftKeys(draft)` for keys that are routing rather than answers, `completesEvent(data)` to tell a final submission from a save for later, and `submitWithoutDraftAllowed(data)` to let a completing submission through when the event has no draft or an empty one, as for a service that submits the event from an API with the full payload. Without it such a submission is held to the task list. A draft with no `savedPageIds` has no progress.
 

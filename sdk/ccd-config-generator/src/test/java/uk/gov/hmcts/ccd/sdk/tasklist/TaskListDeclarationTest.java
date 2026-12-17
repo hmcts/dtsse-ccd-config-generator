@@ -66,10 +66,10 @@ public class TaskListDeclarationTest {
     List<TabField> fields = tab.getFields();
     assertThat(fields).extracting(TabField::getId).contains(
         "makeClaimTaskListShown", "aboutYouStatus", "aboutYouEntryPage", "checkAndSubmitStatus",
-        "taskList_makeClaim_group1", "taskList_makeClaim_group2");
+        "taskList_aboutYou_group", "taskList_checkAndSubmit_group");
     assertThat(fields.stream().filter(field -> field.getLabel() != null && field.getId().startsWith(
-        "taskList_makeClaim_aboutYou_"))).hasSize(4);
-    TabField doneRow = fields.stream().filter(field -> field.getId().equals("taskList_makeClaim_aboutYou_done"))
+        "taskList_aboutYou_"))).hasSize(5);
+    TabField doneRow = fields.stream().filter(field -> field.getId().equals("taskList_aboutYou_done"))
         .findFirst().orElseThrow();
     assertThat(doneRow.getShowCondition()).isEqualTo("aboutYouStatus=\"DONE\"");
     assertThat(doneRow.getLabel())
@@ -77,7 +77,7 @@ public class TaskListDeclarationTest {
         .contains("govuk-tag--green")
         .contains("About you");
     TabField waiting = fields.stream()
-        .filter(field -> field.getId().equals("taskList_makeClaim_rent_notAvailableYet")).findFirst().orElseThrow();
+        .filter(field -> field.getId().equals("taskList_rent_notAvailableYet")).findFirst().orElseThrow();
     assertThat(waiting.getLabel()).doesNotContain("href");
   }
 
@@ -90,13 +90,53 @@ public class TaskListDeclarationTest {
         .page("p2").mandatory(TaskListCase::getYourName);
 
     var heading = builder.build().getTabs().getFirst().getFields().stream()
-        .filter(field -> field.getId().equals("taskList_makeClaim_group1")).findFirst().orElseThrow();
+        .filter(field -> field.getId().equals("taskList_first_group")).findFirst().orElseThrow();
 
     var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
     assertThat(heading.getShowCondition()).isEqualTo("firstStatus=\"*\" OR secondStatus=\"*\"");
     assertThat(ShowConditionEvaluator.evaluate(heading.getShowCondition(), mapper.readTree("{}"))).isFalse();
     assertThat(ShowConditionEvaluator.evaluate(heading.getShowCondition(),
         mapper.readTree("{\"secondStatus\":\"AVAILABLE\"}"))).isTrue();
+  }
+
+  @Test
+  public void aTabTheSdkCreatesIsShownOnlyWhileATaskListIs() {
+    var builder = TaskListFixtures.newBuilder();
+    TaskListFixtures.threeSections(builder);
+
+    assertThat(builder.build().getTabs().getFirst().getShowCondition()).isEqualTo("makeClaimTaskListShown=\"Yes\"");
+  }
+
+  @Test
+  public void aTabTheServiceDeclaredKeepsItsOwnShowCondition() {
+    var builder = TaskListFixtures.newBuilder();
+    builder.tab("nextSteps", "Next steps").field("country");
+    TaskListFixtures.threeSections(builder);
+
+    assertThat(builder.build().getTabs().getFirst().getShowCondition()).isNull();
+  }
+
+  @Test
+  public void refusesAGeneratedFieldIdLongerThanCcdAllows() {
+    var builder = TaskListFixtures.newBuilder();
+    TaskListFixtures.event(builder).taskList(t -> t.tab("nextSteps")).fields()
+        .section("a-section-with-a-very-long-id-that-goes-past-what-ccd-allows-a-field", "Long", s -> { })
+        .page("p1").mandatory(TaskListCase::getCountry);
+
+    assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("is longer than the 70 characters CCD allows");
+  }
+
+  @Test
+  public void aTypicalLongEventAndSectionStayWithinWhatCcdAllows() {
+    var builder = TaskListFixtures.newBuilder();
+    builder.decentralisedEvent("caseworker-create-possession-claim", event -> null, event -> event.caseData())
+        .forStates(State.Open).name("Create").grant(uk.gov.hmcts.ccd.sdk.api.Permission.CRU, UserRole.LOCAL_AUTHORITY)
+        .taskList(t -> t.tab("nextSteps")).fields()
+        .section("claimantCircumstances", "Circumstances", s -> { }).page("p1").mandatory(TaskListCase::getCountry);
+
+    assertThat(builder.build().getTabs().getFirst().getFields())
+        .allSatisfy(field -> assertThat(field.getId().length()).isLessThanOrEqualTo(70));
   }
 
   @Test
@@ -244,7 +284,7 @@ public class TaskListDeclarationTest {
         .section("aboutYou", "About", s -> { }).page("p9").mandatory(TaskListCase::getNotes);
 
     assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("Section 'aboutYou' of event 'other' is declared by another task list event");
+        .hasMessageContaining("Task list field 'aboutYouStatus' of event 'other' is also generated for event 'makeClaim'");
   }
 
   @Test

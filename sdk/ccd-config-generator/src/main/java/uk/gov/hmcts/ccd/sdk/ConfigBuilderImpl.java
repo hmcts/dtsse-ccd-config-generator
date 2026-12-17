@@ -7,12 +7,14 @@ import com.google.common.base.Strings;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
@@ -107,18 +109,11 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
    */
   private void addTaskListTabs() {
     var taskListEvents = config.events.values().stream().filter(event -> event.getTaskList() != null).toList();
-    Set<String> sectionIds = new HashSet<>();
     Map<String, String> generatedFields = new HashMap<>();
+    Map<String, List<String>> shownConditionsOfCreatedTabs = new LinkedHashMap<>();
     Set<String> caseFields = caseFieldIds();
     for (Event<T, R, S> event : taskListEvents) {
       var taskList = event.getTaskList();
-      for (var section : taskList.getSections()) {
-        if (!sectionIds.add(section.getId())) {
-          throw new IllegalStateException(("Section '%s' of event '%s' is declared by another task list event;"
-              + " section ids name case fields, so must be unique in a case type")
-              .formatted(section.getId(), event.getId()));
-        }
-      }
       TaskListTab.fieldTypes(taskList).keySet().forEach(field -> {
         String owner = generatedFields.put(field, event.getId());
         if (owner != null) {
@@ -131,16 +126,32 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
               + " same name; rename the section or event").formatted(field, event.getId()));
         }
       });
-      var tab = config.tabs.stream().filter(candidate -> candidate.getTabID().equals(taskList.getTabId()))
-          .findFirst()
-          .orElseGet(() -> {
-            var created = TabBuilder.<T, R>builder(config.caseClass, propertyUtils)
-                .tabID(taskList.getTabId()).labelText(taskList.getTabLabel()).build();
-            config.tabs.add(created);
-            return created;
-          });
+      var existing = config.tabs.stream().filter(candidate -> candidate.getTabID().equals(taskList.getTabId()))
+          .findFirst();
+      var tab = existing.orElseGet(() -> {
+        var created = TabBuilder.<T, R>builder(config.caseClass, propertyUtils)
+            .tabID(taskList.getTabId()).labelText(taskList.getTabLabel()).build();
+        config.tabs.add(created);
+        shownConditionsOfCreatedTabs.put(created.getTabID(), new ArrayList<>());
+        return created;
+      });
+      int declared = tab.getFields().size();
       TaskListTab.addTo(tab, taskList, config.jurId, config.caseType);
+      tab.getFields().subList(declared, tab.getFields().size()).forEach(field -> {
+        if (field.getId().length() > TaskListTab.MAX_FIELD_ID_LENGTH) {
+          throw new IllegalStateException(("Task list field '%s' of event '%s' is longer than the %d characters CCD"
+              + " allows a case field ID; shorten the event or section id").formatted(field.getId(), event.getId(),
+              TaskListTab.MAX_FIELD_ID_LENGTH));
+        }
+      });
+      Optional.ofNullable(shownConditionsOfCreatedTabs.get(tab.getTabID()))
+          .ifPresent(conditions -> conditions.add(TaskListTab.shownCondition(taskList)));
     }
+    // A tab the SDK created holds nothing but task lists, so it is shown only while one is. A tab the service
+    // declared stays as it is: the labels' own conditions need a status, which only a shown task list has.
+    shownConditionsOfCreatedTabs.forEach((tabId, conditions) -> config.tabs.stream()
+        .filter(tab -> tab.getTabID().equals(tabId))
+        .forEach(tab -> tab.setShowCondition(String.join(" OR ", conditions))));
   }
 
   private Set<String> caseFieldIds() {

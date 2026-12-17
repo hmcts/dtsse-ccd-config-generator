@@ -854,4 +854,26 @@ public class TaskListSessionTest {
 
     assertThat(view).containsEntry("oneEntryPage", "pageB").containsEntry("oneStatus", "IN_PROGRESS");
   }
+
+  private TaskListSession hiddenFirstPageSession() {
+    return sessionWith(fields -> fields
+        .section("one", "One", s -> { })
+        .page("pageA").showCondition("country=\"England\"").optional(TaskListCase::getNotes)
+        .page("pageB").mandatory(TaskListCase::getCountry));
+  }
+
+  @Test
+  public void aSectionEntersAtItsFirstShownPageByDefault() {
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"Wales","savedPageIds":[]}""");
+
+    assertThat(hiddenFirstPageSession().viewValues(MAPPER.createObjectNode())).containsEntry("oneEntryPage", "pageB");
+  }
+
+  @Test
+  public void withNoDraftTheHiddenPagesAreStillWorkedOutFromTheCase() {
+    var projected = MAPPER.createObjectNode().put("country", "Wales");
+
+    assertThat(hiddenFirstPageSession().viewValues(projected)).containsEntry("oneEntryPage", "pageB");
+  }
 }

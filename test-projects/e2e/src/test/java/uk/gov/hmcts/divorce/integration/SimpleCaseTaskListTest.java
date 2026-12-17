@@ -61,12 +61,12 @@ class SimpleCaseTaskListTest {
 
         JsonNode caseFields = mapper.readTree(new File(caseType, "CaseField.json"));
         assertThat(ids(caseFields)).contains("aboutYouStatus", "aboutYouEntryPage", "tenancyStatus",
-            "checkAndSubmitEntryPage", "simpleCaseClaimTaskListShown", "taskList_simpleCaseClaim_aboutYou_done");
+            "checkAndSubmitEntryPage", "simpleCaseClaimTaskListShown", "taskList_aboutYou_done");
 
         JsonNode tab = mapper.readTree(new File(caseType, "CaseTypeTab/2_" + SimpleCaseConfiguration.CLAIM_TAB
             + ".json"));
         assertThat(tab.get(0).get("TabLabel").asText()).isEqualTo("Claim");
-        assertThat(ids(tab, "CaseFieldID")).contains("aboutYouStatus", "taskList_simpleCaseClaim_tenancy_available");
+        assertThat(ids(tab, "CaseFieldID")).contains("aboutYouStatus", "taskList_tenancy_available");
 
         JsonNode eventFields = mapper.readTree(new File(caseType, "CaseEventToFields/" + EVENT + ".json"));
         for (JsonNode row : eventFields) {

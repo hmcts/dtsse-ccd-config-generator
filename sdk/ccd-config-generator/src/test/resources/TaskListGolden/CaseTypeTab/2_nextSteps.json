@@ -57,6 +57,7 @@
     "TabFieldDisplayOrder": 1,
     "TabID": "nextSteps",
     "TabLabel": "Next steps",
+    "TabShowCondition": "makeClaimTaskListShown=\"Yes\"",
     "UserRole": ""
   },
   {
@@ -84,7 +85,7 @@
     "UserRole": ""
   },
   {
-    "CaseFieldID": "taskList_makeClaim_aboutYou_available",
+    "CaseFieldID": "taskList_aboutYou_available",
     "CaseTypeID": "TaskListGolden",
     "Channel": "CaseWorker",
     "FieldShowCondition": "aboutYouStatus=\"AVAILABLE\"",
@@ -96,7 +97,7 @@
     "UserRole": ""
   },
   {
-    "CaseFieldID": "taskList_makeClaim_aboutYou_done",
+    "CaseFieldID": "taskList_aboutYou_done",
     "CaseTypeID": "TaskListGolden",
     "Channel": "CaseWorker",
     "FieldShowCondition": "aboutYouStatus=\"DONE\"",
@@ -108,7 +109,7 @@
     "UserRole": ""
   },
   {
-    "CaseFieldID": "taskList_makeClaim_aboutYou_inProgress",
+    "CaseFieldID": "taskList_aboutYou_inProgress",
     "CaseTypeID": "TaskListGolden",
     "Channel": "CaseWorker",
     "FieldShowCondition": "aboutYouStatus=\"IN_PROGRESS\"",
@@ -120,7 +121,7 @@
     "UserRole": ""
   },
   {
-    "CaseFieldID": "taskList_makeClaim_aboutYou_notAvailableYet",
+    "CaseFieldID": "taskList_aboutYou_notAvailableYet",
     "CaseTypeID": "TaskListGolden",
     "Channel": "CaseWorker",
     "FieldShowCondition": "aboutYouStatus=\"NOT_AVAILABLE_YET\"",
@@ -132,7 +133,7 @@
     "UserRole": ""
   },
   {
-    "CaseFieldID": "taskList_makeClaim_checkAndSubmit_available",
+    "CaseFieldID": "taskList_checkAndSubmit_available",
     "CaseTypeID": "TaskListGolden",
     "Channel": "CaseWorker",
     "FieldShowCondition": "checkAndSubmitStatus=\"AVAILABLE\"",
@@ -144,7 +145,7 @@
     "UserRole": ""
   },
   {
-    "CaseFieldID": "taskList_makeClaim_checkAndSubmit_done",
+    "CaseFieldID": "taskList_checkAndSubmit_done",
     "CaseTypeID": "TaskListGolden",
     "Channel": "CaseWorker",
     "FieldShowCondition": "checkAndSubmitStatus=\"DONE\"",
@@ -156,7 +157,7 @@
     "UserRole": ""
   },
   {
-    "CaseFieldID": "taskList_makeClaim_checkAndSubmit_inProgress",
+    "CaseFieldID": "taskList_checkAndSubmit_inProgress",
     "CaseTypeID": "TaskListGolden",
     "Channel": "CaseWorker",
     "FieldShowCondition": "checkAndSubmitStatus=\"IN_PROGRESS\"",
@@ -168,7 +169,7 @@
     "UserRole": ""
   },
   {
-    "CaseFieldID": "taskList_makeClaim_checkAndSubmit_notAvailableYet",
+    "CaseFieldID": "taskList_checkAndSubmit_notAvailableYet",
     "CaseTypeID": "TaskListGolden",
     "Channel": "CaseWorker",
     "FieldShowCondition": "checkAndSubmitStatus=\"NOT_AVAILABLE_YET\"",
@@ -180,7 +181,7 @@
     "UserRole": ""
   },
   {
-    "CaseFieldID": "taskList_makeClaim_group1",
+    "CaseFieldID": "taskList_aboutYou_group",
     "CaseTypeID": "TaskListGolden",
     "Channel": "CaseWorker",
     "FieldShowCondition": "aboutYouStatus=\"*\"",
@@ -192,7 +193,7 @@
     "UserRole": ""
   },
   {
-    "CaseFieldID": "taskList_makeClaim_group2",
+    "CaseFieldID": "taskList_checkAndSubmit_group",
     "CaseTypeID": "TaskListGolden",
     "Channel": "CaseWorker",
     "FieldShowCondition": "checkAndSubmitStatus=\"*\"",
@@ -204,7 +205,7 @@
     "UserRole": ""
   },
   {
-    "CaseFieldID": "taskList_makeClaim_rent_available",
+    "CaseFieldID": "taskList_rent_available",
     "CaseTypeID": "TaskListGolden",
     "Channel": "CaseWorker",
     "FieldShowCondition": "rentStatus=\"AVAILABLE\"",
@@ -216,7 +217,7 @@
     "UserRole": ""
   },
   {
-    "CaseFieldID": "taskList_makeClaim_rent_done",
+    "CaseFieldID": "taskList_rent_done",
     "CaseTypeID": "TaskListGolden",
     "Channel": "CaseWorker",
     "FieldShowCondition": "rentStatus=\"DONE\"",
@@ -228,7 +229,7 @@
     "UserRole": ""
   },
   {
-    "CaseFieldID": "taskList_makeClaim_rent_inProgress",
+    "CaseFieldID": "taskList_rent_inProgress",
     "CaseTypeID": "TaskListGolden",
     "Channel": "CaseWorker",
     "FieldShowCondition": "rentStatus=\"IN_PROGRESS\"",
@@ -240,7 +241,7 @@
     "UserRole": ""
   },
   {
-    "CaseFieldID": "taskList_makeClaim_rent_notAvailableYet",
+    "CaseFieldID": "taskList_rent_notAvailableYet",
     "CaseTypeID": "TaskListGolden",
     "Channel": "CaseWorker",
     "FieldShowCondition": "rentStatus=\"NOT_AVAILABLE_YET\"",

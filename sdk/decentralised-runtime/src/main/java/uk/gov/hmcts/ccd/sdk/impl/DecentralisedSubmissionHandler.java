@@ -107,8 +107,9 @@ class DecentralisedSubmissionHandler implements CaseSubmissionHandler {
     SubmitResponse<?> response = eventConfig.submit(
         new EventPayload(caseRef, domainCaseData, urlParams, afterCommit, null, state), null, null);
     if (completes && (response.getErrors() == null || response.getErrors().isEmpty())) {
-      // The draft is in the service's database, so it goes in the event's transaction.
-      taskList.get().discardDraft();
+      // After the commit, so a rollback leaves the draft for the user to submit again.
+      TaskListSession session = taskList.get();
+      afterCommit.add(session::discardDraft);
     }
     return response;
   }

@@ -105,10 +105,9 @@ public final class TaskListSection<T> {
         return page;
       }
       log.warn("The entry page rule of task list section '{}' returned '{}', which is not one of its pages", id, page);
-      return pageIds.stream().filter(candidate -> !hiddenPages.contains(candidate)).findFirst()
-          .orElse(pageIds.getFirst());
     }
-    return pageIds.getFirst();
+    return pageIds.stream().filter(candidate -> !hiddenPages.contains(candidate)).findFirst()
+        .orElse(pageIds.getFirst());
   }
 
   /**
