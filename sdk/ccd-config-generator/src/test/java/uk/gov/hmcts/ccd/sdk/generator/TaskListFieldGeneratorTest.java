@@ -74,6 +74,28 @@ public class TaskListFieldGeneratorTest {
 
   @Test
   @SneakyThrows
+  public void aReadOnlyRoleDoesNotReadTheStartAgainLinkByDefault() {
+    var builder = TaskListFixtures.newBuilder();
+    TaskListFixtures.event(builder).grant(java.util.Set.of(uk.gov.hmcts.ccd.sdk.api.Permission.R), UserRole.CAFCASS)
+        .taskList(t -> t.tab("nextSteps").submitSection("s").startAgain("Start again", "Start again", "Warn", "Ask?"))
+        .fields()
+        .section("a", "A", s -> { }).page("p").mandatory(TaskListCase::getCountry)
+        .section("s", "S", s -> { }).page("q").mandatory(TaskListCase::getYourName);
+
+    new AuthorisationCaseFieldGenerator<TaskListCase, State, UserRole>().write(tmp.getRoot(), builder.build());
+
+    var folder = new File(tmp.getRoot(), "AuthorisationCaseField");
+    var mapper = new ObjectMapper();
+    List<Map<String, Object>> reader = mapper.readValue(
+        new File(folder, UserRole.CAFCASS.getRole() + ".json"), new TypeReference<>() { });
+    List<Map<String, Object>> starter = mapper.readValue(
+        new File(folder, UserRole.LOCAL_AUTHORITY.getRole() + ".json"), new TypeReference<>() { });
+    assertThat(reader).extracting(row -> row.get("CaseFieldID")).doesNotContain("taskList_makeClaim_startAgain");
+    assertThat(starter).extracting(row -> row.get("CaseFieldID")).contains("taskList_makeClaim_startAgain");
+  }
+
+  @Test
+  @SneakyThrows
   public void onlyTheRolesOfTheStartAgainEventReadItsLink() {
     for (boolean named : new boolean[] {false, true}) {
       var builder = TaskListFixtures.newBuilder();

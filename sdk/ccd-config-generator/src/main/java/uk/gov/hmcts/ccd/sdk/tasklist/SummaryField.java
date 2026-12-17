@@ -14,6 +14,8 @@ import java.lang.reflect.AnnotatedElement;
  *     member that holds the answer: its field, getter and setter together. It is not a {@code Field} or a
  *     {@code Method}, so read annotations from it with {@code getAnnotation}. For an item of a collection it is the
  *     collection's member; null when the case data has none
+ * @param item true when the call is for one item of a collection, whose {@code id} and {@code member} are the
+ *     collection's; false for the whole answer, including a whole collection
  */
-public record SummaryField(String id, JavaType type, AnnotatedElement member) {
+public record SummaryField(String id, JavaType type, AnnotatedElement member, boolean item) {
 }

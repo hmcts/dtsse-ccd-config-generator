@@ -145,8 +145,12 @@ public final class TaskListSummaryRenderer {
   private record Context(JsonNode answers, BiFunction<SummaryField, JsonNode, Optional<String>> formatter) {
 
     Optional<String> custom(String path, JsonNode value, Slot slot) {
-      Optional<String> text = formatter.apply(
-          new SummaryField(path, slot == null ? null : slot.type(), slot == null ? null : slot.member()), value);
+      return custom(path, value, slot, false);
+    }
+
+    Optional<String> custom(String path, JsonNode value, Slot slot, boolean item) {
+      Optional<String> text = formatter.apply(new SummaryField(path, slot == null ? null : slot.type(),
+          slot == null ? null : slot.member(), item), value);
       return text == null ? Optional.empty() : text;
     }
   }
@@ -277,7 +281,7 @@ public final class TaskListSummaryRenderer {
       if (AnswerValues.isEmpty(element)) {
         continue;
       }
-      Optional<String> custom = context.custom(path, element, itemSlot);
+      Optional<String> custom = context.custom(path, element, itemSlot, true);
       String part = custom.isPresent() ? multiline(custom.get())
           : valueHtml(itemSlot, element, members, context, path);
       if (part != null && !part.isBlank()) {
@@ -287,8 +291,12 @@ public final class TaskListSummaryRenderer {
     if (parts.isEmpty()) {
       return null;
     }
-    boolean nested = parts.stream().anyMatch(part -> part.startsWith("<dl"));
-    return String.join(nested ? "" : LINE_BREAK, parts);
+    if (parts.stream().noneMatch(part -> part.startsWith("<dl"))) {
+      return String.join(LINE_BREAK, parts);
+    }
+    StringBuilder blocks = new StringBuilder();
+    parts.forEach(part -> blocks.append(part.startsWith("<dl") ? part : "<p class=\"govuk-body\">" + part + "</p>\n"));
+    return blocks.toString();
   }
 
   private static boolean isKnownObject(JsonNode value) {

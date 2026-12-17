@@ -28,6 +28,7 @@ public class SummaryCase {
   private DynamicList chosen;
   private List<ListValue<Doc>> documents;
   private List<ListValue<AddressUK>> addresses;
+  private List<ListValue<Details>> detailsList;
   private Details details;
   private Details secondDetails;
 

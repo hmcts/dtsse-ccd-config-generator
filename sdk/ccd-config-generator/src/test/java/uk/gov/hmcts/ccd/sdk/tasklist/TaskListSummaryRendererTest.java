@@ -189,6 +189,46 @@ public class TaskListSummaryRendererTest {
   }
 
   @Test
+  public void tellsTheFormatterAnItemOfACollectionFromTheWholeCollection() {
+    section("one", "Section", "page");
+    field("page", "addresses", "Addresses");
+    var addresses = answers.putArray("addresses");
+    addresses.addObject().putObject("value").put("AddressLine1", "1 High Street");
+    addresses.addObject().putObject("value").put("AddressLine1", "2 Low Road");
+    List<String> asked = new ArrayList<>();
+    formatter = (field, value) -> {
+      asked.add(field.id() + (field.item() ? "[item]" : ""));
+      return Optional.empty();
+    };
+
+    render();
+
+    assertThat(asked).containsExactly("addresses", "addresses[item]", "addresses[item]");
+  }
+
+  @Test
+  public void separatesCustomItemsFromEachOtherAndFromNestedLists() {
+    section("one", "Section", "page");
+    pageFields.computeIfAbsent("page", page -> new ArrayList<>()).add(new AnswerField("detailsList", "Details", null,
+        List.of(new AnswerField("reasons", "Reasons", null, List.of()))));
+    var items = answers.putArray("detailsList");
+    items.addObject().putObject("value").put("reasons", "first");
+    items.addObject().putObject("value").put("reasons", "second");
+    items.addObject().putObject("value").put("reasons", "third");
+    formatter = (field, value) -> field.item() && !value.get("reasons").asText().equals("third")
+        ? Optional.of("Custom " + value.get("reasons").asText()) : Optional.empty();
+
+    String html = render();
+
+    assertThat(html).contains("<p class=\"govuk-body\">Custom first</p>\n<p class=\"govuk-body\">Custom second</p>\n<dl");
+    assertThat(html).doesNotContain("Custom firstCustom");
+
+    formatter = (field, value) -> field.item() ? Optional.of("Custom " + value.get("reasons").asText())
+        : Optional.empty();
+    assertThat(render()).contains("Custom first<br>Custom second<br>Custom third");
+  }
+
+  @Test
   public void showsOneLineForEachItemOfACollection() {
     section("one", "Section", "page");
     field("page", "documents", "Documents");

@@ -148,24 +148,12 @@ public final class GeneratedPages {
       builder.endButtonLabel(startAgain.endButtonLabel());
     }
     builder.showCondition(TaskListTab.NEVER_SHOW);
-    Set<String> named = taskList.getStartAgainRoles();
+    Set<String> canStartAgain = canStartAgain(source, taskList);
     source.getGrants().asMap().forEach((role, permissions) -> {
-      boolean granted = named.isEmpty() ? !source.getHistoryOnlyRoles().contains(role.getRole())
-          : named.contains(role.getRole());
-      if (granted) {
+      if (canStartAgain.contains(role.getRole())) {
         builder.grant((Set<Permission>) Set.copyOf(permissions), role);
       }
     });
-    Set<String> canSubmit = source.getGrants().asMap().entrySet().stream()
-        .filter(entry -> !source.getHistoryOnlyRoles().contains(entry.getKey().getRole())
-            && entry.getValue().contains(Permission.C))
-        .map(entry -> entry.getKey().getRole()).collect(Collectors.toSet());
-    for (String role : named) {
-      if (!canSubmit.contains(role)) {
-        throw new IllegalStateException("Event '%s' task list: startAgainRoles names '%s', which does not have a"
-            .formatted(source.getId(), role) + " grant that includes C on the event, or has it as history-only");
-      }
-    }
     FieldCollection.FieldCollectionBuilder fields = builder.fields();
     fields.page(START_AGAIN_PAGE).pageLabel(startAgain.eventName());
     fields.label(startAgainWarningLabel(taskList.getEventId()),
@@ -181,6 +169,26 @@ public final class GeneratedPages {
         .fieldDisplayOrder(2)
         .showSummary(false));
     return event;
+  }
+
+  /**
+   * The roles that can start again: those the service names with startAgainRoles, otherwise every role of the task
+   * list event that is not history-only. Either way a role needs a grant that includes C on the event, which is what
+   * CCD asks to trigger it, and the same set is who is granted the event and who reads the link to it.
+   */
+  private static Set<String> canStartAgain(Event<?, ?, ?> source, TaskList<?> taskList) {
+    Set<String> eligible = source.getGrants().asMap().entrySet().stream()
+        .filter(entry -> !source.getHistoryOnlyRoles().contains(entry.getKey().getRole())
+            && entry.getValue().contains(Permission.C))
+        .map(entry -> entry.getKey().getRole()).collect(Collectors.toSet());
+    Set<String> named = taskList.getStartAgainRoles();
+    for (String role : named) {
+      if (!eligible.contains(role)) {
+        throw new IllegalStateException("Event '%s' task list: startAgainRoles names '%s', which does not have a"
+            .formatted(source.getId(), role) + " grant that includes C on the event, or has it as history-only");
+      }
+    }
+    return named.isEmpty() ? eligible : named;
   }
 
   @SuppressWarnings({"rawtypes", "unchecked"})

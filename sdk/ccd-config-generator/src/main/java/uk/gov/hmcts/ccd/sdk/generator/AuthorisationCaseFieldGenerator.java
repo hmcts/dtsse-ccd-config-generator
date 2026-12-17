@@ -145,10 +145,10 @@ class AuthorisationCaseFieldGenerator<T, S, R extends HasRole> implements Config
       }
     }
 
-    limitStartAgainLink(config, fieldRolePermissions);
     addPermissionsFromFields(fieldRolePermissions, config.getCaseClass());
 
     reportWithheldTabRead(config, readWithheld, fieldRolePermissions);
+    limitStartAgainLink(config, fieldRolePermissions);
 
     File folder = new File(root.getPath(), "AuthorisationCaseField");
     folder.mkdir();

@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.google.common.collect.ImmutableSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 import org.junit.Test;
 import uk.gov.hmcts.ccd.sdk.ConfigBuilderImpl;
 import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
@@ -21,8 +23,13 @@ import uk.gov.hmcts.reform.fpl.enums.UserRole;
 public class TaskListExtrasTest {
 
   private static ConfigBuilderImpl<TaskListCase, State, UserRole> declare(Consumer<TaskListBuilder> extras) {
+    return declare(extras, event -> event);
+  }
+
+  private static ConfigBuilderImpl<TaskListCase, State, UserRole> declare(Consumer<TaskListBuilder> extras,
+      UnaryOperator<Event.EventBuilder<TaskListCase, UserRole, State>> grants) {
     var builder = TaskListFixtures.newBuilder();
-    TaskListFixtures.event(builder).grantHistoryOnly(UserRole.HMCTS_ADMIN)
+    grants.apply(TaskListFixtures.event(builder).grantHistoryOnly(UserRole.HMCTS_ADMIN))
         .taskList(t -> {
           t.tab("nextSteps").submitSection("checkAndSubmit");
           extras.accept(t);
@@ -165,27 +172,22 @@ public class TaskListExtrasTest {
         .hasMessageContaining("summaryUnavailable is set but the event declares no summary page");
   }
 
-  private static ConfigBuilderImpl<TaskListCase, State, UserRole> declareWithRoles(
-      Consumer<TaskListBuilder> extras, java.util.Set<Permission> cafcass) {
-    var builder = TaskListFixtures.newBuilder();
-    TaskListFixtures.event(builder).grant(cafcass, UserRole.CAFCASS).grantHistoryOnly(UserRole.HMCTS_ADMIN)
-        .taskList(t -> {
-          t.tab("nextSteps").submitSection("checkAndSubmit");
-          extras.accept(t);
-        }).fields()
-        .section("aboutYou", "About you", s -> { })
-        .page("aboutPage").mandatory(TaskListCase::getCountry)
-        .section("checkAndSubmit", "Check and submit", s -> { })
-        .page("sotPage").mandatory(TaskListCase::getStatementOfTruth);
-    return builder;
+  @Test
+  public void startAgainRolesLimitTheGeneratedEventToTheRolesNamed() {
+    var config = declare(t -> t.startAgain("Start again", "Start your claim again", "Warn", "Ask?")
+        .startAgainRoles(UserRole.CAFCASS),
+        event -> event.grant(Permission.CRU, UserRole.CAFCASS)).build();
+
+    assertThat(config.getEvents().get("makeClaimStartAgain").getGrants().keySet()).containsExactly(UserRole.CAFCASS);
   }
 
   @Test
-  public void startAgainRolesLimitTheGeneratedEventToTheRolesNamed() {
-    var config = declareWithRoles(t -> t.startAgain("Start again", "Start your claim again", "Warn", "Ask?")
-        .startAgainRoles(UserRole.CAFCASS), Permission.CRU).build();
+  public void aRoleThatCannotCreateGetsNoStartAgainGrantByDefault() {
+    var config = declare(t -> t.startAgain("Start again", "Start your claim again", "Warn", "Ask?"),
+        event -> event.grant(Set.of(Permission.R), UserRole.CAFCASS)).build();
 
-    assertThat(config.getEvents().get("makeClaimStartAgain").getGrants().keySet()).containsExactly(UserRole.CAFCASS);
+    assertThat(config.getEvents().get("makeClaimStartAgain").getGrants().keySet())
+        .containsExactly(UserRole.LOCAL_AUTHORITY);
   }
 
   @Test
@@ -200,8 +202,9 @@ public class TaskListExtrasTest {
   public void startAgainRolesThatAreHistoryOnlyOrCannotCreateAreRefused() {
     var historyOnly = declare(t -> t.startAgain("Start again", "Start your claim again", "Warn", "Ask?")
         .startAgainRoles(UserRole.HMCTS_ADMIN));
-    var readOnly = declareWithRoles(t -> t.startAgain("Start again", "Start your claim again", "Warn", "Ask?")
-        .startAgainRoles(UserRole.CAFCASS), java.util.Set.of(Permission.R));
+    var readOnly = declare(t -> t.startAgain("Start again", "Start your claim again", "Warn", "Ask?")
+        .startAgainRoles(UserRole.CAFCASS),
+        event -> event.grant(Set.of(Permission.R), UserRole.CAFCASS));
 
     assertThatThrownBy(historyOnly::build).hasMessageContaining("startAgainRoles names 'caseworker-publiclaw-courtadmin'");
     assertThatThrownBy(readOnly::build).hasMessageContaining("startAgainRoles names 'caseworker-publiclaw-cafcass'");
