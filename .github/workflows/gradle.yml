@@ -18,6 +18,7 @@ jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -106,6 +107,7 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     environment:
       name: cftlib-acr-pull
       deployment: false
@@ -191,6 +193,7 @@ jobs:
     needs: [build, e2e]
     if: needs.build.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       pull-requests: write
@@ -280,6 +283,7 @@ jobs:
 
   migration-check:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     environment:
       name: cftlib-acr-pull
       deployment: false

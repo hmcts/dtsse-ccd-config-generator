@@ -18,6 +18,7 @@ concurrency:
 jobs:
   pcs-cftlib-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     environment:
       name: cftlib-acr-pull
       deployment: false

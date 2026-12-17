@@ -170,14 +170,15 @@ class HttpDocmosisRenderServiceTest {
       OutputStream out = exchange.getResponseBody();
       out.write(servedPdf, 0, 10);
       out.flush();
-      Thread.sleep(1_500); // stall mid-body, six times the read timeout, with the connection held open
+      Thread.sleep(3_000); // stall mid-body, twelve times the read timeout, with the connection held open
       out.write(servedPdf, 10, servedPdf.length - 10);
     });
     HttpDocmosisRenderService stalled = service(Duration.ofMillis(250), DocmosisConnection.DEFAULT_MAX_SOURCE_BYTES);
     long started = System.nanoTime();
     DocmosisRenderException timeout = catchThrowableOfType(DocmosisRenderException.class,
         () -> stalled.convertToPdf(source, "letter.docx", DOC));
-    assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(1));
+    // Well short of the stall, so the read timeout ended the call, with room for a slow runner.
+    assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(2));
     assertThat(timeout.isTransientFailure()).isTrue();
     assertThat(timeout.getMessage()).contains("timed out").contains("PT0.25S");
 

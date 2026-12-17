@@ -3,7 +3,9 @@ package uk.gov.hmcts.ccd.sdk.taskmanagement.delay.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static uk.gov.hmcts.ccd.sdk.taskmanagement.delay.internal.DelayUntilCalculator.DATE_FORMATTER;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -56,13 +58,16 @@ class DelayUntilDateTimeCalculatorTest {
 
   @Test
   void should_calculate_delay_until_when_time_is_given() {
-    String localDateTime = LocalDateTime.now().format(DATE_FORMATTER);
-
     DelayUntilRequest delayUntilRequest = DelayUntilRequest.builder()
         .delayUntilTime("16:00")
         .build();
 
+    // The calculator reads today itself, so a run that crosses midnight may see either day.
+    LocalDate before = LocalDate.now();
     LocalDateTime responseValue = delayUntilDateTimeCalculator.calculateDate(delayUntilRequest);
-    assertThat(responseValue).isEqualTo(LocalDateTime.parse(localDateTime + "T16:00"));
+    LocalDate after = LocalDate.now();
+
+    assertThat(responseValue.toLocalTime()).isEqualTo(LocalTime.of(16, 0));
+    assertThat(responseValue.toLocalDate()).isBetween(before, after);
   }
 }

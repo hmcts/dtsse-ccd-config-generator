@@ -39,3 +39,5 @@ Services & CCD are cyclically dependent
 If a change to `sdk/doc-toolkit` means the same request could now produce a different PDF (layout, page numbering, conversion, or which files are accepted), bump `DocRequestJson.RENDERING_VERSION` in the same PR, on both 7.x and master.
 
 The renderer does not read it. It is part of each stored request, so it changes the fingerprint `DocJobs.submit` uses to decide whether a document is up to date. Without the bump, documents already delivered are skipped and keep their old output, even when submitted again.
+
+`DocRequestJsonTest` pins the stored JSON, so the bump fails it until you regenerate its goldens with `./gradlew -p sdk :doc-toolkit:test --tests '*DocRequestJsonTest' -PupdateGoldens`. It fails the same way when a change to `DocRequestJson` alters the stored JSON by accident, which would re-render every stored document.

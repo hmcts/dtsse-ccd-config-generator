@@ -802,9 +802,10 @@ public class TestWithCCD extends CftlibTest {
             CaseworkerCreateBundle.CASEWORKER_CREATE_BUNDLE, Map.of());
         assertThat(HttpClientBuilder.create().build().execute(unchanged).getStatusLine().getStatusCode(),
             equalTo(201));
-        Thread.sleep(3000);
-        assertThat(db.queryForObject("SELECT count(*) FROM case_notes_documents WHERE reference = :ref",
-            Map.of("ref", caseRef), Integer.class), equalTo(versions));
+        // Hold the count for the whole window, so a document queued late fails rather than slipping past.
+        await().during(Duration.ofSeconds(3)).atMost(Duration.ofSeconds(5)).until(() ->
+            db.queryForObject("SELECT count(*) FROM case_notes_documents WHERE reference = :ref",
+                Map.of("ref", caseRef), Integer.class), equalTo(versions));
     }
 
     @Order(39)
@@ -1694,10 +1695,8 @@ public class TestWithCCD extends CftlibTest {
     await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> {
       Map<String, Object> processed = queryCurrentOutboxRow(outboxCaseId);
       assertThat(processed.get("status"), equalTo("FAILED"));
-      assertThat(
-        ((Number) processed.get("last_response_code")).intValue(),
-        anyOf(equalTo(200), equalTo(400))
-      );
+      // The poller records a failure only for a non-2xx response, so a FAILED row with 200 is itself a bug.
+      assertThat(((Number) processed.get("last_response_code")).intValue(), equalTo(400));
     });
   }
 
