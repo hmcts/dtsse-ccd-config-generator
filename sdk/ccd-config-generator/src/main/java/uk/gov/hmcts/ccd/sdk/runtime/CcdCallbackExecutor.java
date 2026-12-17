@@ -117,8 +117,10 @@ public class CcdCallbackExecutor {
     CaseDetails details = convertCaseDetails(request.getCaseDetails());
     session.ifPresent(open -> details.setData(open.mergeSavedAnswers(details.getData(), null)));
     AboutToStartOrSubmitResponse response = callback.handle(details);
-    if (session.isPresent() && response != null && response.getData() != null) {
-      response.setData(session.get().withSummary(response.getData()));
+    if (session.isPresent() && response != null && (response.getData() != null || session.get().hasSummary())) {
+      // No data from the callback leaves the case as it is, so the summary goes on the case as it is.
+      Object kept = response.getData() != null ? response.getData() : details.getData();
+      response.setData(session.get().withSummary(kept));
     }
     return response;
   }

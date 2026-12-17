@@ -153,6 +153,13 @@ public final class TaskListBuilder {
     return cancelLink;
   }
 
+  /**
+   * The section the summary page opens: the one named, otherwise the submit section.
+   */
+  String getSummarySectionId() {
+    return summaryPage == null ? null : summaryPage.sectionId() == null ? submitSectionId : summaryPage.sectionId();
+  }
+
   String getTabId() {
     return tabId;
   }

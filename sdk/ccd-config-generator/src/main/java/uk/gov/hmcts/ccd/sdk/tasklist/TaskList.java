@@ -35,7 +35,9 @@ public final class TaskList<T> {
     this.tabLabel = config.getTabLabel();
     this.submitSectionId = config.getSubmitSectionId();
     this.incompleteMessage = config.getIncompleteMessage();
-    this.summaryPage = config.getSummaryPage();
+    this.summaryPage = config.getSummaryPage() == null ? null : new TaskListBuilder.SummaryPage(
+        config.getSummarySectionId(), config.getSummaryPage().pageId(), config.getSummaryPage().label(),
+        config.getSummaryPage().intro());
     this.startAgain = config.getStartAgain();
     this.intro = config.getIntro();
     this.cancelLink = config.getCancelLink();
@@ -70,9 +72,7 @@ public final class TaskList<T> {
    * The page that lists every answer, or null when the event declares none. Its section is never null.
    */
   public TaskListBuilder.SummaryPage getSummaryPage() {
-    return summaryPage == null ? null
-        : new TaskListBuilder.SummaryPage(summaryPage.sectionId() == null ? submitSectionId : summaryPage.sectionId(),
-            summaryPage.pageId(), summaryPage.label(), summaryPage.intro());
+    return summaryPage;
   }
 
   /**
@@ -99,6 +99,10 @@ public final class TaskList<T> {
    */
   public EventPages getEventPages() {
     return eventPages.get();
+  }
+
+  private boolean isSummaryPage(String pageId) {
+    return summaryPage != null && summaryPage.pageId().equals(pageId);
   }
 
   public boolean isSubmitSection(TaskListSection<T> section) {
@@ -138,7 +142,8 @@ public final class TaskList<T> {
                                          Function<TaskListSection<T>, QuestionProgress> progress) {
     List<TaskListSection<T>> applicable = sections.stream()
         .filter(section -> section.appliesTo(data))
-        .filter(section -> section.getPageIds().stream().anyMatch(page -> !hiddenPages.contains(page)))
+        .filter(section -> section.getPageIds().stream().filter(page -> !isSummaryPage(page))
+            .anyMatch(page -> !hiddenPages.contains(page)))
         .toList();
     Map<String, TaskStatus> resolved = new HashMap<>();
 

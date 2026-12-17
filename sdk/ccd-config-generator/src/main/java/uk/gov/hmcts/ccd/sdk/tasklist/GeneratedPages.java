@@ -57,7 +57,7 @@ public final class GeneratedPages {
     if (summary == null) {
       return;
     }
-    String sectionId = summary.sectionId() == null ? config.getSubmitSectionId() : summary.sectionId();
+    String sectionId = config.getSummarySectionId();
     TaskListSection<?> section = fields.getSections().stream().filter(candidate -> candidate.getId().equals(sectionId))
         .findFirst().orElse(null);
     if (section == null || section.getPageIds().isEmpty()) {
@@ -129,7 +129,7 @@ public final class GeneratedPages {
     String confirmField = TaskListTab.startAgainConfirmField(taskList);
     String taskListEventId = taskList.getEventId();
     builder.generatedSubmitHandler(Set.of(confirmField), (event, generated) -> {
-      JsonNode answer = generated.ownFields().get(confirmField);
+      JsonNode answer = generated == null ? null : generated.ownFields().get(confirmField);
       if (answer != null && "Yes".equalsIgnoreCase(answer.asText())) {
         long caseReference = event.caseReference();
         event.afterCommit(() -> {

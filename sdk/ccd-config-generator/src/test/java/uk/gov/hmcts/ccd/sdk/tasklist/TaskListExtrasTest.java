@@ -225,6 +225,31 @@ public class TaskListExtrasTest {
   }
 
   @Test
+  public void theSummaryPageDoesNotKeepASectionApplyingWhoseOwnPagesAreAllHidden() {
+    var builder = TaskListFixtures.newBuilder();
+    TaskListFixtures.event(builder).taskList(t -> t.tab("nextSteps").submitSection("submit")
+        .summaryPage("check", "Check", "Check.")).fields()
+        .section("about", "About", s -> { }).page("aboutPage").mandatory(TaskListCase::getCountry)
+        .section("submit", "Submit", s -> { }).page("sotPage").showCondition("country=\"Wales\"")
+        .mandatory(TaskListCase::getStatementOfTruth);
+    var taskList = builder.build().getEvents().get(TaskListFixtures.EVENT).getTaskList();
+
+    var statuses = taskList.statuses(new TaskListCase(), java.util.Set.of(), java.util.Set.of("sotPage"),
+        section -> new TaskList.QuestionProgress(1, 0));
+
+    assertThat(statuses).extracting(status -> status.section().getId()).containsExactly("about");
+  }
+
+  @Test
+  public void theSummarySectionDefaultsToTheSubmitSectionOnce() {
+    var taskList = declare(t -> t.summaryPage("check", "Check", "Check.")).build().getEvents()
+        .get(TaskListFixtures.EVENT).getTaskList();
+
+    assertThat(taskList.getSummaryPage().sectionId()).isEqualTo("checkAndSubmit");
+    assertThat(taskList.getSummaryPage()).isSameAs(taskList.getSummaryPage());
+  }
+
+  @Test
   public void theStartedFieldIsYesOnceASectionIsInProgressOrDone() {
     ResolvedCCDConfig<TaskListCase, State, UserRole> config = declare(t -> t.intro("a", "b", "c", "d")).build();
     var taskList = config.getEvents().get(TaskListFixtures.EVENT).getTaskList();

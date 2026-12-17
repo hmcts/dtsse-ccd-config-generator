@@ -112,7 +112,7 @@ public final class TaskListSummaryRenderer {
         }
       }
       if (!rows.isEmpty()) {
-        html.append("<h2 class=\"govuk-heading-m\">").append(Html.escape(section.getTitle())).append("</h2>\n");
+        html.append("<h2 class=\"govuk-heading-m\">").append(multiline(section.getTitle())).append("</h2>\n");
         html.append(listHtml(rows, "govuk-summary-list"));
       }
     }
@@ -154,7 +154,7 @@ public final class TaskListSummaryRenderer {
       return List.of();
     }
     String label = labelHtml(field.label(), context.answers());
-    return List.of(new Row(label == null ? Html.escape(fallbackLabel) : label, valueHtml));
+    return List.of(new Row(label == null ? multiline(fallbackLabel) : label, valueHtml));
   }
 
   /**
@@ -173,10 +173,10 @@ public final class TaskListSummaryRenderer {
       if (AnswerValues.isEmpty(value) || !value.isValueNode()) {
         return null;
       }
-      html.append(Html.escape(label.substring(end, matcher.start()))).append(Html.escape(value.asText()));
+      html.append(multiline(label.substring(end, matcher.start()))).append(multiline(value.asText()));
       end = matcher.end();
     }
-    return html.append(Html.escape(label.substring(end))).toString();
+    return html.append(multiline(label.substring(end))).toString();
   }
 
   private List<Row> memberRows(JavaType type, JsonNode complex, List<AnswerField> members, Context context,
@@ -283,14 +283,14 @@ public final class TaskListSummaryRenderer {
 
   private String knownObjectText(JsonNode value) {
     if (value.has("document_filename")) {
-      return Html.escape(value.get("document_filename").asText());
+      return multiline(value.get("document_filename").asText());
     }
     if (isAddress(value)) {
       List<String> parts = new ArrayList<>();
       for (String part : ADDRESS_PARTS) {
         JsonNode line = value.get(part);
         if (!AnswerValues.isEmpty(line)) {
-          parts.add(Html.escape(line.asText().strip()));
+          parts.add(multiline(line.asText().strip()));
         }
       }
       return parts.isEmpty() ? null : String.join(", ", parts);
@@ -317,7 +317,7 @@ public final class TaskListSummaryRenderer {
 
   private static String labelOf(JsonNode element) {
     JsonNode label = element.isObject() ? element.get("label") : element;
-    return label == null || label.isNull() ? "" : Html.escape(label.asText());
+    return label == null || label.isNull() ? "" : multiline(label.asText());
   }
 
   private String leafText(Slot slot, JsonNode value) {
@@ -327,13 +327,13 @@ public final class TaskListSummaryRenderer {
       if (slot.money()) {
         BigDecimal pounds = new BigDecimal(text).movePointLeft(2);
         DecimalFormat pounds2dp = new DecimalFormat("#,##0.00", DecimalFormatSymbols.getInstance(Locale.UK));
-        return Html.escape("£" + pounds2dp.format(pounds));
+        return multiline("£" + pounds2dp.format(pounds));
       }
       if (raw == YesOrNo.class || raw == Boolean.class || raw == boolean.class) {
         return "yes".equalsIgnoreCase(text) || "true".equalsIgnoreCase(text) ? "Yes" : "No";
       }
       if (raw.isEnum()) {
-        return Html.escape(enumLabel(mapper.convertValue(value, raw)));
+        return multiline(enumLabel(mapper.convertValue(value, raw)));
       }
       if (raw == LocalDate.class) {
         return LocalDate.parse(text).format(DATE);

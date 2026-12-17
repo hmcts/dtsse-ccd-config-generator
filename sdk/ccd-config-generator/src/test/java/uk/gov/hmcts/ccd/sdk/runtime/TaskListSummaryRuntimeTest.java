@@ -165,6 +165,33 @@ public class TaskListSummaryRuntimeTest {
   }
 
   @Test
+  public void aStartCallbackReturningNoDataStillGetsTheSummaryOnTheCaseAsItIs() throws Exception {
+    var builder = TaskListFixtures.newBuilder();
+    builder.decentralisedEvent(TaskListFixtures.EVENT, e -> SubmitResponse.<State>defaultResponse())
+        .forStates(State.Open).name("Make a claim")
+        .aboutToStartCallback(details -> AboutToStartOrSubmitResponse.<TaskListCase, State>builder().build())
+        .taskList(t -> t.tab("nextSteps").submitSection("a").summaryPage("check", "Check", "Check.")).fields()
+        .section("a", "About you", s -> { })
+        .page("aboutPage").mandatory(TaskListCase::getCountry)
+        .page("check2").optional(TaskListCase::getYourEmail);
+    var registry = new ResolvedConfigRegistry(List.of(builder.build()));
+    var beans = new DefaultListableBeanFactory();
+    beans.registerSingleton("store", store);
+    var tl = new TaskListRuntime(registry, MAPPER, (ObjectProvider) beans.getBeanProvider(TaskListDraftStore.class),
+        (ObjectProvider) beans.getBeanProvider(TaskListHooks.class));
+    var runtimes = new DefaultListableBeanFactory();
+    runtimes.registerSingleton("runtime", tl);
+    var withCallback = new CcdCallbackExecutor(registry, MAPPER, (ObjectProvider) beans.getBeanProvider(Object.class),
+        (ObjectProvider) runtimes.getBeanProvider(TaskListRuntime.class));
+
+    var response = withCallback.aboutToStart(request(Map.of("country", "England", "tags", List.of())), "t", null);
+
+    JsonNode data = MAPPER.valueToTree(response.getData());
+    assertThat(data.get(SUMMARY).asText()).contains("England");
+    assertThat(data.get("country").asText()).isEqualTo("England");
+  }
+
+  @Test
   public void theSummaryIsAMarkerWhenNothingIsAnswered() throws Exception {
     AboutToStartOrSubmitResponse response = executor.aboutToStart(request(Map.of("tags", List.of())), "token", null);
 

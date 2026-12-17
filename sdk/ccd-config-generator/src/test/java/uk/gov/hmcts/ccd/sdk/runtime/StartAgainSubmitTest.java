@@ -68,6 +68,22 @@ public class StartAgainSubmitTest {
   }
 
   @Test
+  public void callingTheHandlerWithoutGeneratedFieldsIsNotAConfirmation() {
+    var builder = TaskListFixtures.newBuilder();
+    TaskListFixtures.event(builder).taskList(t -> t.tab("nextSteps")
+        .startAgain("Start again", "Start your claim again", "Warn", "Ask?")).fields()
+        .section("a", "A", s -> { }).page("p").mandatory(TaskListCase::getCountry);
+    var event = builder.build().getEvents().get("makeClaimStartAgain");
+
+    var response = event.getSubmitHandler().submit(new EventPayload<>(7L, new TaskListCase(),
+        new LinkedMultiValueMap<>(), afterCommit));
+
+    assertThat(response.getErrors()).isNullOrEmpty();
+    afterCommit.run();
+    assertThat(resets).isEmpty();
+  }
+
+  @Test
   public void aStoreFailingAfterTheCommitDoesNotFailTheRequest() {
     failing = true;
     submit(TextNode.valueOf("Yes"));

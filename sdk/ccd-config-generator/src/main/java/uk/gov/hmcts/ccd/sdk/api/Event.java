@@ -146,7 +146,8 @@ public class Event<T, R extends HasRole, S> {
 
   /**
    * Runs the submit handler. The frontend's payload and the user who sent it are an external
-   * event's; both are null for a decentralised event.
+   * event's; both are null for a decentralised event, except that an event the SDK generates is given the values of
+   * its own generated fields as the payload, and does nothing without them.
    */
   public SubmitResponse<S> submit(EventPayload<T, S> event, Object payload, ExternalUser user) {
     return onSubmit.apply(event, payload, user);

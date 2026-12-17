@@ -306,6 +306,23 @@ public class TaskListSummaryRendererTest {
   }
 
   @Test
+  public void newlinesInLabelsAndSubstitutedAnswersNeverLeaveABlankLineOrALiveMarkdownLink() {
+    String hostile = "first\n\n[link](https://x)\r\n\r\nlast";
+    section("one", hostile, "page");
+    field("page", "yesOrNo", "Label " + hostile + " ");
+    field("page", "frequency", " ");
+    pageLabels.put("page", hostile);
+    answers.put("yesOrNo", "Yes");
+    answers.put("frequency", "FORTNIGHTLY");
+    answers.put("text", hostile);
+
+    String html = render();
+
+    assertThat(html).contains("[link](https://x)");
+    assertThat(html.lines()).isNotEmpty().allSatisfy(line -> assertThat(line).isNotBlank().startsWith("<"));
+  }
+
+  @Test
   public void hasNoIndentationOrBlankLinesSoManageCaseLeavesTheHtmlAlone() {
     section("one", "Section", "page");
     field("page", "yesOrNo", "Rent?");

@@ -95,7 +95,7 @@ public final class TaskListFactory {
   private static void checkGenerated(String problem, TaskListBuilder config, Set<String> sections) {
     TaskListBuilder.SummaryPage summary = config.getSummaryPage();
     if (summary != null) {
-      String sectionId = summary.sectionId() == null ? config.getSubmitSectionId() : summary.sectionId();
+      String sectionId = config.getSummarySectionId();
       if (sectionId == null || !sections.contains(sectionId)) {
         throw new IllegalStateException(problem + "the summary page opens section '" + sectionId + "', which is not"
             + " a declared section; name one or declare the submit section");
