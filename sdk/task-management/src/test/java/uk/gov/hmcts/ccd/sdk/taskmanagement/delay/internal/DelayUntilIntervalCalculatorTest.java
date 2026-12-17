@@ -7,10 +7,14 @@ import static uk.gov.hmcts.ccd.sdk.taskmanagement.delay.internal.DelayUntilInter
 import static uk.gov.hmcts.ccd.sdk.taskmanagement.delay.internal.DelayUntilIntervalData.MUST_BE_WORKING_DAY_NO;
 import static uk.gov.hmcts.ccd.sdk.taskmanagement.delay.internal.DelayUntilIntervalData.MUST_BE_WORKING_DAY_PREVIOUS;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Random;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.ccd.sdk.bankholidays.BankHoliday;
@@ -320,6 +324,49 @@ class DelayUntilIntervalCalculatorTest {
     assertThatThrownBy(() -> delayUntilIntervalCalculator.calculateDate(delayUntilRequest))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageStartingWith("Every day of the week is non-working");
+  }
+
+  /**
+   * Checks the calculator against a count of working days made independently of it, over random origins
+   * and intervals in the years the bundled bank holidays cover. The seed is in the failure message.
+   */
+  @Test
+  void skippingNonWorkingDaysLandsExactlyTheIntervalOfWorkingDaysAway() {
+    BankHolidays bundled = BankHolidays.bundled();
+    Set<LocalDate> holidays = bundled.holidays(Division.ENGLAND_AND_WALES).stream()
+        .map(BankHoliday::date).collect(Collectors.toSet());
+    DelayUntilIntervalCalculator calculator = new DelayUntilIntervalCalculator(new WorkingDayIndicator(bundled));
+    long seed = System.nanoTime();
+    Random random = new Random(seed);
+
+    for (int i = 0; i < 500; i++) {
+      LocalDate origin = LocalDate.of(2020, 1, 1).plusDays(random.nextInt(365 * 8));
+      int interval = random.nextInt(61) - 30;
+      if (interval == 0) {
+        continue;
+      }
+      LocalDate result = calculator.calculateDate(DelayUntilRequest.builder()
+          .delayUntilOrigin(origin + "T09:30")
+          .delayUntilIntervalDays(interval)
+          .delayUntilNonWorkingCalendar(CALENDAR_URI)
+          .delayUntilNonWorkingDaysOfWeek("SATURDAY,SUNDAY")
+          .delayUntilSkipNonWorkingDays(true)
+          .build()).toLocalDate();
+
+      String example = "seed " + seed + ": " + interval + " working days from " + origin + " gave " + result;
+      assertThat(isWorkingDay(result, holidays)).as(example).isTrue();
+      assertThat(Integer.signum(result.compareTo(origin))).as(example).isEqualTo(Integer.signum(interval));
+      // Forwards, the working days after the origin up to the result; backwards, from the result up to the
+      // day before the origin. The origin itself never counts, working day or not.
+      long workingDays = (interval > 0 ? origin.plusDays(1).datesUntil(result.plusDays(1)) : result.datesUntil(origin))
+          .filter(date -> isWorkingDay(date, holidays)).count();
+      assertThat(workingDays).as(example).isEqualTo(Math.abs(interval));
+    }
+  }
+
+  private static boolean isWorkingDay(LocalDate date, Set<LocalDate> holidays) {
+    return date.getDayOfWeek() != DayOfWeek.SATURDAY && date.getDayOfWeek() != DayOfWeek.SUNDAY
+        && !holidays.contains(date);
   }
 
   private static DelayUntilIntervalCalculator calculator(LocalDate... bankHolidays) {

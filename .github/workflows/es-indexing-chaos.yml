@@ -6,7 +6,7 @@ on:
     paths:
       - '.github/workflows/es-indexing-chaos.yml'
       - 'sdk/ccd-runtime-indexing/**'
-      - 'sdk/decentralised-runtime/src/main/resources/dataruntime-db/migration/**'
+      - 'sdk/decentralised-runtime/src/main/**'
   merge_group:
 
 permissions:
