@@ -60,13 +60,12 @@ class AuthorisationCaseFieldGenerator<T, S, R extends HasRole> implements Config
       for (Field.FieldBuilder fb : fields) {
 
         for (R role : event.getGrants().keys()) {
-          if (event.getHistoryOnlyRoles().contains(role)) {
-            continue;
-          }
-          Set<Permission> perm = new HashSet<>(fb.build().isImmutable()
-              ? Permission.CR
-              : event.getGrants().get(role));
-          if (!perm.contains(Permission.D) && fb.build().isMutableList()) {
+          // History-only roles read the event's fields in case history and never write them.
+          boolean historyOnly = event.getHistoryOnlyRoles().contains(role.getRole());
+          Set<Permission> perm = new HashSet<>(historyOnly
+              ? Set.of(Permission.R)
+              : fb.build().isImmutable() ? Permission.CR : event.getGrants().get(role));
+          if (!historyOnly && !perm.contains(Permission.D) && fb.build().isMutableList()) {
             perm.add(Permission.D);
           }
 
