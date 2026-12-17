@@ -49,14 +49,14 @@ public class TaskOutboxPoller {
 
   @Scheduled(fixedDelayString = "${task-management.outbox.poller.delay:1000}")
   public void poll() {
-    List<TaskOutboxRecord> records = repository.findPending(batchSize, retryPolicy.getMaxAttempts());
+    List<TaskOutboxRecord> records = repository.claimPending(batchSize, retryPolicy.getMaxAttempts());
     int statusCode;
 
     for (TaskOutboxRecord record : records) {
-      if (!repository.markProcessing(record.id())) {
+      if (!repository.renewClaim(record)) {
+        log.info("Task outbox {} skipped: its claim timed out and another poller has claimed it", record.id());
         continue;
       }
-
       try {
         TaskAction action = TaskAction.fromId(record.requestedAction());
 
