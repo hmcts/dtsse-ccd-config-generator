@@ -85,31 +85,17 @@ public class ResolvedConfigRegistry {
     if (data == null || caseType == null) {
       return data;
     }
-    Set<String> generated = new HashSet<>(taskListFieldIds(caseType));
-    generated.removeAll(keep);
+    Set<String> generated = taskListFieldIds(caseType);
+    if (!keep.isEmpty()) {
+      generated = new HashSet<>(generated);
+      generated.removeAll(keep);
+    }
     if (generated.isEmpty() || data.keySet().stream().noneMatch(generated::contains)) {
       return data;
     }
     Map<String, V> kept = new LinkedHashMap<>(data);
     kept.keySet().removeAll(generated);
     return kept;
-  }
-
-  /**
-   * The task list event that the event is the generated start again event of, empty for any other event.
-   */
-  public Optional<StartAgainEvent> startAgainEvent(String caseType, String eventId) {
-    return find(caseType).flatMap(config -> config.getEvents().values().stream()
-        .filter(event -> event.getTaskList() != null && event.getTaskList().getStartAgain() != null
-            && TaskListTab.startAgainEventId(event.getTaskList()).equals(eventId))
-        .map(event -> new StartAgainEvent(event.getId(), TaskListTab.startAgainConfirmField(event.getTaskList())))
-        .findFirst());
-  }
-
-  /**
-   * A start again event's task list event, and the field it asks whether to delete the answers.
-   */
-  public record StartAgainEvent(String taskListEventId, String confirmField) {
   }
 
   /**

@@ -71,4 +71,37 @@ public class TaskListFieldGeneratorTest {
     assertThat(otherRole).extracting(row -> row.get("CaseFieldID")).doesNotContain("aboutYouStatus",
         "makeClaimTaskListShown", "taskList_aboutYou_done");
   }
+
+  @Test
+  @SneakyThrows
+  public void theSummaryFieldIsReadableByTheRolesOfTheEventWhateverTheGrants() {
+    for (boolean explicit : new boolean[] {false, true}) {
+      var builder = TaskListFixtures.newBuilder();
+      var event = TaskListFixtures.event(builder).grantHistoryOnly(UserRole.HMCTS_ADMIN);
+      if (explicit) {
+        event.explicitGrants();
+      }
+      event.taskList(t -> t.tab("nextSteps").submitSection("s").summaryPage("check", "Check", "Check.")).fields()
+          .section("a", "A", s -> { }).page("p").mandatory(TaskListCase::getCountry)
+          .section("s", "S", s -> { }).page("q").mandatory(TaskListCase::getYourName);
+      var out = tmp.newFolder();
+
+      new AuthorisationCaseFieldGenerator<TaskListCase, State, UserRole>().write(out, builder.build());
+
+      var folder = new File(out, "AuthorisationCaseField");
+      var mapper = new ObjectMapper();
+      List<Map<String, Object>> reader = mapper.readValue(
+          new File(folder, UserRole.LOCAL_AUTHORITY.getRole() + ".json"), new TypeReference<>() { });
+      assertThat(reader).as("explicit " + explicit).anySatisfy(row -> {
+        assertThat(row.get("CaseFieldID")).isEqualTo("makeClaimSummary");
+        assertThat((String) row.get("CRUD")).contains("R");
+      });
+      File historyOnly = new File(folder, UserRole.HMCTS_ADMIN.getRole() + ".json");
+      if (historyOnly.exists()) {
+        List<Map<String, Object>> rows = mapper.readValue(historyOnly, new TypeReference<>() { });
+        assertThat(rows).extracting(row -> row.get("CaseFieldID")).as("explicit " + explicit)
+            .doesNotContain("makeClaimSummary");
+      }
+    }
+  }
 }

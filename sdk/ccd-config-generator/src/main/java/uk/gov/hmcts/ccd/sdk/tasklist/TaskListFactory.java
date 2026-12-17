@@ -100,37 +100,18 @@ public final class TaskListFactory {
         throw new IllegalStateException(problem + "the summary page opens section '" + sectionId + "', which is not"
             + " a declared section; name one or declare the submit section");
       }
-      if (!GeneratedPages.PAGE_ID.matcher(String.valueOf(summary.pageId())).matches()
-          || isBlank(summary.label()) || isBlank(summary.intro())) {
-        throw new IllegalStateException(problem + "the summary page needs a page ID of letters, digits, hyphens and"
-            + " underscores, a label and an intro");
+      if (!GeneratedPages.PAGE_ID.matcher(summary.pageId()).matches()) {
+        throw new IllegalStateException(problem + "the summary page ID '" + summary.pageId() + "' must be letters,"
+            + " digits, hyphens and underscores");
       }
     }
     TaskListBuilder.StartAgain startAgain = config.getStartAgain();
     if (startAgain != null) {
-      if (isBlank(startAgain.linkText()) || isBlank(startAgain.eventName()) || isBlank(startAgain.warning())
-          || isBlank(startAgain.question())) {
-        throw new IllegalStateException(problem + "start again needs link text, an event name, a warning and a"
-            + " question");
-      }
       if (startAgain.eventName().length() > GeneratedPages.MAX_EVENT_NAME_LENGTH) {
         throw new IllegalStateException(problem + "the start again event name '" + startAgain.eventName()
             + "' is longer than the " + GeneratedPages.MAX_EVENT_NAME_LENGTH + " characters CCD allows");
       }
     }
-    TaskListBuilder.Intro intro = config.getIntro();
-    if (intro != null && (isBlank(intro.startHeading()) || isBlank(intro.startText())
-        || isBlank(intro.resumeHeading()) || isBlank(intro.resumeText()))) {
-      throw new IllegalStateException(problem + "the intro needs a heading and text for each of its two states");
-    }
-    TaskListBuilder.CancelLink cancel = config.getCancelLink();
-    if (cancel != null && (isBlank(cancel.text()) || isBlank(cancel.href()))) {
-      throw new IllegalStateException(problem + "the cancel link needs text and a href");
-    }
-  }
-
-  private static boolean isBlank(String text) {
-    return text == null || text.isBlank();
   }
 
   private static <T> void checkPagesBelong(String problem, TaskListSection<T> section) {

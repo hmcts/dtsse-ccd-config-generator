@@ -240,6 +240,76 @@ public class TaskListExtrasTest {
         .contains("makeClaimTaskListStarted");
   }
 
+  @Test
+  public void badArgumentsAreRefusedWithAClearMessage() {
+    assertThatThrownBy(() -> new TaskListBuilder().summaryPage(null, "Label", "Intro"))
+        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("summaryPage: pageId must not be");
+    assertThatThrownBy(() -> new TaskListBuilder().summaryPage("page", " ", "Intro"))
+        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("summaryPage: label must not be");
+    assertThatThrownBy(() -> new TaskListBuilder().summaryPage("section", "page", "Label", null))
+        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("summaryPage: intro must not be");
+    assertThatThrownBy(() -> new TaskListBuilder().startAgain("Link", null, "Warn", "Ask"))
+        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("startAgain: eventName must not be");
+    assertThatThrownBy(() -> new TaskListBuilder().startAgain("Link", "Name", "Warn", ""))
+        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("startAgain: question must not be");
+    assertThatThrownBy(() -> new TaskListBuilder().intro("a", "b", "c", null))
+        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("intro: resumeText must not be");
+    assertThatThrownBy(() -> new TaskListBuilder().cancelLink("Cancel", " "))
+        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("cancelLink: href must not be");
+  }
+
+  @Test
+  public void theSummaryPageIsShownOnlyWhileItsFieldHasAValue() throws Exception {
+    var event = declare(t -> t.summaryPage("checkAnswers", "Check", "Check.")).build().getEvents()
+        .get(TaskListFixtures.EVENT);
+    String condition = event.getFields().getPageShowConditions().get("checkAnswers");
+    var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+
+    assertThat(condition).isEqualTo("makeClaimSummary=\"*\"");
+    assertThat(ShowConditionEvaluator.isVisible(condition, mapper.readTree("{}"))).isFalse();
+    assertThat(ShowConditionEvaluator.isVisible(condition, mapper.readTree("{\"makeClaimSummary\":\"<div></div>\"}")))
+        .isTrue();
+  }
+
+  @Test
+  public void aGeneratedFieldThatClashesWithAFieldAnotherEventDeclaresIsRefused() {
+    for (String id : List.of("makeClaimSummaryIntro", "makeClaimSummaryAnswers", "makeClaimStartAgainWarning",
+        "makeClaimStartAgainConfirm", "makeClaimTaskListStarted", "makeClaimSummary")) {
+      var builder = declare(t -> t.summaryPage("checkAnswers", "Check", "Check.")
+          .startAgain("Start again", "Start again", "Warn", "Ask?").intro("a", "b", "c", "d"));
+      builder.event("other").forState(State.Open).name("Other").grant(Permission.CRU, UserRole.LOCAL_AUTHORITY)
+          .fields().page("x").label(id, "A label");
+
+      assertThatThrownBy(builder::build).as(id).isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(id).hasMessageContaining("clashes with");
+    }
+  }
+
+  @Test
+  public void generatedFieldsOfTwoEventsWhoseIdsDifferOnlyByHyphensClash() {
+    var builder = declare(t -> t.summaryPage("checkAnswers", "Check", "Check."));
+    builder.decentralisedEvent("make-claim", event -> null, event -> event.caseData())
+        .forStates(State.Open).name("Other").grant(Permission.CRU, UserRole.LOCAL_AUTHORITY)
+        .taskList(t -> t.tab("nextSteps").summaryPage("p", "Check", "Check.").submitSection("s")).fields()
+        .section("s", "S", section -> { }).page("a").mandatory(TaskListCase::getYourName);
+
+    assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("is also generated for event");
+  }
+
+  @Test
+  public void aStartAgainEventIdLongerThanCcdAllowsIsRefused() {
+    var builder = TaskListFixtures.newBuilder();
+    String id = "an".repeat(34);
+    builder.decentralisedEvent(id, event -> null, event -> event.caseData())
+        .forStates(State.Open).name("Make").grant(Permission.CRU, UserRole.LOCAL_AUTHORITY)
+        .taskList(t -> t.tab("nextSteps").startAgain("Start again", "Start again", "Warn", "Ask?")).fields()
+        .section("s", "S", section -> { }).page("a").mandatory(TaskListCase::getYourName);
+
+    assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("longer than the 70 characters CCD allows an event ID");
+  }
+
   private static int indexOf(List<TabField> fields, String id) {
     for (int index = 0; index < fields.size(); index++) {
       if (fields.get(index).getId().equals(id)) {

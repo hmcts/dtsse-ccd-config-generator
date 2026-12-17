@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import lombok.extern.slf4j.Slf4j;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.api.callback.MidEvent;
@@ -42,6 +43,7 @@ import uk.gov.hmcts.ccd.sdk.tasklist.TaskStatus;
  * what the page's own callback cleared, or what the user emptied on the page, and takes the affected pages out of
  * the saved pages.
  */
+@Slf4j
 @SuppressWarnings({"unchecked", "rawtypes"})
 public final class TaskListSession {
 
@@ -171,6 +173,11 @@ public final class TaskListSession {
    */
   private Set<String> stableHiddenPages(JsonNode data, Set<String> except,
                                         Function<Set<String>, Set<String>> keysOf) {
+    if (hasSummary()) {
+      // Its condition reads the summary, which is filled as the page is reached and is not part of these answers.
+      except = new HashSet<>(except);
+      except.add(taskList.getSummaryPage().pageId());
+    }
     Set<String> hidden = Set.of();
     for (int pass = 0; pass <= pageCount(); pass++) {
       ObjectNode probe = ((ObjectNode) data).deepCopy();
@@ -200,15 +207,18 @@ public final class TaskListSession {
         : handler.handle(details, detailsBefore);
     Object data = response != null && response.getData() != null ? response.getData() : details.getData();
 
-    saveAnswers(pageId, isAccepted(response), data, answersBeforeCallback);
+    boolean accepted = isAccepted(response);
+    saveAnswers(pageId, accepted, data, answersBeforeCallback);
 
-    if (response == null) {
-      return AboutToStartOrSubmitResponse.builder().data(data).build();
+    AboutToStartOrSubmitResponse result = response == null
+        ? AboutToStartOrSubmitResponse.builder().data(data).build() : response;
+    if (result.getData() == null) {
+      result.setData(data);
     }
-    if (response.getData() == null) {
-      response.setData(data);
+    if (accepted && summaryFollows(pageId)) {
+      result.setData(withSummary(result.getData()));
     }
-    return response;
+    return result;
   }
 
   /**
@@ -491,6 +501,27 @@ public final class TaskListSession {
       }
     }
     return false;
+  }
+
+  /**
+   * The case data with the summary of the answers set in the field the summary page reads, as a JSON object since the
+   * case type has no property for it. The data as it is when the event has no summary page, or when the summary
+   * cannot be built, which is logged and leaves the user unstopped.
+   */
+  public Object withSummary(Object caseData) {
+    if (caseData == null || !hasSummary()) {
+      return caseData;
+    }
+    try {
+      JsonNode tree = mapper.valueToTree(caseData);
+      if (tree instanceof ObjectNode object) {
+        summary(caseData).ifPresent(html -> object.put(summaryField(), html));
+        return object;
+      }
+    } catch (RuntimeException e) {
+      log.warn("The summary of the answers of event {} could not be built, so it is left out", eventId, e);
+    }
+    return caseData;
   }
 
   /**

@@ -1,8 +1,11 @@
 package uk.gov.hmcts.ccd.sdk.tasklist;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
-import org.springframework.web.util.HtmlUtils;
+import lombok.extern.slf4j.Slf4j;
 import uk.gov.hmcts.ccd.sdk.api.DisplayContext;
 import uk.gov.hmcts.ccd.sdk.api.Event;
 import uk.gov.hmcts.ccd.sdk.api.Field;
@@ -15,6 +18,7 @@ import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 /**
  * The pages and event the SDK adds to a task list event when the service opts into a summary page or start again.
  */
+@Slf4j
 public final class GeneratedPages {
 
   public static final Pattern PAGE_ID = Pattern.compile("[a-zA-Z][a-zA-Z0-9_-]*");
@@ -88,13 +92,13 @@ public final class GeneratedPages {
     }
 
     String camel = TaskListTab.camelCase(eventId);
-    List<Field.FieldBuilder> added = new java.util.ArrayList<>();
+    List<Field.FieldBuilder> added = new ArrayList<>();
     added.add(Field.FieldBuilder.builder(null, parent, camel + "Summary")
         .context(DisplayContext.ReadOnly)
         .showCondition(TaskListTab.NEVER_SHOW)
         .retainHiddenValue(true));
     added.add(label(parent, summaryIntroLabel(eventId),
-        "<p class=\"govuk-body\">" + escape(summary.intro()) + "</p>"));
+        "<p class=\"govuk-body\">" + Html.escape(summary.intro()) + "</p>"));
     added.add(label(parent, summaryAnswersLabel(eventId), "${" + camel + "Summary}"));
     int position = 1;
     for (Field.FieldBuilder builder : added) {
@@ -106,6 +110,8 @@ public final class GeneratedPages {
     fields.getExplicitFields().addAll(added.subList(1, 3));
     section.prependPage(pageId);
     fields.getPageLabels().put(pageId, summary.label());
+    // Only while the summary has been filled, so the page is not shown, empty, when the runtime does not fill it.
+    fields.getPageShowConditions().put(pageId, camel + "Summary=\"*\"");
   }
 
   /**
@@ -120,18 +126,34 @@ public final class GeneratedPages {
     String eventId = TaskListTab.startAgainEventId(taskList);
     Event.EventBuilder<T, R, S> builder = Event.EventBuilder.builder(eventId, dataClass, propertyUtils,
         source.getPreState(), source.getPreState());
-    builder.submitHandler(event -> SubmitResponse.<S>defaultResponse());
+    String confirmField = TaskListTab.startAgainConfirmField(taskList);
+    String taskListEventId = taskList.getEventId();
+    builder.generatedSubmitHandler(Set.of(confirmField), (event, generated) -> {
+      JsonNode answer = generated.ownFields().get(confirmField);
+      if (answer != null && "Yes".equalsIgnoreCase(answer.asText())) {
+        long caseReference = event.caseReference();
+        event.afterCommit(() -> {
+          try {
+            generated.resetter().reset(caseReference, taskListEventId);
+          } catch (RuntimeException e) {
+            log.error("The event {} of case {} committed but the task list draft of event {} could not be emptied",
+                eventId, caseReference, taskListEventId, e);
+          }
+        });
+      }
+      return SubmitResponse.<S>defaultResponse();
+    });
     builder.name(startAgain.eventName());
     builder.showCondition(TaskListTab.NEVER_SHOW);
     source.getGrants().asMap().forEach((role, permissions) -> {
       if (!source.getHistoryOnlyRoles().contains(role.getRole())) {
-        builder.grant((java.util.Set<Permission>) java.util.Set.copyOf(permissions), role);
+        builder.grant((Set<Permission>) Set.copyOf(permissions), role);
       }
     });
     FieldCollection.FieldCollectionBuilder fields = builder.fields();
     fields.page(START_AGAIN_PAGE).pageLabel(startAgain.eventName());
     fields.label(startAgainWarningLabel(taskList.getEventId()),
-        "<p class=\"govuk-body\">" + escape(startAgain.warning()) + "</p>");
+        "<p class=\"govuk-body\">" + Html.escape(startAgain.warning()) + "</p>");
     Event<T, R, S> event = builder.doBuild();
     event.getFields().getFields().add(Field.FieldBuilder.builder(null, fields,
             TaskListTab.startAgainConfirmField(taskList))
@@ -158,9 +180,5 @@ public final class GeneratedPages {
       }
     }
     return -1;
-  }
-
-  private static String escape(String text) {
-    return HtmlUtils.htmlEscape(text, "UTF-8");
   }
 }

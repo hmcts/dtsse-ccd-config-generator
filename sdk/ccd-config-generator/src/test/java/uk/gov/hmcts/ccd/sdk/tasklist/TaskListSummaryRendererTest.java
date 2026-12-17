@@ -202,6 +202,26 @@ public class TaskListSummaryRendererTest {
   }
 
   @Test
+  public void aComplexThatMerelyHasAPostCodeMemberIsShownAsRowsNotAsAnAddress() {
+    section("one", "Section", "page");
+    pageFields.computeIfAbsent("page", page -> new ArrayList<>()).add(new AnswerField("details", "", null,
+        List.of(new AnswerField("PostCode", "Post code", null, List.of()),
+            new AnswerField("Name", "Name", null, List.of()))));
+    answers.putObject("details").put("PostCode", "LS1 1AA").put("Name", "Ada");
+
+    assertThat(render()).contains(row("Post code", "LS1 1AA")).contains(row("Name", "Ada"));
+  }
+
+  @Test
+  public void anAddressWithOnlyAddressMembersIsShownOnOneLine() {
+    section("one", "Section", "page");
+    field("page", "address", "Address");
+    answers.putObject("address").put("PostCode", "LS1 1AA").put("Country", "UK");
+
+    assertThat(render()).contains(row("Address", "LS1 1AA, UK"));
+  }
+
+  @Test
   public void leavesOutAComplexAnswerWhenNoMembersAreListed() {
     section("one", "Section", "page");
     field("page", "details", "Details");

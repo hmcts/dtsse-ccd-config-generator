@@ -43,6 +43,7 @@ import uk.gov.hmcts.ccd.sdk.api.Search;
 import uk.gov.hmcts.ccd.sdk.api.SearchField;
 import uk.gov.hmcts.ccd.sdk.api.Tab;
 import uk.gov.hmcts.ccd.sdk.api.TabField;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskListTab;
 
 @Slf4j
 @Component
@@ -93,6 +94,7 @@ class AuthorisationCaseFieldGenerator<T, S, R extends HasRole> implements Config
         }
       }
     }
+    addSummaryRead(config, fieldRolePermissions);
     SetMultimap<String, String> readWithheld = HashMultimap.create();
     Set<String> fieldsDeclaringAccess = config.isTabsRespectDeclaredFieldAccess()
         ? fieldsDeclaringAccess(config.getCaseClass())
@@ -182,6 +184,30 @@ class AuthorisationCaseFieldGenerator<T, S, R extends HasRole> implements Config
       Path output = Paths.get(folder.getPath(), filename + ".json");
       JsonUtils.mergeInto(output, permissions, new JsonUtils.AddMissing(), "CaseFieldID",
           "UserRole");
+    }
+  }
+
+  /**
+   * A task list's summary field is generated, so no annotation can say who reads it, and under explicit grants the
+   * event's permissions are not applied to its fields. The roles of the event that are not history-only read it.
+   */
+  private void addSummaryRead(ResolvedCCDConfig<T, S, R> config,
+                              Table<String, String, Set<Permission>> fieldRolePermissions) {
+    for (Event<T, R, S> event : config.getEvents().values()) {
+      if (event.getTaskList() == null || event.getTaskList().getSummaryPage() == null) {
+        continue;
+      }
+      String field = TaskListTab.summaryField(event.getTaskList());
+      for (R role : event.getGrants().keySet()) {
+        if (event.getHistoryOnlyRoles().contains(role.getRole())) {
+          fieldRolePermissions.remove(field, role.getRole());
+          continue;
+        }
+        Set<Permission> granted = new HashSet<>(Optional.ofNullable(fieldRolePermissions.get(field, role.getRole()))
+            .orElse(Set.of()));
+        granted.add(Permission.R);
+        fieldRolePermissions.put(field, role.getRole(), granted);
+      }
     }
   }
 

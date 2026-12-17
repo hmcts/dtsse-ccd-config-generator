@@ -2,6 +2,7 @@ package uk.gov.hmcts.ccd.sdk.tasklist;
 
 import java.time.LocalDate;
 import java.util.List;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.api.HasLabel;
@@ -59,6 +60,10 @@ public class SummaryCase {
     private String reasons;
     @CCD(label = "Declared label")
     private String declared;
+    @JsonProperty("PostCode")
+    private String postCode;
+    @JsonProperty("Name")
+    private String name;
     @CCD(label = "Correspondence address")
     private AddressUK correspondenceAddress;
   }

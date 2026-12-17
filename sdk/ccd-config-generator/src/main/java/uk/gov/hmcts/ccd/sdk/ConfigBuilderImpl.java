@@ -54,6 +54,9 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
 
   private final ResolvedCCDConfig<T, S, R> config;
 
+  /** The length CCD allows an event ID. */
+  private static final int MAX_EVENT_ID_LENGTH = 70;
+
   private final PropertyUtils propertyUtils = new PropertyUtils();
 
   final Map<String, List<Event.EventBuilder<T, R, S>>> events = Maps.newHashMap();
@@ -133,7 +136,6 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
               + " same name; rename the section or event").formatted(field, event.getId()));
         }
       });
-      checkGeneratedLabelLengths(event, taskList);
       var existing = config.tabs.stream().filter(candidate -> candidate.getTabID().equals(taskList.getTabId()))
           .findFirst();
       var tab = existing.orElseGet(() -> {
@@ -156,6 +158,7 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
             .forEach(tab.getReadRoles()::add);
       });
     }
+    checkGeneratedLabels(taskListEvents, generatedFields.keySet());
     config.tabs.forEach(tab -> tab.getFields().stream()
         .filter(field -> TaskListTab.isMarker(field.getId()))
         .findFirst().ifPresent(field -> {
@@ -185,31 +188,59 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
         throw new IllegalStateException(("Event '%s' declares start again, which generates the event '%s', but the"
             + " service declares an event with that ID").formatted(event.getId(), id));
       }
+      if (id.length() > MAX_EVENT_ID_LENGTH) {
+        throw new IllegalStateException(("Event '%s' declares start again, which generates the event '%s', longer"
+            + " than the %d characters CCD allows an event ID; shorten the event ID").formatted(event.getId(), id,
+            MAX_EVENT_ID_LENGTH));
+      }
       all.put(id, GeneratedPages.startAgainEvent(event, taskList, config.caseClass, propertyUtils));
     }
     return ImmutableMap.copyOf(all);
   }
 
-  private void checkGeneratedLabelLengths(Event<T, R, S> event, uk.gov.hmcts.ccd.sdk.tasklist.TaskList<T> taskList) {
-    List<String> labels = new ArrayList<>();
-    if (taskList.getSummaryPage() != null) {
-      labels.add(GeneratedPages.summaryIntroLabel(event.getId()));
-      labels.add(GeneratedPages.summaryAnswersLabel(event.getId()));
+  /**
+   * The labels the generated pages hold are case fields too, so they must fit CCD's limit and be named by nothing else:
+   * not a case field, not another generated field, not a field another event declares.
+   */
+  private void checkGeneratedLabels(List<Event<T, R, S>> taskListEvents, Set<String> generatedFields) {
+    Set<String> classFields = caseClassFieldIds();
+    Map<String, Set<String>> declaredBy = new HashMap<>();
+    config.events.values().forEach(event -> event.getFields().getExplicitFields().forEach(field ->
+        declaredBy.computeIfAbsent(field.build().getId(), id -> new HashSet<>()).add(event.getId())));
+    for (Event<T, R, S> event : taskListEvents) {
+      var taskList = event.getTaskList();
+      List<String> labels = new ArrayList<>();
+      if (taskList.getSummaryPage() != null) {
+        labels.add(GeneratedPages.summaryIntroLabel(event.getId()));
+        labels.add(GeneratedPages.summaryAnswersLabel(event.getId()));
+      }
+      if (taskList.getStartAgain() != null) {
+        labels.add(GeneratedPages.startAgainWarningLabel(event.getId()));
+      }
+      for (String label : labels) {
+        if (label.length() > TaskListTab.MAX_FIELD_ID_LENGTH) {
+          throw new IllegalStateException(("Task list field '%s' of event '%s' is longer than the %d characters CCD"
+              + " allows a case field ID; shorten the event id").formatted(label, event.getId(),
+              TaskListTab.MAX_FIELD_ID_LENGTH));
+        }
+        boolean declaredElsewhere = declaredBy.getOrDefault(label, Set.of()).size() > 1;
+        if (classFields.contains(label) || generatedFields.contains(label) || declaredElsewhere) {
+          throw new IllegalStateException(("Task list field '%s' of event '%s' clashes with another field of the"
+              + " same name; rename the event").formatted(label, event.getId()));
+        }
+      }
     }
-    if (taskList.getStartAgain() != null) {
-      labels.add(GeneratedPages.startAgainWarningLabel(event.getId()));
-    }
-    labels.stream().filter(label -> label.length() > TaskListTab.MAX_FIELD_ID_LENGTH).findFirst().ifPresent(label -> {
-      throw new IllegalStateException(("Task list field '%s' of event '%s' is longer than the %d characters CCD"
-          + " allows a case field ID; shorten the event id").formatted(label, event.getId(),
-          TaskListTab.MAX_FIELD_ID_LENGTH));
-    });
   }
 
-  private Set<String> caseFieldIds() {
+  private Set<String> caseClassFieldIds() {
     Set<String> ids = new HashSet<>();
     FieldUtils.walkCaseFields(config.caseClass, "", null, (context, field) -> context,
         (field, prefix, context) -> ids.add(FieldUtils.getFieldId(field, prefix)));
+    return ids;
+  }
+
+  private Set<String> caseFieldIds() {
+    Set<String> ids = caseClassFieldIds();
     config.events.values().forEach(event -> event.getFields().getExplicitFields()
         .forEach(field -> ids.add(field.build().getId())));
     return ids;

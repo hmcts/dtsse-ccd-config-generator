@@ -69,6 +69,12 @@ public final class TaskListBuilder {
    * section.
    */
   public TaskListBuilder summaryPage(String sectionId, String pageId, String label, String intro) {
+    require("summaryPage", "pageId", pageId);
+    require("summaryPage", "label", label);
+    require("summaryPage", "intro", intro);
+    if (sectionId != null) {
+      require("summaryPage", "sectionId", sectionId);
+    }
     this.summaryPage = new SummaryPage(sectionId, pageId, label, intro);
     return this;
   }
@@ -83,6 +89,10 @@ public final class TaskListBuilder {
    * @param question the Yes or No question
    */
   public TaskListBuilder startAgain(String linkText, String eventName, String warning, String question) {
+    require("startAgain", "linkText", linkText);
+    require("startAgain", "eventName", eventName);
+    require("startAgain", "warning", warning);
+    require("startAgain", "question", question);
     this.startAgain = new StartAgain(linkText, eventName, warning, question);
     return this;
   }
@@ -92,6 +102,10 @@ public final class TaskListBuilder {
    * resuming.
    */
   public TaskListBuilder intro(String startHeading, String startText, String resumeHeading, String resumeText) {
+    require("intro", "startHeading", startHeading);
+    require("intro", "startText", startText);
+    require("intro", "resumeHeading", resumeHeading);
+    require("intro", "resumeText", resumeText);
     this.intro = new Intro(startHeading, startText, resumeHeading, resumeText);
     return this;
   }
@@ -100,6 +114,8 @@ public final class TaskListBuilder {
    * A link below the task list, to leave it.
    */
   public TaskListBuilder cancelLink(String text, String href) {
+    require("cancelLink", "text", text);
+    require("cancelLink", "href", href);
     this.cancelLink = new CancelLink(text, href);
     return this;
   }
@@ -151,6 +167,12 @@ public final class TaskListBuilder {
 
   String getIncompleteMessage() {
     return incompleteMessage;
+  }
+
+  private static void require(String method, String argument, String value) {
+    if (value == null || value.isBlank()) {
+      throw new IllegalArgumentException("taskList(...).%s: %s must not be null or blank".formatted(method, argument));
+    }
   }
 
   private static String humanise(String id) {

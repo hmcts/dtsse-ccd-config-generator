@@ -216,8 +216,8 @@ class SimpleCaseTaskListTest {
     void theStartAgainAnswerIsTheOnlyGeneratedFieldItsEventKeeps() {
         var data = Map.of(START_AGAIN_FIELD, "Yes", "aboutYouStatus", "DONE", "claimantName", "Ada");
 
-        assertThat(registry.startAgainEvent(SimpleCaseConfiguration.CASE_TYPE, START_AGAIN_EVENT))
-            .hasValueSatisfying(found -> assertThat(found.taskListEventId()).isEqualTo(EVENT));
+        assertThat(registry.getRequiredEvent(SimpleCaseConfiguration.CASE_TYPE, START_AGAIN_EVENT)
+            .getOwnGeneratedFields()).containsExactly(START_AGAIN_FIELD);
         assertThat(registry.withoutTaskListFields(SimpleCaseConfiguration.CASE_TYPE, data, java.util.Set.of(START_AGAIN_FIELD)))
             .containsOnlyKeys(START_AGAIN_FIELD, "claimantName");
     }

@@ -24,6 +24,7 @@
     "PageDisplayOrder": 2,
     "PageFieldDisplayOrder": 1,
     "PageID": "checkAnswers",
+    "PageShowCondition": "makeClaimSummary=\"*\"",
     "PageLabel": "Check your answers",
     "RetainHiddenValue": "Y"
   },

@@ -21,6 +21,8 @@ import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.ccd.sdk.runtime.TaskListRuntime;
 import uk.gov.hmcts.ccd.sdk.runtime.TaskListSession;
+import uk.gov.hmcts.ccd.sdk.tasklist.GeneratedSubmission;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskListDraftResetter;
 
 /**
  * Submission flow that relies on the decentralised submit handler instead of the
@@ -73,8 +75,9 @@ class DecentralisedSubmissionHandler implements CaseSubmissionHandler {
       throw new IllegalStateException("Submit handler not configured for event %s".formatted(eventId));
     }
 
-    Map<String, JsonNode> data = event.getCaseDetails().getData();
     long caseRef = event.getCaseDetails().getReference();
+    Map<String, JsonNode> ownFields = takeOwnGeneratedFields(event, eventConfig);
+    Map<String, JsonNode> data = event.getCaseDetails().getData();
 
     // TODO: revisit when CCD resumes sending query params; referer header is absent at the moment.
     var urlParams = new LinkedMultiValueMap<String, String>();
@@ -84,11 +87,6 @@ class DecentralisedSubmissionHandler implements CaseSubmissionHandler {
         .map(stored -> mapper.convertValue(stored, registry.getRequired(caseType).getStateClass()))
         .orElse(null);
 
-    var startAgain = registry.startAgainEvent(caseType, eventId);
-    if (startAgain.isPresent()) {
-      return startAgain(event, startAgain.get(), caseType, caseRef, data, afterCommit);
-    }
-
     // An external event's handler is given its payload, never the case, so the case is not read.
     if (eventConfig.isExternal()) {
       JsonNode payloadField = data == null ? null : data.get(DecentralisedConfigBuilder.PAYLOAD_FIELD);
@@ -97,6 +95,10 @@ class DecentralisedSubmissionHandler implements CaseSubmissionHandler {
           user.toExternalUser());
     }
 
+    TaskListRuntime resetting = taskLists.getIfAvailable();
+    TaskListDraftResetter resetter = resetting != null ? resetting::resetDraft : (reference, taskListEventId) -> {
+      throw new IllegalStateException("The runtime that empties task list drafts is not available");
+    };
     Object domainCaseData = mapper.convertValue(data, registry.getRequired(caseType).getCaseClass());
     TaskListRuntime runtime = taskLists.getIfAvailable();
     Optional<TaskListSession> taskList = runtime == null ? Optional.empty()
@@ -111,7 +113,8 @@ class DecentralisedSubmissionHandler implements CaseSubmissionHandler {
       }
     }
     SubmitResponse<?> response = eventConfig.submit(
-        new EventPayload(caseRef, domainCaseData, urlParams, afterCommit, null, state), null, null);
+        new EventPayload(caseRef, domainCaseData, urlParams, afterCommit, null, state),
+        new GeneratedSubmission(ownFields, resetter), null);
     if (completes && (response.getErrors() == null || response.getErrors().isEmpty())) {
       // After the commit, so a rollback leaves the draft for the user to submit again. A store that then fails is
       // logged and not rethrown: the event is saved, and a draft left over is harmless as the next completing
@@ -130,30 +133,24 @@ class DecentralisedSubmissionHandler implements CaseSubmissionHandler {
   }
 
   /**
-   * Answers the start again event: a Yes empties the task list event's draft once this event has committed, as a
-   * completed task list event does, and a No changes nothing. Neither changes the case's state.
+   * Takes the event's own generated fields out of the event data, which the handler of an event the SDK generated is
+   * given instead.
    */
-  private SubmitResponse<?> startAgain(DecentralisedCaseEvent event, ResolvedConfigRegistry.StartAgainEvent startAgain,
-                                       String caseType, long caseRef, Map<String, JsonNode> data,
-                                       AfterCommit afterCommit) {
-    JsonNode answer = data == null ? null : data.get(startAgain.confirmField());
-    if (answer != null) {
-      Map<String, JsonNode> kept = new LinkedHashMap<>(data);
-      kept.remove(startAgain.confirmField());
-      event.getCaseDetails().setData(kept);
+  private Map<String, JsonNode> takeOwnGeneratedFields(DecentralisedCaseEvent event, Event<?, ?, ?> eventConfig) {
+    Map<String, JsonNode> data = event.getCaseDetails().getData();
+    Map<String, JsonNode> own = new LinkedHashMap<>();
+    if (data == null || eventConfig.getOwnGeneratedFields().isEmpty()) {
+      return own;
     }
-    TaskListRuntime runtime = taskLists.getIfAvailable();
-    if (runtime != null && answer != null && "Yes".equalsIgnoreCase(answer.asText())) {
-      afterCommit.add(() -> {
-        try {
-          runtime.resetDraft(caseRef, startAgain.taskListEventId());
-        } catch (RuntimeException e) {
-          log.error("The event {} of case {} committed but the task list draft of event {} could not be emptied",
-              event.getEventDetails().getEventId(), caseRef, startAgain.taskListEventId(), e);
-        }
-      });
+    Map<String, JsonNode> kept = new LinkedHashMap<>(data);
+    for (String field : eventConfig.getOwnGeneratedFields()) {
+      JsonNode value = kept.remove(field);
+      if (value != null) {
+        own.put(field, value);
+      }
     }
-    return SubmitResponse.defaultResponse();
+    event.getCaseDetails().setData(kept);
+    return own;
   }
 
   /**

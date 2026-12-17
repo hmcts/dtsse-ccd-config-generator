@@ -26,7 +26,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.springframework.web.util.HtmlUtils;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.api.HasLabel;
 import uk.gov.hmcts.ccd.sdk.tasklist.EventPages.AnswerField;
@@ -113,7 +112,7 @@ public final class TaskListSummaryRenderer {
         }
       }
       if (!rows.isEmpty()) {
-        html.append("<h2 class=\"govuk-heading-m\">").append(escape(section.getTitle())).append("</h2>\n");
+        html.append("<h2 class=\"govuk-heading-m\">").append(Html.escape(section.getTitle())).append("</h2>\n");
         html.append(listHtml(rows, "govuk-summary-list"));
       }
     }
@@ -128,12 +127,8 @@ public final class TaskListSummaryRenderer {
     }
   }
 
-  private static String escape(String text) {
-    return HtmlUtils.htmlEscape(text, "UTF-8");
-  }
-
   private static String multiline(String text) {
-    return escape(text).replace("\r\n", "\n").replace("\r", "\n").replace("\n", LINE_BREAK);
+    return Html.escape(text).replace("\r\n", "\n").replace("\r", "\n").replace("\n", LINE_BREAK);
   }
 
   private static boolean isShown(AnswerField field, JsonNode answers) {
@@ -159,7 +154,7 @@ public final class TaskListSummaryRenderer {
       return List.of();
     }
     String label = labelHtml(field.label(), context.answers());
-    return List.of(new Row(label == null ? escape(fallbackLabel) : label, valueHtml));
+    return List.of(new Row(label == null ? Html.escape(fallbackLabel) : label, valueHtml));
   }
 
   /**
@@ -178,10 +173,10 @@ public final class TaskListSummaryRenderer {
       if (AnswerValues.isEmpty(value) || !value.isValueNode()) {
         return null;
       }
-      html.append(escape(label.substring(end, matcher.start()))).append(escape(value.asText()));
+      html.append(Html.escape(label.substring(end, matcher.start()))).append(Html.escape(value.asText()));
       end = matcher.end();
     }
-    return html.append(escape(label.substring(end))).toString();
+    return html.append(Html.escape(label.substring(end))).toString();
   }
 
   private List<Row> memberRows(JavaType type, JsonNode complex, List<AnswerField> members, Context context,
@@ -270,21 +265,32 @@ public final class TaskListSummaryRenderer {
     return String.join(nested ? "" : LINE_BREAK, parts);
   }
 
+  /**
+   * Whether the object is an address: it names a line or a postcode, and every member it holds is a member of AddressUK
+   * or AddressGlobal, so a complex that merely has a PostCode among its own members is not taken for one.
+   */
+  private static boolean isAddress(JsonNode value) {
+    if (!value.has("AddressLine1") && !value.has("PostCode")) {
+      return false;
+    }
+    return value.properties().stream().allMatch(entry -> ADDRESS_PARTS.contains(entry.getKey()));
+  }
+
   private static boolean isKnownObject(JsonNode value) {
-    return value.has("document_filename") || value.has("AddressLine1") || value.has("PostCode")
+    return value.has("document_filename") || isAddress(value)
         || value.has("value") && (value.has("list_items") || value.has("listItems"));
   }
 
   private String knownObjectText(JsonNode value) {
     if (value.has("document_filename")) {
-      return escape(value.get("document_filename").asText());
+      return Html.escape(value.get("document_filename").asText());
     }
-    if (value.has("AddressLine1") || value.has("PostCode")) {
+    if (isAddress(value)) {
       List<String> parts = new ArrayList<>();
       for (String part : ADDRESS_PARTS) {
         JsonNode line = value.get(part);
         if (!AnswerValues.isEmpty(line)) {
-          parts.add(escape(line.asText().strip()));
+          parts.add(Html.escape(line.asText().strip()));
         }
       }
       return parts.isEmpty() ? null : String.join(", ", parts);
@@ -311,7 +317,7 @@ public final class TaskListSummaryRenderer {
 
   private static String labelOf(JsonNode element) {
     JsonNode label = element.isObject() ? element.get("label") : element;
-    return label == null || label.isNull() ? "" : escape(label.asText());
+    return label == null || label.isNull() ? "" : Html.escape(label.asText());
   }
 
   private String leafText(Slot slot, JsonNode value) {
@@ -320,13 +326,14 @@ public final class TaskListSummaryRenderer {
     try {
       if (slot.money()) {
         BigDecimal pounds = new BigDecimal(text).movePointLeft(2);
-        return escape("£" + new DecimalFormat("#,##0.00", DecimalFormatSymbols.getInstance(Locale.UK)).format(pounds));
+        DecimalFormat pounds2dp = new DecimalFormat("#,##0.00", DecimalFormatSymbols.getInstance(Locale.UK));
+        return Html.escape("£" + pounds2dp.format(pounds));
       }
       if (raw == YesOrNo.class || raw == Boolean.class || raw == boolean.class) {
         return "yes".equalsIgnoreCase(text) || "true".equalsIgnoreCase(text) ? "Yes" : "No";
       }
       if (raw.isEnum()) {
-        return escape(enumLabel(mapper.convertValue(value, raw)));
+        return Html.escape(enumLabel(mapper.convertValue(value, raw)));
       }
       if (raw == LocalDate.class) {
         return LocalDate.parse(text).format(DATE);

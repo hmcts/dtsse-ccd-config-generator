@@ -32,6 +32,7 @@ import uk.gov.hmcts.ccd.sdk.api.external.ExternalSubmitRequest;
 import uk.gov.hmcts.ccd.sdk.api.external.ExternalSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.api.external.ExternalUser;
 import uk.gov.hmcts.ccd.sdk.tasklist.GeneratedPages;
+import uk.gov.hmcts.ccd.sdk.tasklist.GeneratedSubmission;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskList;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListBuilder;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListFactory;
@@ -78,6 +79,9 @@ public class Event<T, R extends HasRole, S> {
   private Class<?> submitType;
   @Setter(AccessLevel.NONE)
   private Class<?> startType;
+  // The generated fields only this event asks, which the runtime keeps out of the case data and hands to its handler.
+  @Setter(AccessLevel.NONE)
+  private Set<String> ownGeneratedFields;
   private FieldCollection fields;
   private boolean concurrent;
   // The sections of a multi-page event the user works through from a case tab; null for other events.
@@ -107,6 +111,10 @@ public class Event<T, R extends HasRole, S> {
 
   private Class dataClass;
   private static int eventCount;
+
+  public Set<String> getOwnGeneratedFields() {
+    return ownGeneratedFields == null ? Set.of() : ownGeneratedFields;
+  }
 
   /** True for decentralised events, whose submit handler replaces the callback lifecycle. */
   public boolean hasSubmitHandler() {
@@ -548,6 +556,16 @@ public class Event<T, R extends HasRole, S> {
 
     private void callbackUrls(Map<Webhook, String> value) {
       this.callbackUrls = value;
+    }
+
+    /**
+     * Sets the submit handler of an event the SDK generates. It is given the values of {@code ownFields}, the fields
+     * only this event asks, which the runtime takes out of the case data.
+     */
+    public EventBuilder<T, R, S> generatedSubmitHandler(Set<String> ownFields, GeneratedSubmitHandler<T, S> handler) {
+      this.ownGeneratedFields = Set.copyOf(ownFields);
+      this.onSubmit = (event, payload, user) -> handler.submit(event, (GeneratedSubmission) payload);
+      return this;
     }
 
     /** Sets a decentralised event's submit handler. */

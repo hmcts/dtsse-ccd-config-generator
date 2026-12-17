@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.IntStream;
-import org.springframework.web.util.HtmlUtils;
 import uk.gov.hmcts.ccd.sdk.api.Event;
 import uk.gov.hmcts.ccd.sdk.api.Tab;
 import uk.gov.hmcts.ccd.sdk.api.TabField;
@@ -80,7 +79,7 @@ public final class TaskListTab {
       if (section.getGroup() != null && !section.getGroup().equals(lastGroup)) {
         lastGroup = section.getGroup();
         fields.add(label(labelId(camelCase(section.getId()) + "_group"), anySectionApplies(sections, index, lastGroup),
-            "<h2 class=\"govuk-heading-m\">" + escape(lastGroup) + "</h2>"));
+            "<h2 class=\"govuk-heading-m\">" + Html.escape(lastGroup) + "</h2>"));
       }
       for (TaskStatus status : TaskStatus.values()) {
         fields.add(label(labelId(camelCase(section.getId()) + "_" + camelCase(
@@ -241,11 +240,11 @@ public final class TaskListTab {
 
   private static String link(String href, String text) {
     return "<p class=\"govuk-body govuk-!-font-size-19\"><a class=\"govuk-link govuk-link--no-visited-state\" href=\""
-        + escape(href) + "\">" + escape(text) + "</a></p>";
+        + Html.escape(href) + "\">" + Html.escape(text) + "</a></p>";
   }
 
   private static String heading(String heading, String text) {
-    return "<h2 class=\"govuk-heading-m\">" + escape(heading) + "</h2><p class=\"govuk-body\">" + escape(text)
+    return "<h2 class=\"govuk-heading-m\">" + Html.escape(heading) + "</h2><p class=\"govuk-body\">" + Html.escape(text)
         + "</p>";
   }
 
@@ -271,7 +270,7 @@ public final class TaskListTab {
 
   private static <T> String row(TaskList<T> taskList, TaskListSection<T> section, TaskStatus status,
                                 String jurisdictionId, String caseTypeId) {
-    String title = escape(section.getTitle());
+    String title = Html.escape(section.getTitle());
     String name = status.isLinked()
         ? "<a class=\"govuk-link govuk-!-font-size-19\" href=\""
             + pagePath(jurisdictionId, caseTypeId, taskList.getEventId(), "${" + entryField(section) + "}")
@@ -283,11 +282,7 @@ public final class TaskListTab {
         + "govuk-!-padding-top-2 govuk-!-padding-bottom-2\">" + name + "</dt>"
         + "<dd class=\"govuk-summary-list__value govuk-!-text-align-right govuk-!-padding-top-2 "
         + "govuk-!-padding-bottom-2\"><strong class=\"govuk-tag govuk-tag--" + status.getTagColour() + "\">"
-        + escape(status.getLabel()) + "</strong></dd></div></dl>";
-  }
-
-  private static String escape(String text) {
-    return HtmlUtils.htmlEscape(text, "UTF-8");
+        + Html.escape(status.getLabel()) + "</strong></dd></div></dl>";
   }
 
   /**

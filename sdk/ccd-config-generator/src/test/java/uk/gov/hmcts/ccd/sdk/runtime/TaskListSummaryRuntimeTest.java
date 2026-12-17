@@ -37,9 +37,15 @@ public class TaskListSummaryRuntimeTest {
   private CcdCallbackExecutor executor;
   private TaskListRuntime runtime;
   private boolean formatCountry;
+  private boolean useTaskList = true;
 
   /** Writes a country the service's own way. */
   class Hooks implements TaskListHooks<TaskListCase> {
+    @Override
+    public boolean usesTaskList(long caseReference, String eventId) {
+      return useTaskList;
+    }
+
     @Override
     public Optional<String> formatSummaryValue(String fieldId, JsonNode value) {
       return formatCountry && fieldId.equals("country") ? Optional.of("Country: " + value.asText()) : Optional.empty();
@@ -163,6 +169,24 @@ public class TaskListSummaryRuntimeTest {
     AboutToStartOrSubmitResponse response = executor.aboutToStart(request(Map.of("tags", List.of())), "token", null);
 
     assertThat(MAPPER.valueToTree(response.getData()).get(SUMMARY).asText()).isNotBlank().doesNotContain("<dl");
+  }
+
+  @Test
+  public void theSubmitSectionIsEnteredAtTheSummaryPageWhichIsNeverCountedHidden() throws Exception {
+    var session = runtime.open("TL_CASE", TaskListFixtures.EVENT, CASE, "Open").orElseThrow();
+
+    assertThat(session.viewValues(MAPPER.createObjectNode())).containsEntry("checkAndSubmitEntryPage", "checkAnswers");
+  }
+
+  @Test
+  public void noSummaryIsSetWhenTheServiceTurnsTheTaskListOff() throws Exception {
+    useTaskList = false;
+
+    AboutToStartOrSubmitResponse start = executor.aboutToStart(request(Map.of("tags", List.of())), "token", null);
+    JsonNode page = midEvent("contactPage", Map.of("yourEmail", "ada@example.com"));
+
+    assertThat(MAPPER.valueToTree(start.getData()).has(SUMMARY)).isFalse();
+    assertThat(page.has(SUMMARY)).isFalse();
   }
 
   @Test
