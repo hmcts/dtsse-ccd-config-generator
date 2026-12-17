@@ -1,6 +1,7 @@
 package uk.gov.hmcts.ccd.sdk.tasklist;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -912,5 +913,69 @@ public class TaskListSessionTest {
         .page("pageEngland").showCondition("country=\"England\"").mandatory(TaskListCase::getNotes)
         .page("pageWales").showCondition("country=\"Wales\"").mandatory(TaskListCase::getNotes));
     assertThat(answered.viewValues(MAPPER.createObjectNode())).containsEntry("oneStatus", "DONE");
+  }
+
+  @Test
+  public void aMemberTheUserClearedDoesNotComeBackFromTheStoredCase() {
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"defendant":{"firstName":"Bob"},"savedPageIds":["defendantPage"]}""");
+    var stored = TaskListCase.builder().defendant(TaskListCase.Person.builder().firstName("Bob")
+        .contact(TaskListCase.Contact.builder().phone("1").build()).build()).build();
+
+    var merged = (TaskListCase) session.mergeSavedAnswers(stored, "contactDetails");
+
+    assertThat(merged.getDefendant().getFirstName()).isEqualTo("Bob");
+    assertThat(merged.getDefendant().getContact()).isNull();
+  }
+
+  @Test
+  public void anEmptyDraftIsTreatedLikeAMissingOne() {
+    var noDraft = session.viewValues(MAPPER.createObjectNode());
+    var payload = data("England", "Ada");
+
+    for (String empty : new String[] {"{}", "{\"savedPageIds\":[]}"}) {
+      store.put(CASE, TaskListFixtures.EVENT, empty);
+      var fresh = runtime.open("TL_CASE", TaskListFixtures.EVENT, CASE, "Open").orElseThrow();
+
+      assertThat(fresh.viewValues(MAPPER.createObjectNode())).isEqualTo(noDraft);
+      assertThat(fresh.mergeForSubmit(payload)).isSameAs(payload);
+    }
+    hooks.submitWithoutDraft = true;
+    assertThat(runtime.open("TL_CASE", TaskListFixtures.EVENT, CASE, "Open").orElseThrow()
+        .incompleteErrors(payload)).isEmpty();
+  }
+
+  @SuppressWarnings("rawtypes")
+  static class RawHooks implements TaskListHooks {
+  }
+
+  private TaskListRuntime runtimeWithHooks(TaskListHooks<?>... beans) {
+    var builder = TaskListFixtures.newBuilder();
+    TaskListFixtures.threeSections(builder);
+    var factory = new DefaultListableBeanFactory();
+    factory.registerSingleton("store", store);
+    for (int i = 0; i < beans.length; i++) {
+      factory.registerSingleton("hooks" + i, beans[i]);
+    }
+    return new TaskListRuntime(new ResolvedConfigRegistry(List.of(builder.build())), MAPPER,
+        (ObjectProvider) factory.getBeanProvider(TaskListDraftStore.class),
+        (ObjectProvider) factory.getBeanProvider(TaskListHooks.class));
+  }
+
+  @Test
+  public void hooksWhoseCaseTypeCannotBeResolvedAreRefused() {
+    var unresolvable = runtimeWithHooks((TaskListHooks<?>) new RawHooks());
+
+    assertThatThrownBy(() -> unresolvable.open("TL_CASE", TaskListFixtures.EVENT, CASE, "Open"))
+        .isInstanceOf(IllegalStateException.class).hasMessageContaining("RawHooks")
+        .hasMessageContaining("does not say which case data type");
+  }
+
+  @Test
+  public void twoHooksForTheSameCaseTypeAreRefused() {
+    var ambiguous = runtimeWithHooks(new ConditionalHooks(), new ConditionalHooks());
+
+    assertThatThrownBy(() -> ambiguous.open("TL_CASE", TaskListFixtures.EVENT, CASE, "Open"))
+        .isInstanceOf(IllegalStateException.class).hasMessageContaining("More than one TaskListHooks bean");
   }
 }

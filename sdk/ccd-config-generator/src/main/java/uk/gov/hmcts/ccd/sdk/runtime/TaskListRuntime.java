@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -133,7 +134,7 @@ public class TaskListRuntime {
         });
       } catch (RuntimeException e) {
         log.warn("The task list of event {} on case {} cannot be shown ({}), so its fields are left out of the case"
-            + " view", event.getId(), caseReference, e.getClass().getName());
+            + " view", event.getId(), caseReference, e.getMessage(), e);
       }
     }
   }
@@ -143,17 +144,26 @@ public class TaskListRuntime {
   }
 
   private TaskListHooks<?> resolveHooks(ResolvedCCDConfig<?, ?, ?> config) {
-    List<TaskListHooks<?>> candidates = hooks.orderedStream().toList();
-    for (TaskListHooks<?> candidate : candidates) {
-      ResolvableType type = ResolvableType.forClass(ClassUtils.getUserClass(candidate)).as(TaskListHooks.class);
-      Class<?> dataClass = type.getGeneric(0).resolve();
+    List<TaskListHooks<?>> matching = new ArrayList<>();
+    for (TaskListHooks<?> candidate : hooks.orderedStream().toList()) {
+      Class<?> beanClass = ClassUtils.getUserClass(candidate);
+      Class<?> dataClass = ResolvableType.forClass(beanClass).as(TaskListHooks.class).getGeneric(0).resolve();
+      if (dataClass == null && candidate.caseTypeIds().isEmpty()) {
+        throw new IllegalStateException(("The TaskListHooks bean %s does not say which case data type it is for:"
+            + " declare it as a class implementing TaskListHooks<YourCaseData>, not a lambda or raw type, or"
+            + " override caseTypeIds()").formatted(beanClass.getName()));
+      }
       boolean forCaseType = candidate.caseTypeIds().isEmpty()
           ? config.getCaseClass().equals(dataClass)
           : candidate.caseTypeIds().contains(config.getCaseType());
       if (forCaseType) {
-        return candidate;
+        matching.add(candidate);
       }
     }
-    return NO_HOOKS;
+    if (matching.size() > 1) {
+      throw new IllegalStateException("More than one TaskListHooks bean is for case type %s: %s".formatted(
+          config.getCaseType(), matching.stream().map(hook -> ClassUtils.getUserClass(hook).getName()).toList()));
+    }
+    return matching.isEmpty() ? NO_HOOKS : matching.getFirst();
   }
 }

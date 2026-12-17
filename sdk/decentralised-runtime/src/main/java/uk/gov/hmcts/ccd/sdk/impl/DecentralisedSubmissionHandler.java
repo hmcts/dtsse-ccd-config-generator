@@ -107,9 +107,18 @@ class DecentralisedSubmissionHandler implements CaseSubmissionHandler {
     SubmitResponse<?> response = eventConfig.submit(
         new EventPayload(caseRef, domainCaseData, urlParams, afterCommit, null, state), null, null);
     if (completes && (response.getErrors() == null || response.getErrors().isEmpty())) {
-      // After the commit, so a rollback leaves the draft for the user to submit again.
+      // After the commit, so a rollback leaves the draft for the user to submit again. A store that then fails is
+      // logged and not rethrown: the event is saved, and a draft left over is harmless as the next completing
+      // submit starts a new draft cycle.
       TaskListSession session = taskList.get();
-      afterCommit.add(session::discardDraft);
+      afterCommit.add(() -> {
+        try {
+          session.discardDraft();
+        } catch (RuntimeException e) {
+          log.error("The event {} of case {} committed but its task list draft could not be discarded", eventId,
+              caseRef, e);
+        }
+      });
     }
     return response;
   }

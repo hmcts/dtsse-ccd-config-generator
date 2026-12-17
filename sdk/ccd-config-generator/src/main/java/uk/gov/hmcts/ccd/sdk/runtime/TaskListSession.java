@@ -121,12 +121,13 @@ public final class TaskListSession {
    */
   private ObjectNode mergeDraft(JsonNode saved, ObjectNode snapshot, String currentPageId, boolean forSubmit) {
     ObjectNode draft = answersOf(saved);
-    pages.removeAnswers(draft, pages.ownedKeys(currentPageId));
+    Set<String> currentKeys = pages.ownedKeys(currentPageId);
+    pages.removeAnswers(draft, currentKeys);
 
     ObjectNode payload = withoutUnansweredDefaults(snapshot, pages.ownedKeys(currentPageId));
     draft.remove(draft.properties().stream().map(Map.Entry::getKey)
         .filter(key -> !pages.isAnswerKey(key) && payload.has(key)).toList());
-    ObjectNode merged = mergeWithDerivedRouting(draft, payload);
+    ObjectNode merged = mergeWithDerivedRouting(draft, payload, currentKeys);
     Set<String> except = currentPageId == null ? Set.of() : Set.of(currentPageId);
     Function<Set<String>, Set<String>> keysOf = forSubmit ? pages::ownedKeysOf : pages::answerKeysOf;
     Set<String> hiddenKeys = keysOf.apply(stableHiddenPages(merged, except, keysOf));
@@ -135,7 +136,7 @@ public final class TaskListSession {
       if (forSubmit) {
         pages.removeAnswers(payload, hiddenKeys);
       }
-      merged = mergeWithDerivedRouting(draft, payload);
+      merged = mergeWithDerivedRouting(draft, payload, currentKeys);
     }
     return merged;
   }
@@ -406,7 +407,7 @@ public final class TaskListSession {
    */
   public List<String> incompleteErrors(Object answers) {
     Optional<String> draft = loadDraft();
-    if ((draft.isEmpty() || readTree(draft.get()).isEmpty()) && hooks.submitWithoutDraftAllowed(answers)) {
+    if (draft.isEmpty() && hooks.submitWithoutDraftAllowed(answers)) {
       return List.of();
     }
     boolean ready = sectionStatuses(snapshot(answers)).stream()
@@ -453,8 +454,18 @@ public final class TaskListSession {
     return data;
   }
 
-  private ObjectNode mergeWithDerivedRouting(ObjectNode draft, ObjectNode payload) {
-    ObjectNode merged = deepMerge(payload, draft);
+  private ObjectNode mergeWithDerivedRouting(ObjectNode draft, ObjectNode payload, Set<String> currentKeys) {
+    ObjectNode merged = payload.deepCopy();
+    draft.properties().forEach(entry -> {
+      JsonNode existing = merged.get(entry.getKey());
+      if ((currentKeys.contains(entry.getKey()) || !pages.isAnswerKey(entry.getKey()))
+          && existing instanceof ObjectNode existingObject
+          && entry.getValue() instanceof ObjectNode draftObject) {
+        merged.set(entry.getKey(), deepMerge(existingObject, draftObject));
+      } else {
+        merged.set(entry.getKey(), entry.getValue());
+      }
+    });
     Object answers = toCase(merged);
     JsonNode before = snapshot(answers);
     hooks.deriveRouting(answers);
@@ -473,7 +484,9 @@ public final class TaskListSession {
   }
 
   /**
-   * {@code patch} over {@code base}: objects merge, anything else, lists included, is the patch's.
+   * {@code patch} over {@code base}: objects merge, anything else, lists included, is the patch's. For keys the user
+   * cannot answer or that the current page answers, which the draft holds only in part. The draft's value of any
+   * other answer replaces the payload's whole, so a member the user cleared stays gone.
    */
   private static ObjectNode deepMerge(ObjectNode base, ObjectNode patch) {
     ObjectNode result = base.deepCopy();
@@ -506,7 +519,8 @@ public final class TaskListSession {
     try {
       return mapper.treeToValue(json, caseClass);
     } catch (JsonProcessingException e) {
-      throw new IllegalStateException("Failed to read the answers of event " + eventId, e);
+      throw new IllegalStateException(("Failed to read the answers of event %s (%s); the cause is left out as it can"
+          + " quote them").formatted(eventId, e.getClass().getSimpleName()));
     }
   }
 
@@ -514,9 +528,16 @@ public final class TaskListSession {
     return loadDraft().map(this::readTree).orElse(null);
   }
 
+  /**
+   * The saved draft. One with no answers and no saved pages is no draft, as {@link TaskListDraftStore#reset} may
+   * delete it or leave it empty.
+   */
   private Optional<String> loadDraft() {
     if (loadedDraft == null) {
-      loadedDraft = store.load(caseReference, eventId);
+      loadedDraft = store.load(caseReference, eventId).filter(json -> {
+        JsonNode draft = readTree(json);
+        return !answersOf(draft).isEmpty() || !savedPageIds(draft).isEmpty();
+      });
     }
     return loadedDraft;
   }
@@ -582,7 +603,8 @@ public final class TaskListSession {
     try {
       return mapper.readTree(json);
     } catch (JsonProcessingException e) {
-      throw new IllegalStateException("Failed to read the saved answers of event " + eventId, e);
+      throw new IllegalStateException(("Failed to read the saved answers of event %s (%s); the cause is left out as it"
+          + " can quote them").formatted(eventId, e.getClass().getSimpleName()));
     }
   }
 }

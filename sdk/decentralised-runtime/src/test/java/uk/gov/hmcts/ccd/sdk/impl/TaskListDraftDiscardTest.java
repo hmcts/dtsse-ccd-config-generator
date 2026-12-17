@@ -35,6 +35,7 @@ class TaskListDraftDiscardTest {
   private static final class Store implements TaskListDraftStore {
     private Optional<String> draft = Optional.of("{\"country\":\"England\",\"savedPageIds\":[\"aboutPage\"]}");
     int resets;
+    boolean failing;
 
     @Override
     public Optional<String> load(long caseReference, String eventId) {
@@ -48,6 +49,9 @@ class TaskListDraftDiscardTest {
     @Override
     public void reset(long caseReference, String eventId) {
       resets++;
+      if (failing) {
+        throw new IllegalStateException("the store is down");
+      }
       draft = Optional.of("{}");
     }
   }
@@ -104,6 +108,18 @@ class TaskListDraftDiscardTest {
 
     assertThat(store.resets).as("a rollback never runs the response supplier, so the draft stays").isZero();
     result.responseSupplier().get();
+    assertThat(store.resets).isEqualTo(1);
+  }
+
+  @Test
+  void aDraftStoreFailingAfterTheCommitDoesNotFailTheRequest() throws Exception {
+    var store = new Store();
+    store.failing = true;
+    var user = new IdamService.User("Bearer t", new UserInfo("sub", "uid", "name", "g", "f", List.of()));
+
+    var result = handler(store).apply(event(), user);
+
+    assertThat(result.responseSupplier().get()).isNotNull();
     assertThat(store.resets).isEqualTo(1);
   }
 }
