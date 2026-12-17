@@ -2,6 +2,7 @@ package uk.gov.hmcts.ccd.sdk.taskmanagement;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -113,6 +114,54 @@ class TaskOutboxRepositoryIntegrationTest {
     });
 
     assertThat(second).containsExactlyElementsOf(ids.subList(5, 10));
+  }
+
+  @Test
+  void renewingAHeldClaimRestartsItsProcessingTimeout() throws Exception {
+    long id = enqueue(1).getFirst();
+    TaskOutboxRecord claimed = repository.claimPending(5, 0).getFirst();
+    assertThat(claimed.claimedUntil()).isEqualTo(leaseOf(id));
+    Thread.sleep(5);
+
+    assertThat(repository.renewClaim(claimed)).isTrue();
+
+    assertThat(leaseOf(id)).isAfter(claimed.claimedUntil());
+    assertThat(repository.claimPending(5, 0)).isEmpty();
+  }
+
+  @Test
+  void aClaimTakenOverByAnotherPollerCannotBeRenewed() throws Exception {
+    // Claims made through this repository time out almost at once, as a slow batch's later records would.
+    TaskOutboxRepository shortLeases = repositoryWithProcessingTimeout(Duration.ofMillis(1));
+    List<Long> ids = enqueue(2);
+    List<TaskOutboxRecord> firstBatch = shortLeases.claimPending(5, 0);
+    Thread.sleep(5);
+    // The first poller renews the record it sends first; the second record is still waiting its turn.
+    assertThat(repository.renewClaim(firstBatch.get(0))).isTrue();
+    List<TaskOutboxRecord> secondBatch = repository.claimPending(5, 0);
+    assertThat(secondBatch).extracting(TaskOutboxRecord::id).containsExactly(ids.get(1));
+
+    assertThat(repository.renewClaim(firstBatch.get(1))).isFalse();
+    assertThat(repository.renewClaim(secondBatch.getFirst())).isTrue();
+  }
+
+  @Test
+  void aProcessedRecordCannotBeRenewed() {
+    enqueue(1);
+    TaskOutboxRecord claimed = repository.claimPending(5, 0).getFirst();
+    repository.markProcessed(claimed.id(), 201);
+
+    assertThat(repository.renewClaim(claimed)).isFalse();
+  }
+
+  private LocalDateTime leaseOf(long id) {
+    return jdbc.queryForObject("select next_attempt_at from ccd.task_outbox where id = ?", LocalDateTime.class, id);
+  }
+
+  private static TaskOutboxRepository repositoryWithProcessingTimeout(Duration timeout) {
+    TaskManagementProperties properties = new TaskManagementProperties();
+    properties.getOutbox().getPoller().setProcessingTimeout(timeout);
+    return new TaskOutboxRepository(new NamedParameterJdbcTemplate(dataSource), properties);
   }
 
   private List<Long> enqueue(int count) {

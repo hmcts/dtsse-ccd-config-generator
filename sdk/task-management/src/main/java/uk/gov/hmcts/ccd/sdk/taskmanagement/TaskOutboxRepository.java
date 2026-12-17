@@ -53,6 +53,9 @@ public class TaskOutboxRepository {
    * timeout. The claim is one statement: rows another poller is claiming at the same moment are skipped rather
    * than waited for, so concurrent pollers on other replicas each get a different batch. A claimed record that
    * is neither processed nor failed within the timeout becomes due again.
+   *
+   * <p>The whole batch shares one lease, but the poller sends its records one at a time, so it calls
+   * {@link #renewClaim} before each one.
    */
   public List<TaskOutboxRecord> claimPending(int limit, int maxAttempts) {
     LocalDateTime now = LocalDateTime.now();
@@ -74,7 +77,7 @@ public class TaskOutboxRepository {
             set status = 'PROCESSING', updated = :now, next_attempt_at = :processingUntil
             from due
             where t.id = due.id
-            returning t.id, t.payload::text as payload, t.requested_action, t.attempt_count
+            returning t.id, t.payload::text as payload, t.requested_action, t.attempt_count, t.next_attempt_at
             """,
         Map.of(
             "now", now,
@@ -86,13 +89,40 @@ public class TaskOutboxRepository {
             rs.getLong("id"),
             rs.getString("payload"),
             rs.getString("requested_action"),
-            rs.getInt("attempt_count")
+            rs.getInt("attempt_count"),
+            // Read back as stored, so renewClaim compares it with exactly the value in the row.
+            rs.getObject("next_attempt_at", LocalDateTime.class)
         )
     );
     // update ... returning does not keep the order of the claimed rows.
     return claimed.stream()
         .sorted(Comparator.comparingLong(TaskOutboxRecord::id))
         .toList();
+  }
+
+  /**
+   * Restarts a claimed record's processing timeout from now, just before the poller sends it. Returns
+   * {@code false}, and changes nothing, if the record no longer carries the lease it was claimed with: its
+   * claim timed out while earlier records in the batch were sent, and another poller has claimed it since. The
+   * caller must then skip the record, or Task Management would receive it twice.
+   */
+  public boolean renewClaim(TaskOutboxRecord record) {
+    LocalDateTime now = LocalDateTime.now();
+    int updated = jdbc.update(
+        """
+            update ccd.task_outbox
+            set next_attempt_at = :processingUntil, updated = :now
+            where id = :id
+              and status = 'PROCESSING'
+              and next_attempt_at = :claimedUntil
+            """,
+        new MapSqlParameterSource()
+            .addValue("id", record.id())
+            .addValue("now", now)
+            .addValue("processingUntil", now.plus(processingTimeout))
+            .addValue("claimedUntil", record.claimedUntil())
+    );
+    return updated == 1;
   }
 
   @Transactional

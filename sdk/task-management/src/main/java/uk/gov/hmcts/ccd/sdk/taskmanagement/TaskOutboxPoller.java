@@ -53,6 +53,10 @@ public class TaskOutboxPoller {
     int statusCode;
 
     for (TaskOutboxRecord record : records) {
+      if (!repository.renewClaim(record)) {
+        log.info("Task outbox {} skipped: its claim timed out and another poller has claimed it", record.id());
+        continue;
+      }
       try {
         TaskAction action = TaskAction.fromId(record.requestedAction());
 

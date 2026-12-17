@@ -350,7 +350,11 @@ spring:
 
 With `spring.threads.virtual.enabled: true` Spring Boot schedules on virtual threads instead, and this limit does not apply.
 
-The task outbox and Service Bus publisher lock the rows they claim with `for update skip locked`, so adding replicas adds throughput. One replica's outbox throughput is roughly `task-management.outbox.poller.batch-size` (default 5) records per poll, plus the time Task Management takes to answer each one in turn. Raise the batch size if the outbox builds a backlog.
+The task outbox and Service Bus publisher lock the rows they claim with `for update skip locked`, so adding replicas adds throughput. One replica's outbox throughput is roughly `task-management.outbox.poller.batch-size` (default 5) records per poll, and it sends them to Task Management one at a time.
+
+A claimed outbox record belongs to its poller for `task-management.outbox.poller.processing-timeout` (default 5 minutes). The poller restarts that timeout just before it sends each record, so a slow record doesn't use up the time of the records after it. But a record still waiting in the batch when the timeout passes can be claimed by another replica. The first poller then skips it, so it isn't sent twice, but that replica's work on it was wasted. If the outbox builds a backlog, add replicas first. Raise the batch size only while a whole batch fits well within the processing timeout. The client uses Feign's default timeouts (10 seconds to connect, 60 to read), and a complete or cancel makes two calls. So when Task Management is slow, a batch of 5 can take over 10 minutes.
+
+If a replica stops while it holds a batch, its unsent records are picked up when the processing timeout passes.
 
 ## External events
 
