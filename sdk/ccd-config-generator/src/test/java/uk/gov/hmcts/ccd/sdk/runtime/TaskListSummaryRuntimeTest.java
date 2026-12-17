@@ -38,6 +38,7 @@ public class TaskListSummaryRuntimeTest {
   private TaskListRuntime runtime;
   private boolean formatCountry;
   private boolean useTaskList = true;
+  private boolean failFormat;
 
   /** Writes a country the service's own way. */
   class Hooks implements TaskListHooks<TaskListCase> {
@@ -48,17 +49,29 @@ public class TaskListSummaryRuntimeTest {
 
     @Override
     public Optional<String> formatSummaryValue(String fieldId, JsonNode value) {
+      if (failFormat) {
+        throw new IllegalStateException("cannot format");
+      }
       return formatCountry && fieldId.equals("country") ? Optional.of("Country: " + value.asText()) : Optional.empty();
     }
   }
 
   @Before
   public void setUp() {
+    declare(null);
+  }
+
+  private void declare(String unavailable) {
     var builder = TaskListFixtures.newBuilder();
     builder.decentralisedEvent(TaskListFixtures.EVENT, e -> SubmitResponse.<State>defaultResponse())
         .forStates(State.Open).name("Make a claim")
-        .taskList(t -> t.tab("nextSteps").submitSection("checkAndSubmit")
-            .summaryPage("checkAnswers", "Check your answers", "Check before you submit.")).fields()
+        .taskList(t -> {
+          t.tab("nextSteps").submitSection("checkAndSubmit")
+              .summaryPage("checkAnswers", "Check your answers", "Check before you submit.");
+          if (unavailable != null) {
+            t.summaryUnavailable(unavailable);
+          }
+        }).fields()
         .section("aboutYou", "About you", s -> s.completedBy("contactPage"))
         .page("aboutPage").mandatory(TaskListCase::getCountry)
         .page("contactPage").optional(TaskListCase::getYourEmail)
@@ -214,6 +227,27 @@ public class TaskListSummaryRuntimeTest {
 
     assertThat(MAPPER.valueToTree(start.getData()).has(SUMMARY)).isFalse();
     assertThat(page.has(SUMMARY)).isFalse();
+  }
+
+  @Test
+  public void aSummaryThatCannotBeBuiltIsLeftOutWhenNoUnavailableTextIsDeclared() throws Exception {
+    midEvent("aboutPage", Map.of("country", "England"));
+    failFormat = true;
+
+    JsonNode page = midEvent("contactPage", Map.of("yourEmail", "ada@example.com"));
+
+    assertThat(page.has(SUMMARY)).isFalse();
+  }
+
+  @Test
+  public void aSummaryThatCannotBeBuiltShowsTheUnavailableTextWhenDeclared() throws Exception {
+    declare("<p>Your answers cannot be shown.</p>");
+    midEvent("aboutPage", Map.of("country", "England"));
+    failFormat = true;
+
+    JsonNode page = midEvent("contactPage", Map.of("yourEmail", "ada@example.com"));
+
+    assertThat(page.get(SUMMARY).asText()).isEqualTo("<p>Your answers cannot be shown.</p>");
   }
 
   @Test

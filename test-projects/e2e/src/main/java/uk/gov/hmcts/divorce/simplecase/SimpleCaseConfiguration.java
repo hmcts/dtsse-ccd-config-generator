@@ -88,9 +88,10 @@ public class SimpleCaseConfiguration implements CCDConfig<SimpleCaseData, Simple
             .grantHistoryOnly(UserRole.SUPER_USER)
             .taskList(t -> t.tab(CLAIM_TAB, "Claim").submitSection("checkAndSubmit")
                 .summaryPage(SUMMARY_PAGE, "Check your answers", "Check your answers before you continue.")
+                .summaryUnavailable("<p class=\"govuk-body\">Your answers cannot be shown right now.</p>")
                 .startAgain("Start again", "Start your claim again",
                     "If you start again, all the answers you have given so far will be deleted.",
-                    "Do you want to delete your answers and start again?")
+                    "Do you want to delete your answers and start again?", "Delete my answers")
                 .intro("Provide more details", "Your answers will be saved.", "Resume claim",
                     "You have already answered some questions.")
                 .cancelLink("Cancel", "/cases"))

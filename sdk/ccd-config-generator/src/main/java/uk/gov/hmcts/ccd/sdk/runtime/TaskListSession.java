@@ -506,7 +506,8 @@ public final class TaskListSession {
   /**
    * The case data with the summary of the answers set in the field the summary page reads, as a JSON object since the
    * case type has no property for it. The data as it is when the event has no summary page, or when the summary
-   * cannot be built, which is logged and leaves the user unstopped.
+   * cannot be built, which is logged and leaves the user unstopped: the field then holds the summary page's
+   * unavailable text when the service declared one, and is left unset otherwise.
    */
   public Object withSummary(Object caseData) {
     if (caseData == null || !hasSummary()) {
@@ -515,7 +516,16 @@ public final class TaskListSession {
     try {
       JsonNode tree = mapper.valueToTree(caseData);
       if (tree instanceof ObjectNode object) {
-        summary(caseData).ifPresent(html -> object.put(summaryField(), html));
+        try {
+          summary(caseData).ifPresent(html -> object.put(summaryField(), html));
+        } catch (RuntimeException e) {
+          String unavailable = taskList.getSummaryPage().unavailable();
+          log.warn("The summary of the answers of event {} could not be built, so {}", eventId,
+              unavailable == null ? "it is left out" : "the unavailable text is shown", e);
+          if (unavailable != null) {
+            object.put(summaryField(), unavailable);
+          }
+        }
         return object;
       }
     } catch (RuntimeException e) {

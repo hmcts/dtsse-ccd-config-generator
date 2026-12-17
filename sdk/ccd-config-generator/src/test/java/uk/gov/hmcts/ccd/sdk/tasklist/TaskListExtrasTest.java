@@ -158,6 +158,16 @@ public class TaskListExtrasTest {
   }
 
   @Test
+  public void startAgainEndButtonLabelDefaultsToSaveAndContinueAndCanBeSet() {
+    var defaulted = declare(t -> t.startAgain("Start again", "Start your claim again", "Warn", "Ask?")).build();
+    var custom = declare(t -> t.startAgain("Start again", "Start your claim again", "Warn", "Ask?",
+        "Delete my answers")).build();
+
+    assertThat(defaulted.getEvents().get("makeClaimStartAgain").getEndButtonLabel()).isEqualTo("Save and continue");
+    assertThat(custom.getEvents().get("makeClaimStartAgain").getEndButtonLabel()).isEqualTo("Delete my answers");
+  }
+
+  @Test
   public void startAgainEventNamesLongerThanCcdAllowsAreRefused() {
     var builder = declare(t -> t.startAgain("Start again", "A name that is far too long for CCD", "Warn", "Ask?"));
 

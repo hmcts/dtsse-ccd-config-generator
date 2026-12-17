@@ -144,6 +144,9 @@ public final class GeneratedPages {
       return SubmitResponse.<S>defaultResponse();
     });
     builder.name(startAgain.eventName());
+    if (startAgain.endButtonLabel() != null) {
+      builder.endButtonLabel(startAgain.endButtonLabel());
+    }
     builder.showCondition(TaskListTab.NEVER_SHOW);
     source.getGrants().asMap().forEach((role, permissions) -> {
       if (!source.getHistoryOnlyRoles().contains(role.getRole())) {

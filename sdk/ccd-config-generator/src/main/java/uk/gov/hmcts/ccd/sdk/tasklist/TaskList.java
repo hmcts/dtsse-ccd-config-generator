@@ -37,7 +37,7 @@ public final class TaskList<T> {
     this.incompleteMessage = config.getIncompleteMessage();
     this.summaryPage = config.getSummaryPage() == null ? null : new TaskListBuilder.SummaryPage(
         config.getSummarySectionId(), config.getSummaryPage().pageId(), config.getSummaryPage().label(),
-        config.getSummaryPage().intro());
+        config.getSummaryPage().intro(), config.getSummaryUnavailable());
     this.startAgain = config.getStartAgain();
     this.intro = config.getIntro();
     this.cancelLink = config.getCancelLink();

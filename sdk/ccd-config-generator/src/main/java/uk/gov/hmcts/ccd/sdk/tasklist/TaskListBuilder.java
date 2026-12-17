@@ -14,6 +14,7 @@ public final class TaskListBuilder {
   private String submitSectionId;
   private String incompleteMessage = DEFAULT_INCOMPLETE_MESSAGE;
   private SummaryPage summaryPage;
+  private String summaryUnavailable;
   private StartAgain startAgain;
   private Intro intro;
   private CancelLink cancelLink;
@@ -75,7 +76,17 @@ public final class TaskListBuilder {
     if (sectionId != null) {
       require("summaryPage", "sectionId", sectionId);
     }
-    this.summaryPage = new SummaryPage(sectionId, pageId, label, intro);
+    this.summaryPage = new SummaryPage(sectionId, pageId, label, intro, null);
+    return this;
+  }
+
+  /**
+   * The HTML the summary page shows in place of the answers when they cannot be summarised, so the page is still
+   * shown. Without it the page is hidden in that case. Has no effect unless the event declares a summary page.
+   */
+  public TaskListBuilder summaryUnavailable(String html) {
+    require("summaryUnavailable", "html", html);
+    this.summaryUnavailable = html;
     return this;
   }
 
@@ -89,11 +100,25 @@ public final class TaskListBuilder {
    * @param question the Yes or No question
    */
   public TaskListBuilder startAgain(String linkText, String eventName, String warning, String question) {
+    return startAgain(linkText, eventName, warning, question, null);
+  }
+
+  /**
+   * As {@link #startAgain(String, String, String, String)}, with the label of the generated event's end button
+   * instead of "Save and continue".
+   *
+   * @param endButtonLabel the label of the button that submits the question, or null for the default
+   */
+  public TaskListBuilder startAgain(String linkText, String eventName, String warning, String question,
+                                    String endButtonLabel) {
     require("startAgain", "linkText", linkText);
     require("startAgain", "eventName", eventName);
     require("startAgain", "warning", warning);
     require("startAgain", "question", question);
-    this.startAgain = new StartAgain(linkText, eventName, warning, question);
+    if (endButtonLabel != null) {
+      require("startAgain", "endButtonLabel", endButtonLabel);
+    }
+    this.startAgain = new StartAgain(linkText, eventName, warning, question, endButtonLabel);
     return this;
   }
 
@@ -124,11 +149,13 @@ public final class TaskListBuilder {
    * The page that lists the answers.
    *
    * @param sectionId the section it opens, or null for the submit section
+   * @param unavailable the HTML shown in place of the answers when they cannot be summarised, or null to hide the page
    */
-  public record SummaryPage(String sectionId, String pageId, String label, String intro) {
+  public record SummaryPage(String sectionId, String pageId, String label, String intro, String unavailable) {
   }
 
-  public record StartAgain(String linkText, String eventName, String warning, String question) {
+  public record StartAgain(String linkText, String eventName, String warning, String question,
+                           String endButtonLabel) {
   }
 
   public record Intro(String startHeading, String startText, String resumeHeading, String resumeText) {
@@ -139,6 +166,10 @@ public final class TaskListBuilder {
 
   SummaryPage getSummaryPage() {
     return summaryPage;
+  }
+
+  String getSummaryUnavailable() {
+    return summaryUnavailable;
   }
 
   StartAgain getStartAgain() {
