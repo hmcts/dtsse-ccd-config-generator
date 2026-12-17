@@ -506,8 +506,9 @@ public final class TaskListSession {
   /**
    * The case data with the summary of the answers set in the field the summary page reads, as a JSON object since the
    * case type has no property for it. The data as it is when the event has no summary page, or when the summary
-   * cannot be built, which is logged and leaves the user unstopped: the field then holds the summary page's
-   * unavailable text when the service declared one, and is left unset otherwise.
+   * cannot be built, which is logged without the cause, as it can quote answers, and leaves the user unstopped: the
+   * field then holds the summary page's unavailable text when the service declared one, and is empty otherwise, which
+   * hides the page and replaces the summary CCD retained from an earlier page.
    */
   public Object withSummary(Object caseData) {
     if (caseData == null || !hasSummary()) {
@@ -516,20 +517,28 @@ public final class TaskListSession {
     try {
       JsonNode tree = mapper.valueToTree(caseData);
       if (tree instanceof ObjectNode object) {
-        try {
-          summary(caseData).ifPresent(html -> object.put(summaryField(), html));
-        } catch (RuntimeException e) {
-          String unavailable = taskList.getSummaryPage().unavailable();
-          log.warn("The summary of the answers of event {} could not be built, so {}", eventId,
-              unavailable == null ? "it is left out" : "the unavailable text is shown", e);
-          if (unavailable != null) {
-            object.put(summaryField(), unavailable);
-          }
-        }
+        summary(caseData).ifPresent(html -> object.put(summaryField(), html));
         return object;
       }
     } catch (RuntimeException e) {
-      log.warn("The summary of the answers of event {} could not be built, so it is left out", eventId, e);
+      log.warn("The summary of the answers of case {} event {} could not be built ({}), so {}", caseReference,
+          eventId, e.getClass().getSimpleName(),
+          taskList.getSummaryUnavailable() == null ? "the page is hidden" : "the unavailable text is shown");
+      return withSummaryField(caseData, Optional.ofNullable(taskList.getSummaryUnavailable()).orElse(""));
+    }
+    return caseData;
+  }
+
+  private Object withSummaryField(Object caseData, String html) {
+    try {
+      JsonNode tree = mapper.valueToTree(caseData);
+      if (tree instanceof ObjectNode object) {
+        object.put(summaryField(), html);
+        return object;
+      }
+    } catch (RuntimeException e) {
+      log.warn("The summary field of case {} event {} could not be set ({})", caseReference, eventId,
+          e.getClass().getSimpleName());
     }
     return caseData;
   }

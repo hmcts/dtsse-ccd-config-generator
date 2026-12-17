@@ -230,13 +230,13 @@ public class TaskListSummaryRuntimeTest {
   }
 
   @Test
-  public void aSummaryThatCannotBeBuiltIsLeftOutWhenNoUnavailableTextIsDeclared() throws Exception {
+  public void aSummaryThatCannotBeBuiltIsEmptyWhenNoUnavailableTextIsDeclared() throws Exception {
     midEvent("aboutPage", Map.of("country", "England"));
     failFormat = true;
 
     JsonNode page = midEvent("contactPage", Map.of("yourEmail", "ada@example.com"));
 
-    assertThat(page.has(SUMMARY)).isFalse();
+    assertThat(page.get(SUMMARY).asText()).isEmpty();
   }
 
   @Test

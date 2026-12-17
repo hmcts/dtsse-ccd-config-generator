@@ -76,13 +76,13 @@ public final class TaskListBuilder {
     if (sectionId != null) {
       require("summaryPage", "sectionId", sectionId);
     }
-    this.summaryPage = new SummaryPage(sectionId, pageId, label, intro, null);
+    this.summaryPage = new SummaryPage(sectionId, pageId, label, intro);
     return this;
   }
 
   /**
    * The HTML the summary page shows in place of the answers when they cannot be summarised, so the page is still
-   * shown. Without it the page is hidden in that case. Has no effect unless the event declares a summary page.
+   * shown. Without it the page is hidden in that case. The build fails when the event declares no summary page.
    */
   public TaskListBuilder summaryUnavailable(String html) {
     require("summaryUnavailable", "html", html);
@@ -149,9 +149,8 @@ public final class TaskListBuilder {
    * The page that lists the answers.
    *
    * @param sectionId the section it opens, or null for the submit section
-   * @param unavailable the HTML shown in place of the answers when they cannot be summarised, or null to hide the page
    */
-  public record SummaryPage(String sectionId, String pageId, String label, String intro, String unavailable) {
+  public record SummaryPage(String sectionId, String pageId, String label, String intro) {
   }
 
   public record StartAgain(String linkText, String eventName, String warning, String question,

@@ -3,7 +3,7 @@
     "CaseTypeID": "TaskListExtrasGolden",
     "Description": "Start your claim again",
     "DisplayOrder": 2,
-    "EndButtonLabel": "Delete my answers",
+    "EndButtonLabel": "Continue",
     "EventEnablingCondition": "[STATE]=\"NEVER_SHOW\"",
     "ID": "makeClaimStartAgain",
     "LiveFrom": "01/01/2017",

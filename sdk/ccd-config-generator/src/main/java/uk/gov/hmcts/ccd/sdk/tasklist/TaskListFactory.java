@@ -105,6 +105,9 @@ public final class TaskListFactory {
             + " digits, hyphens and underscores");
       }
     }
+    if (summary == null && config.getSummaryUnavailable() != null) {
+      throw new IllegalStateException(problem + "summaryUnavailable is set but the event declares no summary page");
+    }
     TaskListBuilder.StartAgain startAgain = config.getStartAgain();
     if (startAgain != null) {
       if (startAgain.eventName().length() > GeneratedPages.MAX_EVENT_NAME_LENGTH) {

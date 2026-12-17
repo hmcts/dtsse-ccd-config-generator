@@ -158,13 +158,21 @@ public class TaskListExtrasTest {
   }
 
   @Test
+  public void summaryUnavailableWithoutASummaryPageIsRefused() {
+    var builder = declare(t -> t.summaryUnavailable("<p>Unavailable</p>"));
+
+    assertThatThrownBy(builder::build)
+        .hasMessageContaining("summaryUnavailable is set but the event declares no summary page");
+  }
+
+  @Test
   public void startAgainEndButtonLabelDefaultsToSaveAndContinueAndCanBeSet() {
     var defaulted = declare(t -> t.startAgain("Start again", "Start your claim again", "Warn", "Ask?")).build();
     var custom = declare(t -> t.startAgain("Start again", "Start your claim again", "Warn", "Ask?",
-        "Delete my answers")).build();
+        "Continue")).build();
 
     assertThat(defaulted.getEvents().get("makeClaimStartAgain").getEndButtonLabel()).isEqualTo("Save and continue");
-    assertThat(custom.getEvents().get("makeClaimStartAgain").getEndButtonLabel()).isEqualTo("Delete my answers");
+    assertThat(custom.getEvents().get("makeClaimStartAgain").getEndButtonLabel()).isEqualTo("Continue");
   }
 
   @Test

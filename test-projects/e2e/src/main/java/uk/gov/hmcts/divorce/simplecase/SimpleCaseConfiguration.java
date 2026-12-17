@@ -91,7 +91,7 @@ public class SimpleCaseConfiguration implements CCDConfig<SimpleCaseData, Simple
                 .summaryUnavailable("<p class=\"govuk-body\">Your answers cannot be shown right now.</p>")
                 .startAgain("Start again", "Start your claim again",
                     "If you start again, all the answers you have given so far will be deleted.",
-                    "Do you want to delete your answers and start again?", "Delete my answers")
+                    "Do you want to delete your answers and start again?", "Continue")
                 .intro("Provide more details", "Your answers will be saved.", "Resume claim",
                     "You have already answered some questions.")
                 .cancelLink("Cancel", "/cases"))

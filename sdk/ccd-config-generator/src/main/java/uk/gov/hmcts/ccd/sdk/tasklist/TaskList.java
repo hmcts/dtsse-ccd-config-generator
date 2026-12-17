@@ -22,6 +22,7 @@ public final class TaskList<T> {
   private final String submitSectionId;
   private final String incompleteMessage;
   private final TaskListBuilder.SummaryPage summaryPage;
+  private final String summaryUnavailable;
   private final TaskListBuilder.StartAgain startAgain;
   private final TaskListBuilder.Intro intro;
   private final TaskListBuilder.CancelLink cancelLink;
@@ -37,7 +38,8 @@ public final class TaskList<T> {
     this.incompleteMessage = config.getIncompleteMessage();
     this.summaryPage = config.getSummaryPage() == null ? null : new TaskListBuilder.SummaryPage(
         config.getSummarySectionId(), config.getSummaryPage().pageId(), config.getSummaryPage().label(),
-        config.getSummaryPage().intro(), config.getSummaryUnavailable());
+        config.getSummaryPage().intro());
+    this.summaryUnavailable = config.getSummaryUnavailable();
     this.startAgain = config.getStartAgain();
     this.intro = config.getIntro();
     this.cancelLink = config.getCancelLink();
@@ -73,6 +75,13 @@ public final class TaskList<T> {
    */
   public TaskListBuilder.SummaryPage getSummaryPage() {
     return summaryPage;
+  }
+
+  /**
+   * The HTML the summary page shows when the answers cannot be summarised, or null to hide the page.
+   */
+  public String getSummaryUnavailable() {
+    return summaryUnavailable;
   }
 
   /**
