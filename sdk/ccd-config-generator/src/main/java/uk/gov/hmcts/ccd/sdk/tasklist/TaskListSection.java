@@ -72,6 +72,15 @@ public final class TaskListSection<T> {
   }
 
   /**
+   * Adds a page the SDK generates, ahead of the pages the service declared.
+   */
+  public void prependPage(String pageId) {
+    if (!pageIds.contains(pageId)) {
+      pageIds.addFirst(pageId);
+    }
+  }
+
+  /**
    * Called as the event's pages are declared.
    */
   public void addPage(String pageId) {

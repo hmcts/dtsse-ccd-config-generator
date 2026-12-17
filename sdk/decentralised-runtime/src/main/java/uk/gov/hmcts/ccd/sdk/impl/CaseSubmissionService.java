@@ -2,6 +2,7 @@ package uk.gov.hmcts.ccd.sdk.impl;
 
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
@@ -78,7 +79,10 @@ public class CaseSubmissionService {
    */
   private void withoutTaskListFields(DecentralisedCaseEvent event) {
     var details = event.getCaseDetails();
-    details.setData(resolvedConfigRegistry.withoutTaskListFields(details.getCaseTypeId(), details.getData()));
+    // The start again event is handed the answer to its own question, which its handler removes once it has read it.
+    var keep = resolvedConfigRegistry.startAgainEvent(details.getCaseTypeId(), event.getEventDetails().getEventId())
+        .map(startAgain -> Set.of(startAgain.confirmField())).orElse(Set.of());
+    details.setData(resolvedConfigRegistry.withoutTaskListFields(details.getCaseTypeId(), details.getData(), keep));
     var before = event.getCaseDetailsBefore();
     if (before != null) {
       before.setData(resolvedConfigRegistry.withoutTaskListFields(before.getCaseTypeId(), before.getData()));

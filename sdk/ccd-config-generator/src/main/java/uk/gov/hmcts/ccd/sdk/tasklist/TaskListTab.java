@@ -57,9 +57,20 @@ public final class TaskListTab {
                                          String caseTypeId) {
     List<TabField> fields = new ArrayList<>();
     fields.add(hidden(shownField(taskList)));
+    if (declaresStarted(taskList)) {
+      fields.add(hidden(startedField(taskList)));
+    }
     for (TaskListSection<T> section : taskList.getSections()) {
       fields.add(hidden(statusField(section)));
       fields.add(hidden(entryField(section)));
+    }
+    String eventName = camelCase(taskList.getEventId());
+    TaskListBuilder.Intro intro = taskList.getIntro();
+    if (intro != null) {
+      fields.add(label(labelId(eventName + "_introStart"), startedField(taskList) + "=\"No\"",
+          heading(intro.startHeading(), intro.startText())));
+      fields.add(label(labelId(eventName + "_introResume"), startedField(taskList) + "=\"Yes\"",
+          heading(intro.resumeHeading(), intro.resumeText())));
     }
 
     List<TaskListSection<T>> sections = taskList.getSections();
@@ -77,6 +88,16 @@ public final class TaskListTab {
             statusField(section) + "=\"" + status.name() + "\"",
             row(taskList, section, status, jurisdictionId, caseTypeId)));
       }
+    }
+    TaskListBuilder.StartAgain startAgain = taskList.getStartAgain();
+    if (startAgain != null) {
+      fields.add(label(labelId(eventName + "_startAgain"), startedField(taskList) + "=\"Yes\"",
+          link(eventPath(jurisdictionId, caseTypeId, startAgainEventId(taskList)), startAgain.linkText())));
+    }
+    TaskListBuilder.CancelLink cancel = taskList.getCancelLink();
+    if (cancel != null) {
+      fields.add(label(labelId(eventName + "_cancel"), shownCondition(taskList),
+          link(cancel.href(), cancel.text())));
     }
     List<TabField> own = tab.getFields();
     int marker = IntStream.range(0, own.size()).filter(i -> own.get(i).getId().equals(markerFor(taskList.getEventId())))
@@ -113,6 +134,15 @@ public final class TaskListTab {
   public static <T> Map<String, String> fieldTypes(TaskList<T> taskList) {
     Map<String, String> types = new LinkedHashMap<>();
     types.put(shownField(taskList), "YesOrNo");
+    if (declaresStarted(taskList)) {
+      types.put(startedField(taskList), "Text");
+    }
+    if (taskList.getSummaryPage() != null) {
+      types.put(summaryField(taskList), "TextArea");
+    }
+    if (taskList.getStartAgain() != null) {
+      types.put(startAgainConfirmField(taskList), "YesOrNo");
+    }
     for (TaskListSection<T> section : taskList.getSections()) {
       types.put(statusField(section), "Text");
       types.put(entryField(section), "Text");
@@ -136,6 +166,11 @@ public final class TaskListTab {
   public static <T> Map<String, String> values(TaskList<T> taskList, List<SectionStatus<T>> statuses) {
     Map<String, String> values = new LinkedHashMap<>();
     values.put(shownField(taskList), "Yes");
+    if (declaresStarted(taskList)) {
+      boolean started = statuses.stream().anyMatch(
+          status -> status.status() == TaskStatus.IN_PROGRESS || status.status() == TaskStatus.DONE);
+      values.put(startedField(taskList), started ? "Yes" : "No");
+    }
     for (SectionStatus<T> status : statuses) {
       values.put(statusField(status.section()), status.status().name());
       values.put(entryField(status.section()), status.entryPage());
@@ -161,6 +196,57 @@ public final class TaskListTab {
 
   public static String shownField(TaskList<?> taskList) {
     return camelCase(taskList.getEventId()) + "TaskListShown";
+  }
+
+  /**
+   * Whether the tab words itself by whether the user has begun, which the started field decides.
+   */
+  private static boolean declaresStarted(TaskList<?> taskList) {
+    return taskList.getIntro() != null || taskList.getStartAgain() != null;
+  }
+
+  /**
+   * "Yes" once any section is In progress or Done, "No" before that, and empty while the task list is not shown. It
+   * is a field of its own because a show condition naming every section could outgrow the 1000 characters CCD
+   * allows one.
+   */
+  public static String startedField(TaskList<?> taskList) {
+    return camelCase(taskList.getEventId()) + "TaskListStarted";
+  }
+
+  /**
+   * The hidden field the summary page's label reads, which holds the rendered answers.
+   */
+  public static String summaryField(TaskList<?> taskList) {
+    return camelCase(taskList.getEventId()) + "Summary";
+  }
+
+  /**
+   * The Yes or No field the start again event asks.
+   */
+  public static String startAgainConfirmField(TaskList<?> taskList) {
+    return camelCase(taskList.getEventId()) + "StartAgainConfirm";
+  }
+
+  /**
+   * The ID of the event the SDK generates for the start again link.
+   */
+  public static String startAgainEventId(TaskList<?> taskList) {
+    return taskList.getEventId() + "StartAgain";
+  }
+
+  private static String eventPath(String jurisdictionId, String caseTypeId, String eventId) {
+    return "/cases/case-details/" + jurisdictionId + "/" + caseTypeId + "/${[CASE_REFERENCE]}/trigger/" + eventId;
+  }
+
+  private static String link(String href, String text) {
+    return "<p class=\"govuk-body govuk-!-font-size-19\"><a class=\"govuk-link govuk-link--no-visited-state\" href=\""
+        + escape(href) + "\">" + escape(text) + "</a></p>";
+  }
+
+  private static String heading(String heading, String text) {
+    return "<h2 class=\"govuk-heading-m\">" + escape(heading) + "</h2><p class=\"govuk-body\">" + escape(text)
+        + "</p>";
   }
 
   /**

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.google.common.collect.Maps;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -73,6 +74,7 @@ public class CcdCallbackExecutor {
 
     var event = findCaseEvent(request);
 
+    Optional<TaskListSession> session = taskList(request);
     if (event.hasStartHandler()) {
       Map<String, Object> data = registry.withoutTaskListFields(request.getCaseDetails().getCaseTypeId(),
           request.getCaseDetails().getData());
@@ -81,8 +83,7 @@ public class CcdCallbackExecutor {
           : mapper.convertValue(data, registry.getRequired(request.getCaseDetails().getCaseTypeId()).getCaseClass());
       if (domainClass != null) {
         Object unmerged = domainClass;
-        domainClass = taskList(request).map(session -> session.mergeSavedAnswers(unmerged, null))
-            .orElse(unmerged);
+        domainClass = session.map(open -> open.mergeSavedAnswers(unmerged, null)).orElse(unmerged);
       }
       ClientContext context = clientContext(clientContext);
       EventPayload payload = new EventPayload<>(
@@ -95,8 +96,9 @@ public class CcdCallbackExecutor {
       );
 
       if (!event.isExternal()) {
+        Object started = event.start(payload, null, context);
         return AboutToStartOrSubmitResponse.builder()
-            .data(event.start(payload, null, context)).build();
+            .data(session.map(open -> withSummary(open, started)).orElse(started)).build();
       }
       // Only an external event's start is told who started it.
       Object response = event.start(payload, externalUser(authorisation), context);
@@ -114,8 +116,33 @@ public class CcdCallbackExecutor {
 
     var callback = findCallback(request, Event::getAboutToStartCallback);
     CaseDetails details = convertCaseDetails(request.getCaseDetails());
-    taskList(request).ifPresent(session -> details.setData(session.mergeSavedAnswers(details.getData(), null)));
-    return callback.handle(details);
+    session.ifPresent(open -> details.setData(open.mergeSavedAnswers(details.getData(), null)));
+    AboutToStartOrSubmitResponse response = callback.handle(details);
+    if (session.isPresent() && response != null && response.getData() != null) {
+      response.setData(withSummary(session.get(), response.getData()));
+    }
+    return response;
+  }
+
+  /**
+   * The case data with the summary of the answers set in the field the summary page reads, as a JSON object since
+   * the case type has no property for it. A summary that cannot be built is left out, so the user is not stopped.
+   */
+  private Object withSummary(TaskListSession session, Object data) {
+    if (data == null || !session.hasSummary()) {
+      return data;
+    }
+    try {
+      JsonNode tree = mapper.valueToTree(data);
+      if (tree instanceof ObjectNode object) {
+        session.summary(data).ifPresent(html -> object.put(session.summaryField(), html));
+        return object;
+      }
+    } catch (RuntimeException e) {
+      log.warn("The summary of the answers of event {} could not be built, so it is left out", session.eventId(),
+          e);
+    }
+    return data;
   }
 
   private Optional<TaskListSession> taskList(CallbackRequest request) {
@@ -239,7 +266,13 @@ public class CcdCallbackExecutor {
         request.getCaseDetails().getCaseTypeId());
     var session = taskList(request);
     if (session.isPresent()) {
-      return session.get().midEvent(page, details, detailsBefore, callback);
+      AboutToStartOrSubmitResponse response = session.get().midEvent(page, details, detailsBefore, callback);
+      boolean rejected = response.getErrors() != null && !response.getErrors().isEmpty()
+          || response.getErrorMessageOverride() != null && !response.getErrorMessageOverride().isBlank();
+      if (!rejected && session.get().summaryFollows(page)) {
+        response.setData(withSummary(session.get(), response.getData()));
+      }
+      return response;
     }
     if (callback == null) {
       // A task list page with no handler of its own, outside a task list session, has nothing to do.

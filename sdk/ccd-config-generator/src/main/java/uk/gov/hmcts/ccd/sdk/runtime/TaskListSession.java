@@ -23,6 +23,7 @@ import uk.gov.hmcts.ccd.sdk.tasklist.TaskListDraftChanges;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListDraftStore;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListHooks;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListSection;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskListSummaryRenderer;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListTab;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskStatus;
 
@@ -44,6 +45,11 @@ import uk.gov.hmcts.ccd.sdk.tasklist.TaskStatus;
 @SuppressWarnings({"unchecked", "rawtypes"})
 public final class TaskListSession {
 
+  /**
+   * The summary when nothing is answered, so the field always holds something for the label to show.
+   */
+  private static final String EMPTY_SUMMARY = "<div></div>";
+
   private final long caseReference;
   private final String eventId;
   private final TaskList<Object> taskList;
@@ -56,13 +62,15 @@ public final class TaskListSession {
   private final ObjectMapper nullsMapper;
   private final JsonNode defaults;
   private final Map<String, String> metadata;
+  private final TaskListSummaryRenderer summaryRenderer;
+  private final Set<String> generatedKeys;
   private JsonNode draftAtRead;
   private Optional<String> loadedDraft;
 
   TaskListSession(long caseReference, String eventId, TaskList<?> taskList, TaskListHooks<?> hooks,
                   TaskListDraftStore store, Class<?> caseClass, ObjectMapper mapper, ObjectMapper snapshotMapper,
                   ObjectMapper nullsMapper,
-                  JsonNode defaults, Map<String, String> metadata) {
+                  JsonNode defaults, Map<String, String> metadata, TaskListSummaryRenderer summaryRenderer) {
     this.caseReference = caseReference;
     this.eventId = eventId;
     this.taskList = (TaskList<Object>) taskList;
@@ -75,6 +83,12 @@ public final class TaskListSession {
     this.nullsMapper = nullsMapper;
     this.defaults = defaults;
     this.metadata = metadata;
+    this.summaryRenderer = summaryRenderer;
+    this.generatedKeys = TaskListTab.fieldTypes(this.taskList).keySet();
+  }
+
+  public String eventId() {
+    return eventId;
   }
 
   public TaskList<?> taskList() {
@@ -277,7 +291,7 @@ public final class TaskListSession {
     after.properties().forEach(entry -> {
       String key = entry.getKey();
       JsonNode value = entry.getValue();
-      if (removed.contains(key) || !pages.isEventKey(key)) {
+      if (removed.contains(key) || !pages.isEventKey(key) || generatedKeys.contains(key)) {
         return;
       }
       boolean written = alwaysWritten.contains(key)
@@ -443,6 +457,58 @@ public final class TaskListSession {
         .map(draft -> (JsonNode) mergeDraft(draft, (ObjectNode) projectedCase.deepCopy(), null, true))
         .orElse(projectedCase);
     return TaskListTab.values(taskList, sectionStatuses(answers));
+  }
+
+  /**
+   * Whether the event has a summary page.
+   */
+  public boolean hasSummary() {
+    return taskList.getSummaryPage() != null;
+  }
+
+  /**
+   * The field the summary is held in.
+   */
+  public String summaryField() {
+    return TaskListTab.summaryField(taskList);
+  }
+
+  /**
+   * Whether the summary page can come directly after the page, so that continuing from it shows the summary: the
+   * page before the summary page, and the pages before that for as long as the pages between could be hidden.
+   */
+  public boolean summaryFollows(String pageId) {
+    if (!hasSummary()) {
+      return false;
+    }
+    List<String> ordered = taskList.getSections().stream().flatMap(section -> section.getPageIds().stream()).toList();
+    for (int index = ordered.indexOf(taskList.getSummaryPage().pageId()) - 1; index >= 0; index--) {
+      if (ordered.get(index).equals(pageId)) {
+        return true;
+      }
+      if (!pages.hasShowCondition(ordered.get(index))) {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The summary of every answer, as HTML, for the case as {@code caseData} holds it. The saved draft is merged over it
+   * as a submission merges it, and the routing the service derives is worked out again, so the summary agrees with
+   * the statuses. Empty when the event has no summary page.
+   */
+  public Optional<String> summary(Object caseData) {
+    if (!hasSummary()) {
+      return Optional.empty();
+    }
+    ObjectNode base = (ObjectNode) snapshot(caseData);
+    JsonNode answers = loadDraft().map(this::readTree)
+        .map(draft -> (JsonNode) mergeDraft(draft, base, null, true)).orElse(base);
+    Object evaluated = withDerivedRouting(answers);
+    JsonNode data = withMetadata(snapshot(evaluated));
+    String html = summaryRenderer.render(taskList, evaluated, data, hiddenPagesOf(data), hooks::formatSummaryValue);
+    return Optional.of(html.isEmpty() ? EMPTY_SUMMARY : html);
   }
 
   private Set<String> savedPageIds(JsonNode draft) {

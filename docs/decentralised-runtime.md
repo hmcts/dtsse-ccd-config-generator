@@ -363,7 +363,33 @@ With a task list event, the runtime:
 
 A service tunes this with a `TaskListHooks<CaseData>` bean, every method of which is optional: `usesTaskList(caseReference, eventId)` to switch the task list off for some users (for example citizens), `deriveRouting(data)` to work out the flags its callbacks set and show conditions read, `ignoredDraftKeys(draft)` for keys that are routing rather than answers, `completesEvent(data)` to tell a final submission from a save for later, and `submitWithoutDraftAllowed(caseReference, eventId, data)` (or the data-only form) to let a completing submission through when the event has no draft or an empty one, as for a service that submits the event from an API with the full payload. Without it such a submission is held to the task list. As an empty draft counts as none, a service that must refuse a stale submit after it emptied the draft decides from its own store in this hook, for example allowing only when no draft row has ever existed for the case and event. `EventPages.pageLabel(pageId)` gives the label a page declares with `pageLabel(...)`. A draft with no `savedPageIds` has no progress. A hooks bean must be a class implementing `TaskListHooks<CaseData>` (or override `caseTypeIds()`), and only one may be for each case type; otherwise the first use fails with an error naming the bean. A draft with no answers and no saved pages, empty or missing, is treated as no draft. If the draft store fails when the draft is discarded after the commit, the failure is logged and the request still succeeds; the leftover draft is harmless.
 
-Not covered: a summary page of the answers, starting again, and Welsh translation of the labels beyond their being fixed text.
+### Summary page, start again and wording
+
+Three options of `taskList(...)` are opt-in. Manage Case's own check your answers page lists only the pages visited in the current session, so a task list event needs a summary of its own, and a user who has saved answers needs a way to delete them.
+
+```java
+.taskList(t -> t
+    .tab("nextSteps").submitSection("checkAndSubmit")
+    .summaryPage("checkAnswers", "Check your answers", "Check your answers before you continue to the statement of truth.")
+    .startAgain("Start again", "Start your claim again",
+        "If you start again, all the answers you have given so far will be deleted. You cannot undo this.",
+        "Do you want to delete your answers and start again?")
+    .intro("Provide more details about your claim", "Your answers will be saved from this point.",
+        "Resume claim", "You've already answered some questions about this claim.")
+    .cancelLink("Cancel", "/cases"))
+```
+
+All the wording comes from the service. The older `tab.taskList(eventId)` marker on a declared tab still places the list, and the three options' labels go round it.
+
+**Summary page.** `summaryPage(pageId, label, intro)` adds a read-only page as the first page of the submit section; `summaryPage(sectionId, pageId, label, intro)` opens the named section instead. The page holds a hidden text field `<event>Summary`, a label for the intro and a label `${<event>Summary}`. The page ID must not be a page the event declares. The runtime fills the field with GOV.UK summary-list HTML when the event starts and when the user continues from a page that can come directly before the summary page: the page before it, and the pages before that for as long as the pages between have a show condition and so may be hidden. The summary groups the answers by section in declared order and lists only shown pages and the editable questions with an answer; questions are labelled as their page asks them, with `${field}` placeholders replaced, a question without a label takes its page's `pageLabel`, and everything is HTML-escaped. It is worked out from the saved draft merged over the case, with the routing the service derives, as the statuses are. Values are formatted by type: Yes or No, enums (`HasLabel` gives the label), dates, money (`@CCD(typeOverride = MoneyGBP)`), addresses, dynamic lists, collections, documents, and the members of a complex as rows of their own. A summary that cannot be built is logged and left out. A service writes an answer itself with `TaskListHooks.formatSummaryValue(fieldId, value)`, which returns plain text that the SDK escapes (a new line becomes a line break); a complex member is given as `parent.member`, and an empty result leaves the answer to the SDK. The summary field is never saved in the draft, and like the other generated fields it is removed from the case data a callback or handler is given and ignored when reading it.
+
+**Start again.** `startAgain(linkText, eventName, warning, question)` adds a decentralised event `<event>StartAgain` for the same states and grants as the task list event, except history-only roles, hidden from the next step list, with one page holding the warning and a mandatory Yes or No field `<event>StartAgainConfirm`. The event name is at most 30 characters. On a Yes the runtime calls `TaskListDraftStore.reset(caseReference, eventId)` for the task list event once the event has committed, as it does after a completed submission, and logs a failing store without failing the request; on a No it does nothing. The case's state is unchanged and the answer is not kept in the event data. The tab gets a link to the event, shown while any section is In progress or Done.
+
+**Intro and cancel link.** `intro(startHeading, startText, resumeHeading, resumeText)` adds a heading and text above the list, the first while no section is In progress or Done and the second after. `cancelLink(text, href)` adds a link below the list, shown whenever the task list is. They, and the start again link, are shown by the hidden field `<event>TaskListStarted`, which holds Yes once any section is In progress or Done and No before, because a show condition naming every section could outgrow the 1000 characters CCD allows.
+
+The build also fails when the summary page names a section that is not declared, or the event has none to default to; when the generated IDs are longer than 70 characters or clash with a case field or another event; when the start again event name is too long; or when the service already declares an event `<event>StartAgain`.
+
+Not covered: Welsh translation of the labels beyond their being fixed text, and of the wording the service supplies.
 
 ## Supplementary data
 

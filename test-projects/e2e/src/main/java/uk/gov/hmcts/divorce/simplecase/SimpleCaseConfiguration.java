@@ -44,6 +44,8 @@ public class SimpleCaseConfiguration implements CCDConfig<SimpleCaseData, Simple
     public static final String URL_CALLBACKS_BASE = "${SIMPLE_CASE_URL}" + UrlCallbackController.PATH;
     public static final String CLAIM_EVENT = "simple-case-claim";
     public static final String CLAIM_TAB = "claimTaskList";
+    public static final String SUMMARY_PAGE = "checkAnswers";
+    public static final String CLAIM_START_AGAIN_EVENT = CLAIM_EVENT + "StartAgain";
     public static final String OPTIONS_CREATE_EVENT = "create-simple-case-with-options";
     public static final String HISTORY_TAB = "simpleCaseHistory";
     public static final String PRINTABLE_DOCUMENTS_URL = "http://localhost:4013/simple-case/printable-documents";
@@ -84,7 +86,14 @@ public class SimpleCaseConfiguration implements CCDConfig<SimpleCaseData, Simple
             .description("A decentralised event with three task list sections")
             .grant(CREATE_READ_UPDATE, UserRole.CASE_WORKER)
             .grantHistoryOnly(UserRole.SUPER_USER)
-            .taskList(t -> t.tab(CLAIM_TAB, "Claim").submitSection("checkAndSubmit"))
+            .taskList(t -> t.tab(CLAIM_TAB, "Claim").submitSection("checkAndSubmit")
+                .summaryPage(SUMMARY_PAGE, "Check your answers", "Check your answers before you continue.")
+                .startAgain("Start again", "Start your claim again",
+                    "If you start again, all the answers you have given so far will be deleted.",
+                    "Do you want to delete your answers and start again?")
+                .intro("Provide more details", "Your answers will be saved.", "Resume claim",
+                    "You have already answered some questions.")
+                .cancelLink("Cancel", "/cases"))
             .fields()
             .section("aboutYou", "About you", s -> s.group("1. Your claim").completedBy("contactPage"))
             .page("aboutPage")

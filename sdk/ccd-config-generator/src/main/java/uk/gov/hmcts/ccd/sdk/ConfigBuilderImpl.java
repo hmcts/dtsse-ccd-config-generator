@@ -47,6 +47,7 @@ import uk.gov.hmcts.ccd.sdk.api.callback.Submit;
 import uk.gov.hmcts.ccd.sdk.api.external.ExternalEventId;
 import uk.gov.hmcts.ccd.sdk.api.external.ExternalEventStates;
 import uk.gov.hmcts.ccd.sdk.api.external.ExternalSubmitHandler;
+import uk.gov.hmcts.ccd.sdk.tasklist.GeneratedPages;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListTab;
 
 public class ConfigBuilderImpl<T, S, R extends HasRole> implements DecentralisedConfigBuilder<T, S, R> {
@@ -82,7 +83,7 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
   }
 
   public ResolvedCCDConfig<T, S, R> build() {
-    config.events = getEvents();
+    config.events = withStartAgainEvents(getEvents());
     config.tabs = buildBuilders(tabs, TabBuilder::build);
     addTaskListTabs();
     config.workBasketResultFields = buildBuilders(workBasketResultFields, SearchBuilder::build);
@@ -115,6 +116,11 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
     for (Event<T, R, S> event : taskListEvents) {
       var taskList = event.getTaskList();
       TaskListTab.fieldTypes(taskList).keySet().forEach(field -> {
+        if (field.length() > TaskListTab.MAX_FIELD_ID_LENGTH) {
+          throw new IllegalStateException(("Task list field '%s' of event '%s' is longer than the %d characters CCD"
+              + " allows a case field ID; shorten the event or section id").formatted(field, event.getId(),
+              TaskListTab.MAX_FIELD_ID_LENGTH));
+        }
         String owner = generatedFields.put(field, event.getId());
         if (owner != null) {
           throw new IllegalStateException(("Task list field '%s' of event '%s' is also generated for event '%s';"
@@ -127,6 +133,7 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
               + " same name; rename the section or event").formatted(field, event.getId()));
         }
       });
+      checkGeneratedLabelLengths(event, taskList);
       var existing = config.tabs.stream().filter(candidate -> candidate.getTabID().equals(taskList.getTabId()))
           .findFirst();
       var tab = existing.orElseGet(() -> {
@@ -161,6 +168,42 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
     shownConditionsOfCreatedTabs.forEach((tabId, conditions) -> config.tabs.stream()
         .filter(tab -> tab.getTabID().equals(tabId))
         .forEach(tab -> tab.setShowCondition(String.join(" OR ", conditions))));
+  }
+
+  /**
+   * Adds the event each task list with start again declares, for the same states and roles.
+   */
+  private ImmutableMap<String, Event<T, R, S>> withStartAgainEvents(ImmutableMap<String, Event<T, R, S>> built) {
+    Map<String, Event<T, R, S>> all = new LinkedHashMap<>(built);
+    for (Event<T, R, S> event : built.values()) {
+      var taskList = event.getTaskList();
+      if (taskList == null || taskList.getStartAgain() == null) {
+        continue;
+      }
+      String id = TaskListTab.startAgainEventId(taskList);
+      if (all.containsKey(id)) {
+        throw new IllegalStateException(("Event '%s' declares start again, which generates the event '%s', but the"
+            + " service declares an event with that ID").formatted(event.getId(), id));
+      }
+      all.put(id, GeneratedPages.startAgainEvent(event, taskList, config.caseClass, propertyUtils));
+    }
+    return ImmutableMap.copyOf(all);
+  }
+
+  private void checkGeneratedLabelLengths(Event<T, R, S> event, uk.gov.hmcts.ccd.sdk.tasklist.TaskList<T> taskList) {
+    List<String> labels = new ArrayList<>();
+    if (taskList.getSummaryPage() != null) {
+      labels.add(GeneratedPages.summaryIntroLabel(event.getId()));
+      labels.add(GeneratedPages.summaryAnswersLabel(event.getId()));
+    }
+    if (taskList.getStartAgain() != null) {
+      labels.add(GeneratedPages.startAgainWarningLabel(event.getId()));
+    }
+    labels.stream().filter(label -> label.length() > TaskListTab.MAX_FIELD_ID_LENGTH).findFirst().ifPresent(label -> {
+      throw new IllegalStateException(("Task list field '%s' of event '%s' is longer than the %d characters CCD"
+          + " allows a case field ID; shorten the event id").formatted(label, event.getId(),
+          TaskListTab.MAX_FIELD_ID_LENGTH));
+    });
   }
 
   private Set<String> caseFieldIds() {

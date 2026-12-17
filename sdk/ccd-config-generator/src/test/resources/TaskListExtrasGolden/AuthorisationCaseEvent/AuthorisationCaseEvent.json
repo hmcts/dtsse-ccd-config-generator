@@ -1,0 +1,23 @@
+[
+  {
+    "CRUD": "R",
+    "CaseEventID": "makeClaim",
+    "CaseTypeID": "TaskListExtrasGolden",
+    "LiveFrom": "01/01/2017",
+    "UserRole": "caseworker-publiclaw-cafcass"
+  },
+  {
+    "CRUD": "CRU",
+    "CaseEventID": "makeClaim",
+    "CaseTypeID": "TaskListExtrasGolden",
+    "LiveFrom": "01/01/2017",
+    "UserRole": "caseworker-publiclaw-courtadmin"
+  },
+  {
+    "CRUD": "CRU",
+    "CaseEventID": "makeClaimStartAgain",
+    "CaseTypeID": "TaskListExtrasGolden",
+    "LiveFrom": "01/01/2017",
+    "UserRole": "caseworker-publiclaw-courtadmin"
+  }
+]

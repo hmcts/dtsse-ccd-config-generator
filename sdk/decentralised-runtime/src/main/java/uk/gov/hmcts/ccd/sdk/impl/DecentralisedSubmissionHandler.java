@@ -3,6 +3,7 @@ package uk.gov.hmcts.ccd.sdk.impl;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -83,6 +84,11 @@ class DecentralisedSubmissionHandler implements CaseSubmissionHandler {
         .map(stored -> mapper.convertValue(stored, registry.getRequired(caseType).getStateClass()))
         .orElse(null);
 
+    var startAgain = registry.startAgainEvent(caseType, eventId);
+    if (startAgain.isPresent()) {
+      return startAgain(event, startAgain.get(), caseType, caseRef, data, afterCommit);
+    }
+
     // An external event's handler is given its payload, never the case, so the case is not read.
     if (eventConfig.isExternal()) {
       JsonNode payloadField = data == null ? null : data.get(DecentralisedConfigBuilder.PAYLOAD_FIELD);
@@ -121,6 +127,33 @@ class DecentralisedSubmissionHandler implements CaseSubmissionHandler {
       });
     }
     return response;
+  }
+
+  /**
+   * Answers the start again event: a Yes empties the task list event's draft once this event has committed, as a
+   * completed task list event does, and a No changes nothing. Neither changes the case's state.
+   */
+  private SubmitResponse<?> startAgain(DecentralisedCaseEvent event, ResolvedConfigRegistry.StartAgainEvent startAgain,
+                                       String caseType, long caseRef, Map<String, JsonNode> data,
+                                       AfterCommit afterCommit) {
+    JsonNode answer = data == null ? null : data.get(startAgain.confirmField());
+    if (answer != null) {
+      Map<String, JsonNode> kept = new LinkedHashMap<>(data);
+      kept.remove(startAgain.confirmField());
+      event.getCaseDetails().setData(kept);
+    }
+    TaskListRuntime runtime = taskLists.getIfAvailable();
+    if (runtime != null && answer != null && "Yes".equalsIgnoreCase(answer.asText())) {
+      afterCommit.add(() -> {
+        try {
+          runtime.resetDraft(caseRef, startAgain.taskListEventId());
+        } catch (RuntimeException e) {
+          log.error("The event {} of case {} committed but the task list draft of event {} could not be emptied",
+              event.getEventDetails().getEventId(), caseRef, startAgain.taskListEventId(), e);
+        }
+      });
+    }
+    return SubmitResponse.defaultResponse();
   }
 
   /**

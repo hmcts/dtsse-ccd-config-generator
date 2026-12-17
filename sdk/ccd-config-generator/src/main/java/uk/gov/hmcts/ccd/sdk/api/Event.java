@@ -31,6 +31,7 @@ import uk.gov.hmcts.ccd.sdk.api.external.ExternalSubmitHandler;
 import uk.gov.hmcts.ccd.sdk.api.external.ExternalSubmitRequest;
 import uk.gov.hmcts.ccd.sdk.api.external.ExternalSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.api.external.ExternalUser;
+import uk.gov.hmcts.ccd.sdk.tasklist.GeneratedPages;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskList;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListBuilder;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListFactory;
@@ -206,6 +207,7 @@ public class Event<T, R extends HasRole, S> {
               + " the saved answers are never brought back at start; use an about-to-start handler instead")
               .formatted(id));
         }
+        GeneratedPages.addSummaryPage(id, taskListConfig, result.fields, fieldsBuilder);
         result.taskList = TaskListFactory.create(id, taskListConfig, result.fields);
         // Every page saves the user's progress, so every page needs a mid-event callback to do it.
         for (var section : result.taskList.getSections()) {

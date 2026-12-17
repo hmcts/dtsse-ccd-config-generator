@@ -21,6 +21,10 @@ public final class TaskList<T> {
   private final String tabLabel;
   private final String submitSectionId;
   private final String incompleteMessage;
+  private final TaskListBuilder.SummaryPage summaryPage;
+  private final TaskListBuilder.StartAgain startAgain;
+  private final TaskListBuilder.Intro intro;
+  private final TaskListBuilder.CancelLink cancelLink;
   private final List<TaskListSection<T>> sections;
   private final Supplier<EventPages> eventPages;
 
@@ -31,6 +35,10 @@ public final class TaskList<T> {
     this.tabLabel = config.getTabLabel();
     this.submitSectionId = config.getSubmitSectionId();
     this.incompleteMessage = config.getIncompleteMessage();
+    this.summaryPage = config.getSummaryPage();
+    this.startAgain = config.getStartAgain();
+    this.intro = config.getIntro();
+    this.cancelLink = config.getCancelLink();
     this.sections = List.copyOf(sections);
     this.eventPages = Suppliers.memoize(eventPages::get);
   }
@@ -56,6 +64,30 @@ public final class TaskList<T> {
 
   public String getIncompleteMessage() {
     return incompleteMessage;
+  }
+
+  /**
+   * The page that lists every answer, or null when the event declares none. Its section is never null.
+   */
+  public TaskListBuilder.SummaryPage getSummaryPage() {
+    return summaryPage == null ? null
+        : new TaskListBuilder.SummaryPage(summaryPage.sectionId() == null ? submitSectionId : summaryPage.sectionId(),
+            summaryPage.pageId(), summaryPage.label(), summaryPage.intro());
+  }
+
+  /**
+   * The start again event, or null when the event declares none.
+   */
+  public TaskListBuilder.StartAgain getStartAgain() {
+    return startAgain;
+  }
+
+  public TaskListBuilder.Intro getIntro() {
+    return intro;
+  }
+
+  public TaskListBuilder.CancelLink getCancelLink() {
+    return cancelLink;
   }
 
   public List<TaskListSection<T>> getSections() {

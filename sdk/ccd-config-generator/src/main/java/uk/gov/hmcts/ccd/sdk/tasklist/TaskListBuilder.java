@@ -13,6 +13,10 @@ public final class TaskListBuilder {
   private String tabLabel;
   private String submitSectionId;
   private String incompleteMessage = DEFAULT_INCOMPLETE_MESSAGE;
+  private SummaryPage summaryPage;
+  private StartAgain startAgain;
+  private Intro intro;
+  private CancelLink cancelLink;
 
   /**
    * The case tab the task list is drawn on, added to the case type when the service has not declared it.
@@ -45,6 +49,92 @@ public final class TaskListBuilder {
   public TaskListBuilder incompleteMessage(String message) {
     this.incompleteMessage = message;
     return this;
+  }
+
+  /**
+   * Adds a read-only page that lists every answer given so far, as the first page of the submit section. Manage
+   * Case's own check your answers page only lists the pages visited in the current session, so a task list event
+   * needs its own.
+   *
+   * @param pageId the ID of the generated page
+   * @param label the page's title
+   * @param intro the text above the answers
+   */
+  public TaskListBuilder summaryPage(String pageId, String label, String intro) {
+    return summaryPage(null, pageId, label, intro);
+  }
+
+  /**
+   * As {@link #summaryPage(String, String, String)}, as the first page of the named section instead of the submit
+   * section.
+   */
+  public TaskListBuilder summaryPage(String sectionId, String pageId, String label, String intro) {
+    this.summaryPage = new SummaryPage(sectionId, pageId, label, intro);
+    return this;
+  }
+
+  /**
+   * Lets the user delete the answers they have saved and begin again, from a link on the task list. The SDK adds a
+   * small event for it, named {@code <event>StartAgain}, which asks the question and empties the draft on a Yes.
+   *
+   * @param linkText the text of the link on the task list tab
+   * @param eventName the name of the generated event and the title of its page, at most 30 characters
+   * @param warning the text above the question
+   * @param question the Yes or No question
+   */
+  public TaskListBuilder startAgain(String linkText, String eventName, String warning, String question) {
+    this.startAgain = new StartAgain(linkText, eventName, warning, question);
+    return this;
+  }
+
+  /**
+   * The heading and text above the task list, for a task list nothing has been entered in, and for one the user is
+   * resuming.
+   */
+  public TaskListBuilder intro(String startHeading, String startText, String resumeHeading, String resumeText) {
+    this.intro = new Intro(startHeading, startText, resumeHeading, resumeText);
+    return this;
+  }
+
+  /**
+   * A link below the task list, to leave it.
+   */
+  public TaskListBuilder cancelLink(String text, String href) {
+    this.cancelLink = new CancelLink(text, href);
+    return this;
+  }
+
+  /**
+   * The page that lists the answers.
+   *
+   * @param sectionId the section it opens, or null for the submit section
+   */
+  public record SummaryPage(String sectionId, String pageId, String label, String intro) {
+  }
+
+  public record StartAgain(String linkText, String eventName, String warning, String question) {
+  }
+
+  public record Intro(String startHeading, String startText, String resumeHeading, String resumeText) {
+  }
+
+  public record CancelLink(String text, String href) {
+  }
+
+  SummaryPage getSummaryPage() {
+    return summaryPage;
+  }
+
+  StartAgain getStartAgain() {
+    return startAgain;
+  }
+
+  Intro getIntro() {
+    return intro;
+  }
+
+  CancelLink getCancelLink() {
+    return cancelLink;
   }
 
   String getTabId() {

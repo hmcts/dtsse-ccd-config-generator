@@ -383,6 +383,22 @@ public class E2EConfigGenerationTests {
     }
 
     @SneakyThrows
+    @Test
+    public void emitsTaskListSummaryPageStartAgainAndWording() {
+        // The summary page as the first page of the submit section, the start again event with its page and
+        // field, and the intro, start again and cancel labels around the list.
+        File expectedFields = resourceFile("TaskListExtrasGolden/CaseField.json");
+        File actualFields = new File(tmp.getRoot(), "TaskListExtrasGolden/CaseField.json");
+        CcdConfigComparator.assertEquals(expectedFields, actualFields, JSONCompareMode.NON_EXTENSIBLE);
+        for (String sheet : new String[] {"CaseTypeTab", "CaseEvent", "CaseEventToFields", "AuthorisationCaseEvent"}) {
+            Map<String, File> expected = CcdConfigComparator.resourcesDirToMap("TaskListExtrasGolden/" + sheet);
+            Map<String, File> actual =
+                CcdConfigComparator.dirToMap(new File(tmp.getRoot(), "TaskListExtrasGolden/" + sheet));
+            CcdConfigComparator.assertEquivalent(expected, actual, JSONCompareMode.NON_EXTENSIBLE);
+        }
+    }
+
+    @SneakyThrows
     private File resourceFile(String resourcePath) {
         URL url = Resources.getResource(resourcePath);
         return new File(url.toURI());

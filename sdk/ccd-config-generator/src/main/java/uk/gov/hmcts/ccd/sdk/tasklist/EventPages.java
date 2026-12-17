@@ -379,6 +379,13 @@ public final class EventPages {
   }
 
   /**
+   * Whether the page has a show condition, so it may be hidden.
+   */
+  public boolean hasShowCondition(String pageId) {
+    return showConditions.containsKey(pageId);
+  }
+
+  /**
    * The label the page declares with {@code pageLabel(...)}, or empty when it declares none.
    */
   public Optional<String> pageLabel(String pageId) {

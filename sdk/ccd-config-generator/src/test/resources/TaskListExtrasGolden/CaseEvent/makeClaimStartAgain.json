@@ -1,0 +1,18 @@
+[
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "Description": "Start your claim again",
+    "DisplayOrder": 2,
+    "EndButtonLabel": "Save and continue",
+    "EventEnablingCondition": "[STATE]=\"NEVER_SHOW\"",
+    "ID": "makeClaimStartAgain",
+    "LiveFrom": "01/01/2017",
+    "Name": "Start your claim again",
+    "PostConditionState": "Open",
+    "PreConditionState(s)": "Open",
+    "Publish": "N",
+    "SecurityClassification": "Public",
+    "ShowEventNotes": "N",
+    "ShowSummary": "N"
+  }
+]

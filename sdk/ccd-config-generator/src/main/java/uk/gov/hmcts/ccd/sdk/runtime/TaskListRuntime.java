@@ -23,6 +23,7 @@ import uk.gov.hmcts.ccd.sdk.ResolvedConfigRegistry;
 import uk.gov.hmcts.ccd.sdk.api.Event;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListDraftStore;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListHooks;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskListSummaryRenderer;
 
 /**
  * Opens the task list of an event for a request. The service supplies a {@link TaskListDraftStore} bean, and may
@@ -40,6 +41,7 @@ public class TaskListRuntime {
   private final ObjectProvider<TaskListHooks<?>> hooks;
   private final Map<String, CaseTypeJson> caseTypeJson = new ConcurrentHashMap<>();
   private final Map<String, TaskListHooks<?>> hooksByCaseType = new ConcurrentHashMap<>();
+  private final TaskListSummaryRenderer summaryRenderer;
 
   public TaskListRuntime(ResolvedConfigRegistry registry, ObjectMapper mapper,
                          ObjectProvider<TaskListDraftStore> stores, ObjectProvider<TaskListHooks<?>> hooks) {
@@ -47,6 +49,7 @@ public class TaskListRuntime {
     this.mapper = mapper;
     this.stores = stores;
     this.hooks = hooks;
+    this.summaryRenderer = new TaskListSummaryRenderer(mapper);
   }
 
   /**
@@ -76,7 +79,19 @@ public class TaskListRuntime {
     CaseTypeJson json = caseTypeJson.computeIfAbsent(config.getCaseType(), type -> caseTypeJson(config));
     return Optional.of(new TaskListSession(caseReference, event.getId(), event.getTaskList(), eventHooks, store,
         config.getCaseClass(), mapper, json.snapshotMapper(), json.nullsMapper(), json.defaults(),
-        metadata(config, caseReference, state)));
+        metadata(config, caseReference, state), summaryRenderer));
+  }
+
+  /**
+   * Empties the draft of the task list event, as the start again event does when the user confirms.
+   */
+  public void resetDraft(long caseReference, String taskListEventId) {
+    TaskListDraftStore store = stores.getIfAvailable();
+    if (store == null) {
+      throw new IllegalStateException("Event '%s' has a task list, so the service must provide a TaskListDraftStore"
+          .formatted(taskListEventId));
+    }
+    store.reset(caseReference, taskListEventId);
   }
 
   /**

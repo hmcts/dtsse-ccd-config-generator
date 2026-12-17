@@ -1,0 +1,218 @@
+[
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Text",
+    "ID": "aboutYouEntryPage",
+    "Label": " ",
+    "LiveFrom": "01/01/2017",
+    "Searchable": "N",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Text",
+    "ID": "aboutYouStatus",
+    "Label": " ",
+    "LiveFrom": "01/01/2017",
+    "Searchable": "N",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "CaseHistoryViewer",
+    "ID": "caseHistory",
+    "Label": " ",
+    "LiveFrom": "01/01/2017",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Text",
+    "ID": "checkAndSubmitEntryPage",
+    "Label": " ",
+    "LiveFrom": "01/01/2017",
+    "Searchable": "N",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Text",
+    "ID": "checkAndSubmitStatus",
+    "Label": " ",
+    "LiveFrom": "01/01/2017",
+    "Searchable": "N",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Text",
+    "ID": "country",
+    "Label": "Country",
+    "LiveFrom": "01/01/2017",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "YesOrNo",
+    "ID": "makeClaimStartAgainConfirm",
+    "Label": " ",
+    "LiveFrom": "01/01/2017",
+    "Searchable": "N",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Label",
+    "ID": "makeClaimStartAgainWarning",
+    "Label": "<p class=\"govuk-body\">If you start again, all the answers you have given so far will be deleted.</p>",
+    "LiveFrom": "01/01/2017",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "TextArea",
+    "ID": "makeClaimSummary",
+    "Label": " ",
+    "LiveFrom": "01/01/2017",
+    "Searchable": "N",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Label",
+    "ID": "makeClaimSummaryAnswers",
+    "Label": "${makeClaimSummary}",
+    "LiveFrom": "01/01/2017",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Label",
+    "ID": "makeClaimSummaryIntro",
+    "Label": "<p class=\"govuk-body\">Check your answers before you continue.</p>",
+    "LiveFrom": "01/01/2017",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "YesOrNo",
+    "ID": "makeClaimTaskListShown",
+    "Label": " ",
+    "LiveFrom": "01/01/2017",
+    "Searchable": "N",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Text",
+    "ID": "makeClaimTaskListStarted",
+    "Label": " ",
+    "LiveFrom": "01/01/2017",
+    "Searchable": "N",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Text",
+    "ID": "statementOfTruth",
+    "Label": "Statement of truth",
+    "LiveFrom": "01/01/2017",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Label",
+    "ID": "taskList_aboutYou_available",
+    "Label": "<dl class=\"govuk-summary-list govuk-summary-list--no-border govuk-!-margin-0\"><div class=\"govuk-summary-list__row\"><dt class=\"govuk-summary-list__key govuk-!-font-weight-regular govuk-!-width-three-quarters govuk-!-padding-top-2 govuk-!-padding-bottom-2\"><a class=\"govuk-link govuk-!-font-size-19\" href=\"/cases/case-details/TLE/TaskListExtrasGolden/${[CASE_REFERENCE]}/trigger/makeClaim/makeClaim${aboutYouEntryPage}\">About you</a></dt><dd class=\"govuk-summary-list__value govuk-!-text-align-right govuk-!-padding-top-2 govuk-!-padding-bottom-2\"><strong class=\"govuk-tag govuk-tag--blue\">Available</strong></dd></div></dl>",
+    "LiveFrom": "01/01/2017",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Label",
+    "ID": "taskList_aboutYou_done",
+    "Label": "<dl class=\"govuk-summary-list govuk-summary-list--no-border govuk-!-margin-0\"><div class=\"govuk-summary-list__row\"><dt class=\"govuk-summary-list__key govuk-!-font-weight-regular govuk-!-width-three-quarters govuk-!-padding-top-2 govuk-!-padding-bottom-2\"><a class=\"govuk-link govuk-!-font-size-19\" href=\"/cases/case-details/TLE/TaskListExtrasGolden/${[CASE_REFERENCE]}/trigger/makeClaim/makeClaim${aboutYouEntryPage}\">About you</a></dt><dd class=\"govuk-summary-list__value govuk-!-text-align-right govuk-!-padding-top-2 govuk-!-padding-bottom-2\"><strong class=\"govuk-tag govuk-tag--green\">Done</strong></dd></div></dl>",
+    "LiveFrom": "01/01/2017",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Label",
+    "ID": "taskList_aboutYou_inProgress",
+    "Label": "<dl class=\"govuk-summary-list govuk-summary-list--no-border govuk-!-margin-0\"><div class=\"govuk-summary-list__row\"><dt class=\"govuk-summary-list__key govuk-!-font-weight-regular govuk-!-width-three-quarters govuk-!-padding-top-2 govuk-!-padding-bottom-2\"><a class=\"govuk-link govuk-!-font-size-19\" href=\"/cases/case-details/TLE/TaskListExtrasGolden/${[CASE_REFERENCE]}/trigger/makeClaim/makeClaim${aboutYouEntryPage}\">About you</a></dt><dd class=\"govuk-summary-list__value govuk-!-text-align-right govuk-!-padding-top-2 govuk-!-padding-bottom-2\"><strong class=\"govuk-tag govuk-tag--yellow\">In progress</strong></dd></div></dl>",
+    "LiveFrom": "01/01/2017",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Label",
+    "ID": "taskList_aboutYou_notAvailableYet",
+    "Label": "<dl class=\"govuk-summary-list govuk-summary-list--no-border govuk-!-margin-0\"><div class=\"govuk-summary-list__row\"><dt class=\"govuk-summary-list__key govuk-!-font-weight-regular govuk-!-width-three-quarters govuk-!-padding-top-2 govuk-!-padding-bottom-2\"><div class=\"govuk-!-font-size-19\">About you</div></dt><dd class=\"govuk-summary-list__value govuk-!-text-align-right govuk-!-padding-top-2 govuk-!-padding-bottom-2\"><strong class=\"govuk-tag govuk-tag--grey\">Not available yet</strong></dd></div></dl>",
+    "LiveFrom": "01/01/2017",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Label",
+    "ID": "taskList_checkAndSubmit_available",
+    "Label": "<dl class=\"govuk-summary-list govuk-summary-list--no-border govuk-!-margin-0\"><div class=\"govuk-summary-list__row\"><dt class=\"govuk-summary-list__key govuk-!-font-weight-regular govuk-!-width-three-quarters govuk-!-padding-top-2 govuk-!-padding-bottom-2\"><a class=\"govuk-link govuk-!-font-size-19\" href=\"/cases/case-details/TLE/TaskListExtrasGolden/${[CASE_REFERENCE]}/trigger/makeClaim/makeClaim${checkAndSubmitEntryPage}\">Check your answers and submit</a></dt><dd class=\"govuk-summary-list__value govuk-!-text-align-right govuk-!-padding-top-2 govuk-!-padding-bottom-2\"><strong class=\"govuk-tag govuk-tag--blue\">Available</strong></dd></div></dl>",
+    "LiveFrom": "01/01/2017",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Label",
+    "ID": "taskList_checkAndSubmit_done",
+    "Label": "<dl class=\"govuk-summary-list govuk-summary-list--no-border govuk-!-margin-0\"><div class=\"govuk-summary-list__row\"><dt class=\"govuk-summary-list__key govuk-!-font-weight-regular govuk-!-width-three-quarters govuk-!-padding-top-2 govuk-!-padding-bottom-2\"><a class=\"govuk-link govuk-!-font-size-19\" href=\"/cases/case-details/TLE/TaskListExtrasGolden/${[CASE_REFERENCE]}/trigger/makeClaim/makeClaim${checkAndSubmitEntryPage}\">Check your answers and submit</a></dt><dd class=\"govuk-summary-list__value govuk-!-text-align-right govuk-!-padding-top-2 govuk-!-padding-bottom-2\"><strong class=\"govuk-tag govuk-tag--green\">Done</strong></dd></div></dl>",
+    "LiveFrom": "01/01/2017",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Label",
+    "ID": "taskList_checkAndSubmit_inProgress",
+    "Label": "<dl class=\"govuk-summary-list govuk-summary-list--no-border govuk-!-margin-0\"><div class=\"govuk-summary-list__row\"><dt class=\"govuk-summary-list__key govuk-!-font-weight-regular govuk-!-width-three-quarters govuk-!-padding-top-2 govuk-!-padding-bottom-2\"><a class=\"govuk-link govuk-!-font-size-19\" href=\"/cases/case-details/TLE/TaskListExtrasGolden/${[CASE_REFERENCE]}/trigger/makeClaim/makeClaim${checkAndSubmitEntryPage}\">Check your answers and submit</a></dt><dd class=\"govuk-summary-list__value govuk-!-text-align-right govuk-!-padding-top-2 govuk-!-padding-bottom-2\"><strong class=\"govuk-tag govuk-tag--yellow\">In progress</strong></dd></div></dl>",
+    "LiveFrom": "01/01/2017",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Label",
+    "ID": "taskList_checkAndSubmit_notAvailableYet",
+    "Label": "<dl class=\"govuk-summary-list govuk-summary-list--no-border govuk-!-margin-0\"><div class=\"govuk-summary-list__row\"><dt class=\"govuk-summary-list__key govuk-!-font-weight-regular govuk-!-width-three-quarters govuk-!-padding-top-2 govuk-!-padding-bottom-2\"><div class=\"govuk-!-font-size-19\">Check your answers and submit</div></dt><dd class=\"govuk-summary-list__value govuk-!-text-align-right govuk-!-padding-top-2 govuk-!-padding-bottom-2\"><strong class=\"govuk-tag govuk-tag--grey\">Not available yet</strong></dd></div></dl>",
+    "LiveFrom": "01/01/2017",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Label",
+    "ID": "taskList_makeClaim_cancel",
+    "Label": "<p class=\"govuk-body govuk-!-font-size-19\"><a class=\"govuk-link govuk-link--no-visited-state\" href=\"/cases\">Cancel</a></p>",
+    "LiveFrom": "01/01/2017",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Label",
+    "ID": "taskList_makeClaim_introResume",
+    "Label": "<h2 class=\"govuk-heading-m\">Resume claim</h2><p class=\"govuk-body\">You have already answered some questions.</p>",
+    "LiveFrom": "01/01/2017",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Label",
+    "ID": "taskList_makeClaim_introStart",
+    "Label": "<h2 class=\"govuk-heading-m\">Provide more details</h2><p class=\"govuk-body\">Your answers will be saved.</p>",
+    "LiveFrom": "01/01/2017",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Label",
+    "ID": "taskList_makeClaim_startAgain",
+    "Label": "<p class=\"govuk-body govuk-!-font-size-19\"><a class=\"govuk-link govuk-link--no-visited-state\" href=\"/cases/case-details/TLE/TaskListExtrasGolden/${[CASE_REFERENCE]}/trigger/makeClaimStartAgain\">Start again</a></p>",
+    "LiveFrom": "01/01/2017",
+    "SecurityClassification": "Public"
+  }
+]

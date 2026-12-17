@@ -238,6 +238,7 @@ public class TestWithCCD extends CftlibTest {
 
     private long firstEventId;
     private static final String BASE_URL = "http://localhost:4452";
+    private static final String TASK_LIST_SUMMARY_FIELD = "simpleCaseClaimSummary";
     private static final String SERVICE_BASE_URL = "http://localhost:4013";
     private static final String CDAM_BASE_URL = "http://localhost:4455";
     private static final String EXTERNAL_CALLBACK_HOST = "127.0.0.1";
@@ -5073,7 +5074,12 @@ public class TestWithCCD extends CftlibTest {
             containsString("Complete every section of the task list before submitting"));
         assertThat(refused.getStatusLine().getStatusCode(), equalTo(422));
 
-        taskListPage(user, reference, secondSession.getToken(), "tenancyPage", Map.of("rentAmount", "750"));
+        var summaryPage = taskListPage(user, reference, secondSession.getToken(), "tenancyPage",
+            Map.of("rentAmount", "750"));
+        assertThat("the page before the summary page returns the summary of every saved answer",
+            (String) summaryPage.get(TASK_LIST_SUMMARY_FIELD), allOf(containsString("About you"),
+                containsString("Claimant name"), containsString("Ada"), containsString("ada@example.com"),
+                containsString("750")));
         view = taskListView(user, reference);
         assertThat(view.get("tenancyStatus"), equalTo("DONE"));
         // The statement of truth was answered and saved before, so the submit section is Done once the others are.
@@ -5087,6 +5093,53 @@ public class TestWithCCD extends CftlibTest {
         assertThat(submitted.getClaimantName(), equalTo("Ada"));
         assertThat(submitted.getRentAmount(), equalTo("750"));
         assertThat(submitted.getStatementOfTruth(), equalTo("I believe it"));
+    }
+
+    @SneakyThrows
+    @Order(61)
+    @Test
+    void startAgainEmptiesTheSavedAnswersOnlyWhenConfirmedAndLeavesTheCaseState() {
+        String user = "TEST_CASE_WORKER_USER@mailinator.com";
+        long reference = Long.parseLong(
+            (String) mapper.readValue(createSimpleCase(user, Map.of("subject", "Start again case")).body(), Map.class)
+                .get("id"));
+        var startEvent = ccdApi.startEvent(getAuthorisation(user), getServiceAuth(), String.valueOf(reference),
+            SimpleCaseConfiguration.CLAIM_EVENT);
+        taskListPage(user, reference, startEvent.getToken(), "aboutPage", Map.of("claimantName", "Ada"));
+        assertThat(taskListView(user, reference).get("simpleCaseClaimTaskListStarted"), equalTo("Yes"));
+        String stateBefore = ccdApi.getCase(getAuthorisation(user), getServiceAuth(), String.valueOf(reference))
+            .getState();
+
+        assertThat("a No changes nothing", startAgain(user, reference, "No"), equalTo(201));
+        var kept = ccdApi.startEvent(getAuthorisation(user), getServiceAuth(), String.valueOf(reference),
+            SimpleCaseConfiguration.CLAIM_EVENT);
+        assertThat(mapper.convertValue(kept.getCaseDetails().getData(), SimpleCaseData.class).getClaimantName(),
+            equalTo("Ada"));
+        assertThat(taskListView(user, reference).get("aboutYouStatus"), equalTo("IN_PROGRESS"));
+
+        assertThat("a Yes empties the draft", startAgain(user, reference, "Yes"), equalTo(201));
+        var emptied = ccdApi.startEvent(getAuthorisation(user), getServiceAuth(), String.valueOf(reference),
+            SimpleCaseConfiguration.CLAIM_EVENT);
+        assertThat(mapper.convertValue(emptied.getCaseDetails().getData(), SimpleCaseData.class).getClaimantName(),
+            nullValue());
+        var view = taskListView(user, reference);
+        assertThat(view.get("aboutYouStatus"), equalTo("AVAILABLE"));
+        assertThat(view.get("simpleCaseClaimTaskListStarted"), equalTo("No"));
+        assertThat(view.containsKey(TASK_LIST_SUMMARY_FIELD), equalTo(false));
+        assertThat(ccdApi.getCase(getAuthorisation(user), getServiceAuth(), String.valueOf(reference)).getState(),
+            equalTo(stateBefore));
+    }
+
+    @SneakyThrows
+    private int startAgain(String user, long reference, String answer) {
+        var token = ccdApi.startEvent(getAuthorisation(user), getServiceAuth(), String.valueOf(reference),
+            SimpleCaseConfiguration.CLAIM_START_AGAIN_EVENT).getToken();
+        try (var response = HttpClientBuilder.create().build().execute(prepareEventRequestWithToken(user,
+            SimpleCaseConfiguration.CLAIM_START_AGAIN_EVENT, Map.of("simpleCaseClaimStartAgainConfirm", answer),
+            token, reference))) {
+            EntityUtils.consume(response.getEntity());
+            return response.getStatusLine().getStatusCode();
+        }
     }
 
     @SneakyThrows

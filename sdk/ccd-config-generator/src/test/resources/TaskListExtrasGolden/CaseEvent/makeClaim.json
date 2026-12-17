@@ -1,0 +1,18 @@
+[
+  {
+    "CallBackURLAboutToStartEvent": "/callbacks/about-to-start?eventId=makeClaim",
+    "CaseTypeID": "TaskListExtrasGolden",
+    "Description": "Make a claim",
+    "DisplayOrder": 1,
+    "EndButtonLabel": "Save and continue",
+    "ID": "makeClaim",
+    "LiveFrom": "01/01/2017",
+    "Name": "Make a claim",
+    "PostConditionState": "Open",
+    "PreConditionState(s)": "Open",
+    "Publish": "N",
+    "SecurityClassification": "Public",
+    "ShowEventNotes": "N",
+    "ShowSummary": "N"
+  }
+]

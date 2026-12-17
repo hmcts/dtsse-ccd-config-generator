@@ -1,0 +1,321 @@
+package uk.gov.hmcts.ccd.sdk.tasklist;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.BiFunction;
+import org.junit.Before;
+import org.junit.Test;
+import uk.gov.hmcts.ccd.sdk.tasklist.EventPages.AnswerField;
+
+public class TaskListSummaryRendererTest {
+
+  private static final ObjectMapper MAPPER = new ObjectMapper().registerModule(new JavaTimeModule());
+
+  private final TaskListSummaryRenderer underTest = new TaskListSummaryRenderer(MAPPER);
+  private final Map<String, List<AnswerField>> pageFields = new HashMap<>();
+  private final Map<String, String> pageLabels = new HashMap<>();
+  private final List<TaskListSection<SummaryCase>> sections = new ArrayList<>();
+  private Set<String> hiddenPages = Set.of();
+  private BiFunction<String, com.fasterxml.jackson.databind.JsonNode, Optional<String>> formatter =
+      (id, value) -> Optional.empty();
+  private ObjectNode answers;
+
+  @Before
+  public void setUp() {
+    answers = MAPPER.createObjectNode();
+  }
+
+  @Test
+  public void groupsAnswersBySectionInOrderUnderTheSectionTitle() {
+    section("one", "First section", "pageA");
+    section("two", "Second section", "pageB");
+    field("pageA", "yesOrNo", "Do you claim rent?");
+    field("pageB", "text", "Anything else?");
+    answers.put("yesOrNo", "Yes");
+    answers.put("text", "Lost");
+
+    String html = render();
+
+    assertThat(html.indexOf("First section")).isNotNegative().isLessThan(html.indexOf("Second section"));
+    assertThat(html).contains(row("Do you claim rent?", "Yes")).contains(row("Anything else?", "Lost"))
+        .contains("govuk-summary-list");
+  }
+
+  @Test
+  public void leavesOutSectionsAndQuestionsWithNoAnswer() {
+    section("one", "First section", "pageA");
+    section("two", "Empty section", "pageB");
+    field("pageA", "yesOrNo", "Rent?");
+    field("pageB", "text", "Why?");
+    answers.put("yesOrNo", "No");
+
+    assertThat(render()).contains("First section").doesNotContain("Empty section").doesNotContain("Why?");
+  }
+
+  @Test
+  public void leavesOutHiddenPagesAndQuestionsWhoseShowConditionIsFalse() {
+    section("one", "Section", "pageA", "pageB");
+    field("pageA", "yesOrNo", "Rent?");
+    field("pageB", "text", "Hidden page question");
+    pageFields.get("pageA").add(new AnswerField("frequency", "Hidden question", "yesOrNo=\"Yes\"", List.of()));
+    hiddenPages = Set.of("pageB");
+    answers.put("yesOrNo", "No");
+    answers.put("text", "Lost");
+    answers.put("frequency", "FORTNIGHTLY");
+
+    assertThat(render()).contains("Rent?").doesNotContain("Hidden page question").doesNotContain("Hidden question");
+  }
+
+  @Test
+  public void leavesOutSectionsThatDoNotApply() {
+    var section = TaskListSection.<SummaryCase>builder("one", "Section").appliesWhen(data -> false).build();
+    section.addPage("page");
+    sections.add(section);
+    field("page", "yesOrNo", "Rent?");
+    answers.put("yesOrNo", "Yes");
+
+    assertThat(render()).isEmpty();
+  }
+
+  @Test
+  public void listsAQuestionShownOnTwoPagesOnce() {
+    section("one", "Section", "pageA", "pageB");
+    field("pageA", "yesOrNo", "Rent?");
+    field("pageB", "yesOrNo", "Rent?");
+    answers.put("yesOrNo", "Yes");
+
+    assertThat(render().split("Rent\\?", -1)).hasSize(2);
+  }
+
+  @Test
+  public void formatsEachTypeOfAnswer() {
+    section("one", "Section", "page");
+    field("page", "yesOrNo", "Yes or no");
+    field("page", "frequency", "Enum");
+    field("page", "reason", "Enum with a label");
+    field("page", "date", "Date");
+    field("page", "rent", "Money");
+    field("page", "address", "Address");
+    field("page", "chosen", "Dynamic list");
+    field("page", "reasons", "Several");
+    field("page", "documents", "Documents");
+    answers.put("yesOrNo", "No");
+    answers.put("frequency", "FORTNIGHTLY");
+    answers.put("reason", "SUSPENSION");
+    answers.put("date", "2026-03-07");
+    answers.put("rent", "125050");
+    answers.putObject("address").put("AddressLine1", "1 High Street").put("PostTown", "Leeds")
+        .put("PostCode", "LS1 1AA");
+    ObjectNode chosen = answers.putObject("chosen");
+    chosen.putObject("value").put("code", "OTHER").put("label", "Other landlord");
+    chosen.putArray("list_items");
+    answers.putArray("reasons").add("DEMOTION").add("SUSPENSION");
+    answers.putArray("documents").addObject().putObject("value")
+        .put("document_url", "http://dm/doc").put("document_filename", "agreement.pdf");
+
+    String html = render();
+
+    assertThat(html)
+        .contains(row("Yes or no", "No"))
+        .contains(row("Enum", "Fortnightly"))
+        .contains(row("Enum with a label", "Suspension of right to buy"))
+        .contains(row("Date", "7 March 2026"))
+        .contains(row("Money", "£1,250.50"))
+        .contains(row("Address", "1 High Street, Leeds, LS1 1AA"))
+        .contains(row("Dynamic list", "Other landlord"))
+        .contains(row("Several", "Demotion of tenancy<br>Suspension of right to buy"))
+        .contains(row("Documents", "agreement.pdf"))
+        .doesNotContain("http://dm/doc")
+        .doesNotContain("{");
+  }
+
+  @Test
+  public void showsOneLineForEachItemOfACollection() {
+    section("one", "Section", "page");
+    field("page", "documents", "Documents");
+    var documents = answers.putArray("documents");
+    documents.addObject().putObject("value").put("document_filename", "a.pdf");
+    documents.addObject().putObject("value").put("document_filename", "b.pdf");
+
+    assertThat(render()).contains(row("Documents", "a.pdf<br>b.pdf"));
+  }
+
+  @Test
+  public void showsTheMembersOfAComplexAnswerWithNoLabelOfItsOwnAsRows() {
+    section("one", "Section", "page");
+    pageFields.computeIfAbsent("page", page -> new ArrayList<>()).add(new AnswerField("details", "", null,
+        List.of(new AnswerField("hasReasons", "Any other information?", null, List.of()),
+            new AnswerField("reasons", "Additional reasons", null, List.of()),
+            new AnswerField("declared", "", null, List.of()))));
+    answers.putObject("details").put("hasReasons", "Yes").put("reasons", "Because").put("declared", "Declared");
+
+    assertThat(render()).contains(row("Any other information?", "Yes")).contains(row("Additional reasons", "Because"))
+        .contains(row("Declared label", "Declared"));
+  }
+
+  @Test
+  public void leavesOutAMemberWhoseShowConditionIsFalse() {
+    section("one", "Section", "page");
+    pageFields.computeIfAbsent("page", page -> new ArrayList<>()).add(new AnswerField("details", "", null,
+        List.of(new AnswerField("hasReasons", "Any other information?", null, List.of()),
+            new AnswerField("reasons", "Additional reasons", "yesOrNo=\"Yes\"", List.of()))));
+    answers.putObject("details").put("hasReasons", "No").put("reasons", "Because");
+    answers.put("yesOrNo", "No");
+
+    assertThat(render()).contains(row("Any other information?", "No")).doesNotContain("Additional reasons");
+  }
+
+  @Test
+  public void nestsTheMembersOfAComplexAnswerThatHasALabel() {
+    section("one", "Section", "page");
+    pageFields.computeIfAbsent("page", page -> new ArrayList<>()).add(new AnswerField("details", "More reasons", null,
+        List.of(new AnswerField("reasons", "Additional reasons", null, List.of()))));
+    answers.putObject("details").put("reasons", "Because");
+
+    assertThat(render()).contains("More reasons")
+        .contains("<dd class=\"govuk-summary-list__value\"><dl class=\"govuk-summary-list "
+            + "govuk-summary-list--no-border\">")
+        .contains(row("Additional reasons", "Because"));
+  }
+
+  @Test
+  public void showsAComplexMemberOfAComplexAsItsOwnRows() {
+    section("one", "Section", "page");
+    AnswerField address = new AnswerField("correspondenceAddress", "", null, List.of(
+        new AnswerField("AddressLine1", "Building and street", null, List.of())));
+    pageFields.computeIfAbsent("page", page -> new ArrayList<>()).add(new AnswerField("details", "", null,
+        List.of(new AnswerField("reasons", "Reasons", null, List.of()), address)));
+    ObjectNode details = answers.putObject("details");
+    details.put("reasons", "Because");
+    details.putObject("correspondenceAddress").put("AddressLine1", "1 High Street").put("PostTown", "Leeds");
+
+    assertThat(render()).contains(row("Reasons", "Because")).contains(row("Correspondence address", "1 High Street, Leeds"));
+  }
+
+  @Test
+  public void leavesOutAComplexAnswerWhenNoMembersAreListed() {
+    section("one", "Section", "page");
+    field("page", "details", "Details");
+    answers.putObject("details").put("reasons", "Because");
+
+    assertThat(render()).isEmpty();
+  }
+
+  @Test
+  public void escapesSectionTitlesLabelsAndValues() {
+    section("one", "Tom & <Jerry>", "page");
+    field("page", "text", "Why <b>not</b>?");
+    answers.put("text", "<script>alert(\"x\")</script>\nsecond & line");
+
+    assertThat(render())
+        .contains("Tom &amp; &lt;Jerry&gt;")
+        .contains("Why &lt;b&gt;not&lt;/b&gt;?")
+        .contains("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;<br>second &amp; line")
+        .doesNotContain("<script>")
+        .doesNotContain("<b>");
+  }
+
+  @Test
+  public void substitutesPlaceholdersInLabelsFromTheAnswersAndEscapesThem() {
+    section("one", "Section", "page");
+    field("page", "yesOrNo", "Is it about ${text} circumstances?");
+    answers.put("yesOrNo", "Yes");
+    answers.put("text", "Tom & <b>Jerry</b>");
+
+    assertThat(render()).contains("Is it about Tom &amp; &lt;b&gt;Jerry&lt;/b&gt; circumstances?")
+        .doesNotContain("${");
+  }
+
+  @Test
+  public void usesThePageLabelWhenAPlaceholderHasNoAnswerOrAQuestionHasNoLabel() {
+    section("one", "Section", "page");
+    field("page", "yesOrNo", "Is it about ${text} circumstances?");
+    field("page", "frequency", " ");
+    pageLabels.put("page", "Circumstances");
+    answers.put("yesOrNo", "Yes");
+    answers.put("frequency", "FORTNIGHTLY");
+
+    assertThat(render()).contains(row("Circumstances", "Yes")).contains(row("Circumstances", "Fortnightly"))
+        .doesNotContain("${");
+  }
+
+  @Test
+  public void letsTheServiceFormatAFieldAndEscapesWhatItReturns() {
+    section("one", "Section", "page");
+    field("page", "text", "Text");
+    field("page", "date", "Date");
+    answers.put("text", "raw");
+    answers.put("date", "2026-03-07");
+    formatter = (id, value) -> id.equals("text") ? Optional.of("<i>line one</i>\nline two") : Optional.empty();
+
+    assertThat(render()).contains(row("Text", "&lt;i&gt;line one&lt;/i&gt;<br>line two"))
+        .contains(row("Date", "7 March 2026"));
+  }
+
+  @Test
+  public void givesTheFormatterAComplexMemberAsParentDotMember() {
+    section("one", "Section", "page");
+    pageFields.computeIfAbsent("page", page -> new ArrayList<>()).add(new AnswerField("details", "", null,
+        List.of(new AnswerField("reasons", "Reasons", null, List.of()))));
+    answers.putObject("details").put("reasons", "Because");
+    List<String> asked = new ArrayList<>();
+    formatter = (id, value) -> {
+      asked.add(id);
+      return id.equals("details.reasons") ? Optional.of("Formatted") : Optional.empty();
+    };
+
+    assertThat(render()).contains(row("Reasons", "Formatted"));
+    assertThat(asked).contains("details", "details.reasons");
+  }
+
+  @Test
+  public void rendersNothingWhenNothingIsAnswered() {
+    section("one", "Section", "page");
+    field("page", "yesOrNo", "Rent?");
+
+    assertThat(render()).isEmpty();
+  }
+
+  @Test
+  public void hasNoIndentationOrBlankLinesSoManageCaseLeavesTheHtmlAlone() {
+    section("one", "Section", "page");
+    field("page", "yesOrNo", "Rent?");
+    answers.put("yesOrNo", "Yes");
+
+    assertThat(render().lines()).isNotEmpty()
+        .allSatisfy(line -> assertThat(line).isNotBlank().doesNotStartWith(" "));
+  }
+
+  private String render() {
+    var builder = new TaskListBuilder().tab("tab");
+    var taskList = new TaskList<SummaryCase>("claim", builder, sections,
+        () -> new EventPages(Map.of(), Map.of(), Map.of(), pageFields, Set.of(), null, pageLabels));
+    return underTest.render(taskList, new SummaryCase(), answers, hiddenPages, formatter);
+  }
+
+  private void section(String id, String title, String... pageIds) {
+    TaskListSection<SummaryCase> section = TaskListSection.<SummaryCase>builder(id, title).build();
+    for (String pageId : pageIds) {
+      section.addPage(pageId);
+    }
+    sections.add(section);
+  }
+
+  private void field(String page, String id, String label) {
+    pageFields.computeIfAbsent(page, key -> new ArrayList<>()).add(new AnswerField(id, label, null, List.of()));
+  }
+
+  private static String row(String label, String valueHtml) {
+    return "<dt class=\"govuk-summary-list__key\">" + label + "</dt>\n"
+        + "<dd class=\"govuk-summary-list__value\">" + valueHtml + "</dd>";
+  }
+}

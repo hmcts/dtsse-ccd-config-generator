@@ -1,6 +1,7 @@
 package uk.gov.hmcts.ccd.sdk.tasklist;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -67,5 +68,14 @@ public interface TaskListHooks<T> {
    */
   default boolean submitWithoutDraftAllowed(long caseReference, String eventId, T caseData) {
     return submitWithoutDraftAllowed(caseData);
+  }
+
+  /**
+   * How the summary page writes an answer, as plain text that the SDK HTML-escapes, a line break as a new line. Empty
+   * leaves it to the SDK, which formats by the answer's type. Called for each answer that is listed, with the ID of
+   * the field, a member of a complex given as {@code parent.member}, and its JSON value.
+   */
+  default Optional<String> formatSummaryValue(String fieldId, JsonNode value) {
+    return Optional.empty();
   }
 }

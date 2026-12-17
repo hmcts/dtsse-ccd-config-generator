@@ -75,16 +75,41 @@ public class ResolvedConfigRegistry {
    * store. Data of an unknown case type is returned as it is.
    */
   public <V> Map<String, V> withoutTaskListFields(String caseType, Map<String, V> data) {
+    return withoutTaskListFields(caseType, data, Set.of());
+  }
+
+  /**
+   * As {@link #withoutTaskListFields(String, Map)}, keeping the named fields.
+   */
+  public <V> Map<String, V> withoutTaskListFields(String caseType, Map<String, V> data, Set<String> keep) {
     if (data == null || caseType == null) {
       return data;
     }
-    Set<String> generated = taskListFieldIds(caseType);
+    Set<String> generated = new HashSet<>(taskListFieldIds(caseType));
+    generated.removeAll(keep);
     if (generated.isEmpty() || data.keySet().stream().noneMatch(generated::contains)) {
       return data;
     }
     Map<String, V> kept = new LinkedHashMap<>(data);
     kept.keySet().removeAll(generated);
     return kept;
+  }
+
+  /**
+   * The task list event that the event is the generated start again event of, empty for any other event.
+   */
+  public Optional<StartAgainEvent> startAgainEvent(String caseType, String eventId) {
+    return find(caseType).flatMap(config -> config.getEvents().values().stream()
+        .filter(event -> event.getTaskList() != null && event.getTaskList().getStartAgain() != null
+            && TaskListTab.startAgainEventId(event.getTaskList()).equals(eventId))
+        .map(event -> new StartAgainEvent(event.getId(), TaskListTab.startAgainConfirmField(event.getTaskList())))
+        .findFirst());
+  }
+
+  /**
+   * A start again event's task list event, and the field it asks whether to delete the answers.
+   */
+  public record StartAgainEvent(String taskListEventId, String confirmField) {
   }
 
   /**
