@@ -81,16 +81,10 @@ public class TaskListSessionTest {
 
   private AboutToStartOrSubmitResponse<TaskListCase, State> midEvent(String page, TaskListCase answers,
                                                                    MidEvent<TaskListCase, State> handler) {
-    return midEvent(page, answers, handler, false);
-  }
-
-  private AboutToStartOrSubmitResponse<TaskListCase, State> midEvent(String page, TaskListCase answers,
-                                                                   MidEvent<TaskListCase, State> handler,
-                                                                   boolean ignoreWarning) {
     var details = new CaseDetails<TaskListCase, State>();
     details.setId(CASE);
     details.setData(answers);
-    return session.midEvent(page, details, details, handler, ignoreWarning);
+    return session.midEvent(page, details, details, handler);
   }
 
   private AboutToStartOrSubmitResponse<TaskListCase, State> save(String page, TaskListCase answers) {
@@ -188,24 +182,13 @@ public class TaskListSessionTest {
     assertThat(savedPages()).doesNotContain("aboutPage").contains("rentPage");
   }
 
-  private AboutToStartOrSubmitResponse<TaskListCase, State> saveWithWarning(boolean ignoreWarning) {
-    return midEvent("aboutPage", data("England", null), (details, before) ->
-        AboutToStartOrSubmitResponse.<TaskListCase, State>builder().data(details.getData())
-            .warnings(List.of("Are you sure?")).build(), ignoreWarning);
-  }
-
   @Test
-  public void aPageReturningWarningsIsNotRecordedUntilTheUserAcknowledgesThem() {
-    saveWithWarning(false);
+  public void aPageReturningWarningsIsRecorded() {
+    midEvent("aboutPage", data("England", null), (details, before) ->
+        AboutToStartOrSubmitResponse.<TaskListCase, State>builder().data(details.getData())
+            .warnings(List.of("Are you sure?")).build());
 
     assertThat(store.draft(CASE, TaskListFixtures.EVENT).get("country").asText()).isEqualTo("England");
-    assertThat(savedPages()).isEmpty();
-  }
-
-  @Test
-  public void aPageReturningWarningsIsRecordedOnceTheyAreAcknowledged() {
-    saveWithWarning(true);
-
     assertThat(savedPages()).containsExactly("aboutPage");
   }
 
@@ -300,6 +283,55 @@ public class TaskListSessionTest {
     assertThat(forMidEvent.getYourName()).isEqualTo("Ada");
     assertThat(forSubmit.getYourName()).isEqualTo("Ada");
     assertThat(forSubmit.getNotes()).isNull();
+  }
+
+  @Test
+  public void aHiddenPagesStoredAnswersInThePayloadAreLeftOutOfWhatIsSubmitted() {
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"Wales","yourName":"Ada","savedPageIds":["aboutPage","contactDetails"]}""");
+    var storedCase = data("Wales", "Ada");
+    storedCase.setNotes("saved earlier, before the country made the page hidden");
+
+    var forSubmit = (TaskListCase) session.mergeForSubmit(storedCase);
+
+    assertThat(forSubmit.getYourName()).isEqualTo("Ada");
+    assertThat(forSubmit.getNotes()).isNull();
+  }
+
+  private TaskListSession readOnlyKeySession() {
+    var builder = TaskListFixtures.newBuilder();
+    TaskListFixtures.event(builder).taskList(t -> t.tab("nextSteps")).fields()
+        .section("one", "One", s -> { }).page("pageOne").mandatory(TaskListCase::getCountry)
+        .readonly(TaskListCase::getNotes);
+    var registry = new ResolvedConfigRegistry(List.of(builder.build()));
+    var beans = new DefaultListableBeanFactory();
+    beans.registerSingleton("store", store);
+    beans.registerSingleton("hooks", hooks);
+    return new TaskListRuntime(registry, MAPPER, (ObjectProvider) beans.getBeanProvider(TaskListDraftStore.class),
+        (ObjectProvider) beans.getBeanProvider(TaskListHooks.class))
+        .open("TL_CASE", TaskListFixtures.EVENT, CASE, "Open").orElseThrow();
+  }
+
+  @Test
+  public void aStoredValueOfAReadOnlyKeyBeatsTheDraftsStaleOne() {
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"England","notes":"written by a callback earlier","savedPageIds":["pageOne"]}""");
+    var stored = data("England", null);
+    stored.setNotes("updated by another event since");
+
+    var started = (TaskListCase) readOnlyKeySession().mergeSavedAnswers(stored, null);
+
+    assertThat(started.getNotes()).isEqualTo("updated by another event since");
+  }
+
+  @Test
+  public void aReadOnlyKeyTheStoredCaseLacksComesFromTheDraft() {
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"England","notes":"written by a callback earlier","savedPageIds":["pageOne"]}""");
+
+    var started = (TaskListCase) readOnlyKeySession().mergeSavedAnswers(data("England", null), null);
+
+    assertThat(started.getNotes()).isEqualTo("written by a callback earlier");
   }
 
   @Test
@@ -568,14 +600,14 @@ public class TaskListSessionTest {
     var details = new CaseDetails<TaskListCase, State>();
     details.setId(CASE);
     details.setData(data("England", null));
-    shared.midEvent("pageOne", details, details, null, false);
+    shared.midEvent("pageOne", details, details, null);
     assertThat(store.draft(CASE, TaskListFixtures.EVENT).get("country").asText()).isEqualTo("England");
 
     var cleared = new CaseDetails<TaskListCase, State>();
     cleared.setId(CASE);
     cleared.setData(data(null, "Ada"));
     var response = (AboutToStartOrSubmitResponse<TaskListCase, State>) shared.midEvent("pageTwo", cleared, cleared,
-        null, false);
+        null);
 
     assertThat(response.getData().getCountry()).isNull();
     assertThat(store.draft(CASE, TaskListFixtures.EVENT).has("country")).isFalse();

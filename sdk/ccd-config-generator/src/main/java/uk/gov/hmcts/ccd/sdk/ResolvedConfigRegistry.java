@@ -5,6 +5,9 @@ import com.google.common.base.Suppliers;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Maps;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -79,17 +82,23 @@ public class ResolvedConfigRegistry {
     if (generated.isEmpty() || data.keySet().stream().noneMatch(generated::contains)) {
       return data;
     }
-    Map<String, V> kept = new java.util.LinkedHashMap<>(data);
+    Map<String, V> kept = new LinkedHashMap<>(data);
     kept.keySet().removeAll(generated);
     return kept;
   }
 
   /**
-   * Whether the property is a field a task list generates for a case type whose case data is the given class.
+   * The ids of the case fields that task lists generate, by the case class of each case type that has any.
    */
-  public boolean isTaskListField(Class<?> caseClass, String property) {
-    return getAll().stream().anyMatch(config -> config.getCaseClass().equals(caseClass)
-        && taskListFieldIds(config.getCaseType()).contains(property));
+  public Map<Class<?>, Set<String>> taskListFieldIdsByCaseClass() {
+    Map<Class<?>, Set<String>> byClass = new HashMap<>();
+    for (ResolvedCCDConfig<?, ?, ?> config : getAll()) {
+      Set<String> ids = taskListFieldIds(config.getCaseType());
+      if (!ids.isEmpty()) {
+        byClass.computeIfAbsent(config.getCaseClass(), type -> new HashSet<>()).addAll(ids);
+      }
+    }
+    return byClass;
   }
 
   private Set<String> taskListFieldIds(String caseType) {

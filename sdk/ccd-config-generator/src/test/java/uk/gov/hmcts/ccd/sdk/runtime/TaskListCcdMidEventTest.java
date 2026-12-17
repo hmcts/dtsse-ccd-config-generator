@@ -19,6 +19,7 @@ import uk.gov.hmcts.ccd.sdk.tasklist.TaskListCase;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListDraftStore;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListFixtures;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListHooks;
+import uk.gov.hmcts.reform.ccd.client.model.CallbackRequest;
 import uk.gov.hmcts.reform.fpl.enums.State;
 
 /** Drives a task list through the callbacks as CCD sends them, and reads the tab as it is viewed. */
@@ -54,7 +55,7 @@ public class TaskListCcdMidEventTest {
   }
 
   /** CCD sends the stored case data with the page's data merged over it, and the stored case before. */
-  private void validate(String page, Map<String, Object> pageData) {
+  private void validate(String page, Map<String, Object> pageData) throws Exception {
     Map<String, Object> stored = new HashMap<>();
     stored.put("tags", List.of());
     Map<String, Object> merged = new HashMap<>(stored);
@@ -67,7 +68,7 @@ public class TaskListCcdMidEventTest {
     body.put("ignore_warning", false);
     body.set("case_details", details(merged));
     body.set("case_details_before", details(stored));
-    executor.midEvent((JsonNode) body, page);
+    executor.midEvent(MAPPER.treeToValue(body, CallbackRequest.class), page);
   }
 
   private static Map<String, Object> envelope(Map<String, Object> data) {
@@ -85,7 +86,7 @@ public class TaskListCcdMidEventTest {
   }
 
   @Test
-  public void aSectionIsDoneOnceItsPagesAreSavedInSeparateRequests() {
+  public void aSectionIsDoneOnceItsPagesAreSavedInSeparateRequests() throws Exception {
     setUp();
     validate("aboutPage", Map.of("country", "England"));
     validate("contactPage", Map.of("yourEmail", "ada@example.com"));
@@ -96,5 +97,19 @@ public class TaskListCcdMidEventTest {
         .viewValues(stored);
 
     assertThat(view).containsEntry("aboutYouStatus", "DONE");
+  }
+
+  @Test
+  public void answersPostedOnlyInDataNeverReachTheCallbackSoTheSectionStaysInProgress() throws Exception {
+    setUp();
+    validate("aboutPage", Map.of());
+    validate("contactPage", Map.of());
+
+    ObjectNode stored = MAPPER.createObjectNode();
+    stored.set("tags", MAPPER.createArrayNode());
+    Map<String, String> view = runtime.open("TL_CASE", TaskListFixtures.EVENT, CASE, "Open").orElseThrow()
+        .viewValues(stored);
+
+    assertThat(view).containsEntry("aboutYouStatus", "IN_PROGRESS");
   }
 }

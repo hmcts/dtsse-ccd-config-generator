@@ -32,6 +32,7 @@ public final class TaskListFactory {
       throw new IllegalStateException(problem + "declare at least one section");
     }
     Set<String> known = new HashSet<>();
+    Map<String, String> sectionOfFieldName = new HashMap<>();
     Map<String, String> sectionOfPage = new HashMap<>();
     for (TaskListSection<T> section : sections) {
       String id = section.getId();
@@ -41,6 +42,11 @@ public final class TaskListFactory {
       if (!known.add(id)) {
         throw new IllegalStateException(problem + "section '" + id + "' is declared twice; the pages of a section"
             + " must be contiguous");
+      }
+      String clashing = sectionOfFieldName.put(TaskListTab.camelCase(id), id);
+      if (clashing != null) {
+        throw new IllegalStateException(problem + "sections '" + clashing + "' and '" + id + "' both name the case"
+            + " fields '" + TaskListTab.camelCase(id) + "...'; section ids must differ once camel-cased");
       }
       if (section.getPageIds().isEmpty()) {
         throw new IllegalStateException(problem + "section '" + id + "' has no pages");

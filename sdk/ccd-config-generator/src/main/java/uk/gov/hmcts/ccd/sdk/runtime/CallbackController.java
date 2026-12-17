@@ -1,6 +1,5 @@
 package uk.gov.hmcts.ccd.sdk.runtime;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -45,7 +44,7 @@ public class CallbackController {
   }
 
   @PostMapping("/mid-event")
-  public AboutToStartOrSubmitResponse midEvent(@RequestBody JsonNode request,
+  public AboutToStartOrSubmitResponse midEvent(@RequestBody CallbackRequest request,
                                                @RequestParam(name = "page") String page) {
     return executor.midEvent(request, page);
   }

@@ -47,6 +47,11 @@ public class CcdCallbackExecutor {
   private final ObjectProvider<TaskListRuntime> taskLists;
   private final Map<String, JavaType> caseTypeToJavaType = Maps.newHashMap();
 
+  public CcdCallbackExecutor(ResolvedConfigRegistry registry, ObjectMapper mapper,
+                             ObjectProvider<ExternalUserResolver> users) {
+    this(registry, mapper, users, null);
+  }
+
   @Autowired
   public CcdCallbackExecutor(ResolvedConfigRegistry registry, ObjectMapper mapper,
                              ObjectProvider<ExternalUserResolver> users, ObjectProvider<TaskListRuntime> taskLists) {
@@ -118,15 +123,13 @@ public class CcdCallbackExecutor {
     if (caseReference == null) {
       return Optional.empty();
     }
-    TaskListRuntime runtime = taskLists.getIfAvailable();
+    TaskListRuntime runtime = taskLists == null ? null : taskLists.getIfAvailable();
     return runtime == null ? Optional.empty()
         : runtime.open(request.getCaseDetails().getCaseTypeId(), request.getEventId(), caseReference,
             request.getCaseDetails().getState());
   }
 
-  /**
-   * The case's state as CCD sent it, null when the event is creating the case.
-   */
+  /** The case's state as CCD sent it, null when the event is creating the case. */
   private Object state(uk.gov.hmcts.reform.ccd.client.model.CaseDetails details) {
     String state = details.getState();
     return state == null || state.isBlank() ? null
@@ -221,16 +224,7 @@ public class CcdCallbackExecutor {
   }
 
   @SneakyThrows
-  public AboutToStartOrSubmitResponse midEvent(JsonNode body, String page) {
-    return midEvent(mapper.treeToValue(body, CallbackRequest.class), page, body.path("ignore_warning").asBoolean());
-  }
-
   public AboutToStartOrSubmitResponse midEvent(CallbackRequest request, String page) {
-    return midEvent(request, page, false);
-  }
-
-  @SneakyThrows
-  private AboutToStartOrSubmitResponse midEvent(CallbackRequest request, String page, boolean ignoreWarning) {
     log.info("Mid event callback: {} for page {}", request.getEventId(), page);
     Event<?, ?, ?> event = findCaseEvent(request);
     MidEvent<?, ?> callback = event.getFields().getPagesToMidEvent().get(page);
@@ -244,13 +238,13 @@ public class CcdCallbackExecutor {
         request.getCaseDetails().getCaseTypeId());
     var session = taskList(request);
     if (session.isPresent()) {
-      return session.get().midEvent(page, details, detailsBefore, callback, ignoreWarning);
+      return session.get().midEvent(page, details, detailsBefore, callback);
     }
     if (callback == null) {
       // A task list page with no handler of its own, outside a task list session, has nothing to do.
       return AboutToStartOrSubmitResponse.builder().data(details.getData()).build();
     }
-    return callback.handle(details, detailsBefore, ignoreWarning);
+    return callback.handle(details, detailsBefore);
   }
 
   private <T> T findCallback(CallbackRequest request, TypedPropertyGetter<Event<?, ?, ?>, T> getter) {

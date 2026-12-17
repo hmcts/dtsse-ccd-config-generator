@@ -230,6 +230,18 @@ public class TaskListDeclarationTest {
   }
 
   @Test
+  public void refusesSectionIdsOfOneEventThatClashAfterCamelCasing() {
+    var builder = TaskListFixtures.newBuilder();
+    TaskListFixtures.event(builder).taskList(t -> t.tab("nextSteps")).fields()
+        .section("about-you", "About", s -> { }).page("p1").mandatory(TaskListCase::getCountry)
+        .section("aboutYou", "About again", s -> { }).page("p2").mandatory(TaskListCase::getYourName);
+
+    assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("sections 'about-you' and 'aboutYou'")
+        .hasMessageContaining("camel-cased");
+  }
+
+  @Test
   public void refusesGeneratedFieldIdsThatClashAfterCamelCasing() {
     var builder = TaskListFixtures.newBuilder();
     TaskListFixtures.event(builder).taskList(t -> t.tab("nextSteps")).fields()

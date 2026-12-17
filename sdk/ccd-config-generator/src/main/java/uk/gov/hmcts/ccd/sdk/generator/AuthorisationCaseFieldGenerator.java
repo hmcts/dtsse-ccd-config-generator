@@ -244,9 +244,7 @@ class AuthorisationCaseFieldGenerator<T, S, R extends HasRole> implements Config
     reportTabsLeftEmpty(config, readWithheld, fieldRolePermissions);
   }
 
-  /**
-   * Field to roles, ordered, so a report can be diffed between generations.
-   */
+  /** Field to roles, ordered, so a report can be diffed between generations. */
   private static Map<String, List<String>> sorted(SetMultimap<String, String> fieldRoles) {
     Map<String, List<String>> ordered = new TreeMap<>();
     Multimaps.asMap(fieldRoles).forEach((field, roles) ->

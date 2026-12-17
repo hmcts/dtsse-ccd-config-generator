@@ -312,7 +312,18 @@ configBuilder.decentralisedEvent("makeClaim", this::submit, this::start)
 
 A section is Not available yet until the sections it requires have every question they show answered, Available until a question is answered, In progress until every question is answered and one of its `completedBy` pages has been saved, then Done. The submit section waits for every other section that applies to be Done, and the event cannot be submitted until they are.
 
-The declaration is checked when the definition is generated: sections must be contiguous, and every page belongs to exactly one section; entry and completing pages, and the sections `requires` names, must exist and come from the section or before it; every page and field show condition must be one the SDK's `ShowConditionEvaluator`, which follows Manage Case's parser, can read; the event must be decentralised; and no page may use a mid-event callback URL, which bypasses the SDK so the page could never save progress. A condition on case metadata such as `[STATE]` is evaluated against the case's state, reference, case type and jurisdiction; a condition on metadata the runtime does not hold, such as a date, is treated as true.
+The declaration is checked when the definition is generated, and the build fails when:
+
+- the task list names no tab, has no section, or a section has no pages or an ID that is not letters and digits, optionally joined by hyphens;
+- a section is declared twice or its pages are not contiguous, a page belongs to two sections or to none, or an event declares `section(...)` without `taskList(...)`;
+- two sections of one event have IDs that are the same once camel-cased, such as `about-you` and `aboutYou`, or a section ID is used by another task list event of the case type;
+- a generated field ID clashes with another task list event's, or with a case field;
+- a completing page is not one of the section's pages; a `requires` names the section itself, an unknown section or one declared later; the submit section is not a declared section;
+- a page or field show condition is one the SDK's `ShowConditionEvaluator`, which follows Manage Case's parser, cannot read;
+- the event is external, is not decentralised, or creates the case, so its pages have no case to save progress on;
+- a page has a mid-event callback URL, or the event an about-to-start callback URL, which bypass the SDK so progress could never be saved or brought back at start; use a handler instead.
+
+A condition on case metadata such as `[STATE]` is evaluated against the case's state, reference, case type and jurisdiction; a condition on metadata the runtime does not hold, such as a date, is treated as true.
 
 ### Generated definition
 
@@ -340,12 +351,12 @@ A draft is one JSON object of case data keys with the saved pages under `savedPa
 
 With a task list event, the runtime:
 
-- at start, mid-event and submit, puts the saved draft underneath the payload, because Manage Case sends only the pages the user visited in the session, and leaves out the answers of pages whose show condition is false (at submit, every hidden page's answers);
-- after each page's handler, writes back what changed, records the page as saved unless its handler returned errors, replaces the page's own answers whole, removes those the user emptied or a callback cleared, and withdraws the confirmation of the page's section when an earlier answer in it changed;
+- at start, mid-event and submit, puts the saved draft underneath the payload, because Manage Case sends only the pages the user visited in the session. The draft wins for the answers the user can give; a key the user cannot answer, such as one a callback wrote, keeps the stored case's value when it has one. The answers of pages whose show condition is false are left out (at submit, every hidden page's answers, stored values included);
+- after each page's handler, writes back what changed, records the page as saved unless its handler returned errors (warnings do not stop it: CCD holds the user at the page itself until they acknowledge them), replaces the page's own answers whole, removes those the user emptied or a callback cleared, and withdraws the confirmation of the page's section when an earlier answer in it changed;
 - when the case is viewed in a state the event can start from, works out each section's status from the answers and saved pages and fills the generated fields;
 - refuses a submission with the submit section's error until every section that applies is Done, and discards the draft after a submission that succeeds.
 
-A service tunes this with a `TaskListHooks<CaseData>` bean, every method of which is optional: `usesTaskList(caseReference, eventId)` to switch the task list off for some users (for example citizens), `deriveRouting(data)` to work out the flags its callbacks set and show conditions read, `ignoredDraftKeys(draft)` for keys that are routing rather than answers, and `completesEvent(data)` to tell a final submission from a save for later. Drafts saved before progress was recorded, which have answers but no `savedPageIds`, are treated as having the pages that hold answers saved and are not held to the task list.
+A service tunes this with a `TaskListHooks<CaseData>` bean, every method of which is optional: `usesTaskList(caseReference, eventId)` to switch the task list off for some users (for example citizens), `deriveRouting(data)` to work out the flags its callbacks set and show conditions read, `ignoredDraftKeys(draft)` for keys that are routing rather than answers, `completesEvent(data)` to tell a final submission from a save for later, and `submitWithoutDraftAllowed(data)` to let a completing submission through when the event has no draft or an empty one, as for a service that submits the event from an API with the full payload. Without it such a submission is held to the task list. A draft with no `savedPageIds` has no progress.
 
 Not covered: a summary page of the answers, starting again, and Welsh translation of the labels beyond their being fixed text.
 

@@ -79,10 +79,12 @@ public final class TaskListSession {
 
   /**
    * The case data with the saved draft merged in. Only the current page's own answers come from the payload,
-   * which the user has just given; for every other key the draft's value wins, as the payload holds the stored
-   * case, which can be older. Outside the current page's answers an empty list, an empty object and a value the
-   * case data type defaults to are not values of the payload's own: the payload is built from the typed case, which
-   * fills them in for whatever it was not sent. Without a draft the payload is returned as it is.
+   * which the user has just given; for every other answer the draft's value wins, as the payload holds the stored
+   * case, which can be older. A key the user cannot answer, such as one a callback wrote, comes from the payload
+   * when it has a value, as the stored case may have been updated by another event since; the draft supplies it
+   * only when the payload has none. Outside the current page's answers an empty list, an empty object and a value
+   * the case data type defaults to are not values of the payload's own: the payload is built from the typed case,
+   * which fills them in for whatever it was not sent. Without a draft the payload is returned as it is.
    *
    * @param currentPageId the page being continued, or null
    */
@@ -92,7 +94,8 @@ public final class TaskListSession {
 
   /**
    * As {@link #mergeSavedAnswers}, for the data a submit acts on: nothing a hidden page owns is brought back,
-   * including answers other pages' conditions refer to, which a mid-event keeps for routing.
+   * including answers other pages' conditions refer to, which a mid-event keeps for routing. The payload's
+   * own values for those keys, such as ones stored by an earlier save, are cleared as well.
    */
   public Object mergeForSubmit(Object caseData) {
     return merge(caseData, null, true);
@@ -110,12 +113,17 @@ public final class TaskListSession {
     pages.removeAnswers(draft, pages.ownedKeys(currentPageId));
 
     ObjectNode payload = withoutUnansweredDefaults((ObjectNode) snapshot(caseData), pages.ownedKeys(currentPageId));
+    draft.remove(draft.properties().stream().map(Map.Entry::getKey)
+        .filter(key -> !pages.isAnswerKey(key) && payload.has(key)).toList());
     ObjectNode merged = mergeWithDerivedRouting(draft, payload);
     Set<String> hiddenPages = pages.hiddenPages(withMetadata(merged),
         currentPageId == null ? Set.of() : Set.of(currentPageId));
     Set<String> hiddenKeys = forSubmit ? pages.ownedKeysOf(hiddenPages) : pages.answerKeysOf(hiddenPages);
     if (!hiddenKeys.isEmpty()) {
       pages.removeAnswers(draft, hiddenKeys);
+      if (forSubmit) {
+        pages.removeAnswers(payload, hiddenKeys);
+      }
       merged = mergeWithDerivedRouting(draft, payload);
     }
     draftAtRead = saved;
@@ -126,15 +134,15 @@ public final class TaskListSession {
    * Runs the page's handler between merging and saving, as every page of a task list event does.
    */
   public AboutToStartOrSubmitResponse midEvent(String pageId, CaseDetails details, CaseDetails detailsBefore,
-                                               MidEvent handler, boolean ignoreWarning) {
+                                               MidEvent handler) {
     details.setData(mergeSavedAnswers(details.getData(), pageId));
     JsonNode answersBeforeCallback = snapshot(details.getData());
 
     AboutToStartOrSubmitResponse response = handler == null ? null
-        : handler.handle(details, detailsBefore, ignoreWarning);
+        : handler.handle(details, detailsBefore);
     Object data = response != null && response.getData() != null ? response.getData() : details.getData();
 
-    saveAnswers(pageId, isAccepted(response, ignoreWarning), data, answersBeforeCallback);
+    saveAnswers(pageId, isAccepted(response), data, answersBeforeCallback);
 
     if (response == null) {
       return AboutToStartOrSubmitResponse.builder().data(data).build();
@@ -146,15 +154,14 @@ public final class TaskListSession {
   }
 
   /**
-   * Manage Case refuses to move on when a response has errors or an error message override. It also holds the user
-   * on the page while there are warnings, until they acknowledge them and the request comes back with
-   * {@code ignore_warning}; only then is the page accepted.
+   * Manage Case refuses to move on when a response has errors or an error message override. Warnings do not reject
+   * a page: CCD always sends {@code ignore_warning=false} to a mid-event callback and holds the user until they
+   * acknowledge the warnings itself, so the next Continue is the one that moves on.
    */
-  private static boolean isAccepted(AboutToStartOrSubmitResponse response, boolean ignoreWarning) {
+  private static boolean isAccepted(AboutToStartOrSubmitResponse response) {
     return response == null
         || (response.getErrors() == null || response.getErrors().isEmpty())
-        && (response.getErrorMessageOverride() == null || response.getErrorMessageOverride().isBlank())
-        && (ignoreWarning || response.getWarnings() == null || response.getWarnings().isEmpty());
+        && (response.getErrorMessageOverride() == null || response.getErrorMessageOverride().isBlank());
   }
 
   /**

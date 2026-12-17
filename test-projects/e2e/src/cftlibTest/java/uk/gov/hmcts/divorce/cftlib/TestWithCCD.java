@@ -5049,7 +5049,8 @@ public class TestWithCCD extends CftlibTest {
         // Manage Case sends only the pages visited in its session, so a later page's payload lacks the earlier answers.
         var startEvent = ccdApi.startEvent(getAuthorisation(user), getServiceAuth(), String.valueOf(reference), eventId);
         taskListPage(user, reference, startEvent.getToken(), "aboutPage", Map.of("claimantName", "Ada"));
-        taskListPage(user, reference, startEvent.getToken(), "contactPage", Map.of("claimantEmail", "ada@example.com"));
+        taskListPage(user, reference, startEvent.getToken(), "contactPage",
+            Map.of("claimantEmail", "ada@example.com"), Map.of("claimantName", "Ada"));
 
         view = taskListView(user, reference);
         assertThat(view.get("aboutYouStatus"), equalTo("DONE"));
@@ -5097,12 +5098,26 @@ public class TestWithCCD extends CftlibTest {
     @SuppressWarnings("unchecked")
     private Map<String, Object> taskListPage(String user, long reference, String token, String page,
                                              Map<String, Object> data) {
+        return taskListPage(user, reference, token, page, data, Map.of());
+    }
+
+    /**
+     * Posts a page as Manage Case does: data holds the current page and event_data every page visited in the session
+     * so far. For an existing case CCD merges only event_data over the stored case and ignores data.
+     */
+    @SneakyThrows
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> taskListPage(String user, long reference, String token, String page,
+                                             Map<String, Object> data, Map<String, Object> earlierPages) {
         String eventId = SimpleCaseConfiguration.CLAIM_EVENT;
+        var eventData = new HashMap<String, Object>(earlierPages);
+        eventData.putAll(data);
         var validate = buildRequest(user, BASE_URL + "/case-types/" + SimpleCaseConfiguration.CASE_TYPE
             + "/validate?pageId=" + eventId + page, HttpPost::new);
         withCcdAccept(validate, ACCEPT_CASE_DATA_VALIDATE);
         validate.setEntity(new StringEntity(mapper.writeValueAsString(Map.of(
             "data", data,
+            "event_data", eventData,
             "event", Map.of("id", eventId),
             "event_token", token,
             "case_reference", String.valueOf(reference),
