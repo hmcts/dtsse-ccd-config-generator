@@ -125,6 +125,17 @@ public class E2EConfigGenerationTests {
         CcdConfigComparator.assertEquals(expected, actual, JSONCompareMode.NON_EXTENSIBLE);
     }
 
+    @Test
+    public void grantsHistoryOnlyRolesReadOnTheEventFields() {
+        for (String file : new String[] {"AuthorisationCaseEvent/AuthorisationCaseEvent.json",
+            "AuthorisationCaseState.json",
+            "AuthorisationCaseField/caseworker-publiclaw-solicitor.json",
+            "AuthorisationCaseField/caseworker-publiclaw-courtadmin.json"}) {
+            CcdConfigComparator.assertEquals(resourceFile("HistoryOnlyGrants/" + file),
+                new File(tmp.getRoot(), "HistoryOnlyGrants/" + file), JSONCompareMode.NON_EXTENSIBLE);
+        }
+    }
+
     @SneakyThrows
     @Test
     public void emitsPerEventComplexTypeMemberOverrides() {

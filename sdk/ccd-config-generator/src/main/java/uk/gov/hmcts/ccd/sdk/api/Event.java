@@ -97,6 +97,15 @@ public class Event<T, R extends HasRole, S> {
     return historyOnlyRoles;
   }
 
+  /**
+   * Whether the role only reads this event in case history: named in grantHistoryOnly and given
+   * nothing wider on the event.
+   */
+  public boolean isHistoryOnly(R role) {
+    return historyOnlyRoles.contains(role.getRole())
+        && Set.of(Permission.R).equals(grants.get(role));
+  }
+
   private Class dataClass;
   private static int eventCount;
 
