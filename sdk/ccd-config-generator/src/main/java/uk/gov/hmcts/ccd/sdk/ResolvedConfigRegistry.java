@@ -17,6 +17,7 @@ import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.Event;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.api.callback.PostEventHook;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskListTab;
 
 /**
  * Simple catalogue for resolved CCD configurations so other components can access
@@ -61,6 +62,25 @@ public class ResolvedConfigRegistry {
 
   public Map<String, ResolvedCCDConfig<?, ?, ?>> asMap() {
     return configsByCaseType.get();
+  }
+
+  /**
+   * The case data without the fields a task list generates. They exist in the definition only for the case view to
+   * fill in, so CCD sends them back with the case, but they are not the service's data and never reach it or its
+   * store. Data of an unknown case type is returned as it is.
+   */
+  public <V> Map<String, V> withoutTaskListFields(String caseType, Map<String, V> data) {
+    if (data == null) {
+      return null;
+    }
+    Set<String> generated = find(caseType).map(config -> TaskListTab.generatedFieldIds(config.getEvents().values()))
+        .orElse(Set.of());
+    if (generated.isEmpty() || data.keySet().stream().noneMatch(generated::contains)) {
+      return data;
+    }
+    Map<String, V> kept = new java.util.LinkedHashMap<>(data);
+    kept.keySet().removeAll(generated);
+    return kept;
   }
 
   public Map<String, Object> applyPreEventHooks(String caseType, Map<String, Object> data) {

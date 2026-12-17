@@ -1,10 +1,14 @@
 package uk.gov.hmcts.ccd.sdk.tasklist;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.web.util.HtmlUtils;
+import uk.gov.hmcts.ccd.sdk.api.Event;
 import uk.gov.hmcts.ccd.sdk.api.Tab;
 import uk.gov.hmcts.ccd.sdk.api.TabField;
 
@@ -71,6 +75,16 @@ public final class TaskListTab {
       types.put(entryField(section), "Text");
     }
     return types;
+  }
+
+  /**
+   * The IDs of the case fields that the task lists of these events generate.
+   */
+  public static Set<String> generatedFieldIds(Collection<? extends Event<?, ?, ?>> events) {
+    Set<String> ids = new HashSet<>();
+    events.stream().filter(event -> event.getTaskList() != null)
+        .forEach(event -> ids.addAll(fieldTypes(event.getTaskList()).keySet()));
+    return ids;
   }
 
   /**

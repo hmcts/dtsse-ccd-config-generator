@@ -69,7 +69,8 @@ public class CcdCallbackExecutor {
     var event = findCaseEvent(request);
 
     if (event.hasStartHandler()) {
-      Map<String, Object> data = request.getCaseDetails().getData();
+      Map<String, Object> data = registry.withoutTaskListFields(request.getCaseDetails().getCaseTypeId(),
+          request.getCaseDetails().getData());
       // An external event's start handler loads what it needs itself, so the case is not read here.
       Object domainClass = event.isExternal() ? null
           : mapper.convertValue(data, registry.getRequired(request.getCaseDetails().getCaseTypeId()).getCaseClass());
@@ -288,7 +289,8 @@ public class CcdCallbackExecutor {
 
     if (ccdDetails != null) {
       try {
-        Map<String, Object> migratedData = registry.applyPreEventHooks(caseType, ccdDetails.getData());
+        Map<String, Object> migratedData = registry.applyPreEventHooks(caseType,
+            registry.withoutTaskListFields(caseType, ccdDetails.getData()));
         ccdDetails.setData(migratedData);
       } catch (Exception e) {
         log.error("Error running pre-event hooks", e);

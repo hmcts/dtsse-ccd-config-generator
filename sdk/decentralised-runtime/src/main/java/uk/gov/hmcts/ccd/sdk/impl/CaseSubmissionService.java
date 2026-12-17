@@ -38,6 +38,7 @@ public class CaseSubmissionService {
                                                  String authorisation,
                                                  UUID idempotencyKey) {
     var eventConfig = getEventConfig(event);
+    withoutTaskListFields(event);
     var user = idam.retrieveUser(authorisation);
     var handler = eventConfig.hasSubmitHandler() ? submitHandler : legacyHandler;
     // Creation events have no pre-state or start revision to check.
@@ -69,6 +70,18 @@ public class CaseSubmissionService {
       response.setErrors(e.getErrors());
       response.setWarnings(e.getWarnings());
       return response;
+    }
+  }
+
+  /**
+   * A task list's generated fields are for viewing a case only, so they are neither handed to the service nor stored.
+   */
+  private void withoutTaskListFields(DecentralisedCaseEvent event) {
+    var details = event.getCaseDetails();
+    details.setData(resolvedConfigRegistry.withoutTaskListFields(details.getCaseTypeId(), details.getData()));
+    var before = event.getCaseDetailsBefore();
+    if (before != null) {
+      before.setData(resolvedConfigRegistry.withoutTaskListFields(before.getCaseTypeId(), before.getData()));
     }
   }
 
