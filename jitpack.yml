@@ -1,3 +1,2 @@
 install:
-   - echo "No-op this is built on the gradle plugin portal"
-
+   - echo "No-op: JitPack builds are disabled. The SDK is published to Azure Artifacts (hmcts-lib) by .github/workflows/publish-azure-artifacts.yml."
