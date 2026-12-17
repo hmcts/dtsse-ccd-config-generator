@@ -7,6 +7,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.introspect.AnnotatedMember;
 import com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition;
+import java.lang.annotation.Annotation;
+import java.lang.reflect.AnnotatedElement;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
@@ -51,8 +53,6 @@ public final class TaskListSummaryRenderer {
   private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("d MMMM yyyy HH:mm", Locale.UK);
   private static final String LINE_BREAK = "<br>";
   private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([^}]+)}");
-  private static final List<String> ADDRESS_PARTS = List.of("AddressLine1", "AddressLine2", "AddressLine3",
-      "PostTown", "County", "PostCode", "Country");
 
   private final ObjectMapper mapper;
   private final Map<JavaType, Map<String, Slot>> slotsByType = new ConcurrentHashMap<>();
@@ -64,7 +64,30 @@ public final class TaskListSummaryRenderer {
   /**
    * Where an answer is held in the case data and how its value is read.
    */
-  private record Slot(JavaType type, boolean money, String declaredLabel) {
+  private record Slot(JavaType type, boolean money, String declaredLabel, AnnotatedElement member) {
+  }
+
+  /**
+   * The annotations of a member as Jackson sees them, which are those of its field, getter and setter together.
+   */
+  private record MemberAnnotations(AnnotatedMember member) implements AnnotatedElement {
+
+    @Override
+    public <A extends Annotation> A getAnnotation(Class<A> type) {
+      return member.getAnnotation(type);
+    }
+
+    @Override
+    public Annotation[] getAnnotations() {
+      List<Annotation> all = new ArrayList<>();
+      member.annotations().forEach(all::add);
+      return all.toArray(new Annotation[0]);
+    }
+
+    @Override
+    public Annotation[] getDeclaredAnnotations() {
+      return getAnnotations();
+    }
   }
 
   /**
@@ -79,12 +102,12 @@ public final class TaskListSummaryRenderer {
    * @param data the case data, which decides which sections apply
    * @param answers {@code data} as JSON, which decides which questions are shown
    * @param hiddenPages the pages whose show condition is false
-   * @param formatter lets the service write an answer itself: called with the field's ID, a complex member as
+   * @param formatter lets the service write an answer itself: called with the field, whose ID is a complex member as
    *     {@code parent.member}, and its value; an empty result leaves it to the renderer
    * @return the summary, or an empty string when nothing has been answered
    */
   public <T> String render(TaskList<T> taskList, T data, JsonNode answers, Set<String> hiddenPages,
-                           BiFunction<String, JsonNode, Optional<String>> formatter) {
+                           BiFunction<SummaryField, JsonNode, Optional<String>> formatter) {
     EventPages pages = taskList.getEventPages();
     Map<String, Slot> slots = slotsOf(mapper.constructType(data.getClass()));
     Set<String> listed = new HashSet<>();
@@ -119,10 +142,11 @@ public final class TaskListSummaryRenderer {
     return html.toString();
   }
 
-  private record Context(JsonNode answers, BiFunction<String, JsonNode, Optional<String>> formatter) {
+  private record Context(JsonNode answers, BiFunction<SummaryField, JsonNode, Optional<String>> formatter) {
 
-    Optional<String> custom(String path, JsonNode value) {
-      Optional<String> text = formatter.apply(path, value);
+    Optional<String> custom(String path, JsonNode value, Slot slot) {
+      Optional<String> text = formatter.apply(
+          new SummaryField(path, slot == null ? null : slot.type(), slot == null ? null : slot.member()), value);
       return text == null ? Optional.empty() : text;
     }
   }
@@ -140,7 +164,7 @@ public final class TaskListSummaryRenderer {
     if (AnswerValues.isEmpty(value)) {
       return List.of();
     }
-    Optional<String> custom = context.custom(field.id(), value);
+    Optional<String> custom = context.custom(field.id(), value, slot);
     if (custom.isEmpty() && slot == null) {
       return List.of();
     }
@@ -190,7 +214,7 @@ public final class TaskListSummaryRenderer {
       if (!isShown(member, context.answers()) || AnswerValues.isEmpty(value)) {
         continue;
       }
-      Optional<String> custom = context.custom(memberPath, value);
+      Optional<String> custom = context.custom(memberPath, value, slot);
       if (slot == null && custom.isEmpty()) {
         continue;
       }
@@ -246,14 +270,16 @@ public final class TaskListSummaryRenderer {
     if (elementType == null) {
       return null;
     }
-    Slot itemSlot = new Slot(elementType, false, "");
+    Slot itemSlot = new Slot(elementType, false, "", slot.member());
     List<String> parts = new ArrayList<>();
     for (JsonNode item : items) {
       JsonNode element = wrapped ? item.get("value") : item;
       if (AnswerValues.isEmpty(element)) {
         continue;
       }
-      String part = valueHtml(itemSlot, element, members, context, path);
+      Optional<String> custom = element.isValueNode() ? context.custom(path, element, itemSlot) : Optional.empty();
+      String part = custom.isPresent() ? multiline(custom.get())
+          : valueHtml(itemSlot, element, members, context, path);
       if (part != null && !part.isBlank()) {
         parts.add(part);
       }
@@ -265,19 +291,8 @@ public final class TaskListSummaryRenderer {
     return String.join(nested ? "" : LINE_BREAK, parts);
   }
 
-  /**
-   * Whether the object is an address: it names a line or a postcode, and every member it holds is a member of AddressUK
-   * or AddressGlobal, so a complex that merely has a PostCode among its own members is not taken for one.
-   */
-  private static boolean isAddress(JsonNode value) {
-    if (!value.has("AddressLine1") && !value.has("PostCode")) {
-      return false;
-    }
-    return value.properties().stream().allMatch(entry -> ADDRESS_PARTS.contains(entry.getKey()));
-  }
-
   private static boolean isKnownObject(JsonNode value) {
-    return value.has("document_filename") || isAddress(value)
+    return value.has("document_filename") || SummaryValues.isAddress(value)
         || value.has("value") && (value.has("list_items") || value.has("listItems"));
   }
 
@@ -285,9 +300,9 @@ public final class TaskListSummaryRenderer {
     if (value.has("document_filename")) {
       return multiline(value.get("document_filename").asText());
     }
-    if (isAddress(value)) {
+    if (SummaryValues.isAddress(value)) {
       List<String> parts = new ArrayList<>();
-      for (String part : ADDRESS_PARTS) {
+      for (String part : SummaryValues.ADDRESS_PARTS) {
         JsonNode line = value.get(part);
         if (!AnswerValues.isEmpty(line)) {
           parts.add(multiline(line.asText().strip()));
@@ -390,7 +405,8 @@ public final class TaskListSummaryRenderer {
       } else {
         CCD ccd = accessor.getAnnotation(CCD.class);
         slots.put(prefix + property.getName(), new Slot(property.getPrimaryType(),
-            ccd != null && ccd.typeOverride() == FieldType.MoneyGBP, ccd == null ? "" : ccd.label()));
+            ccd != null && ccd.typeOverride() == FieldType.MoneyGBP, ccd == null ? "" : ccd.label(),
+            new MemberAnnotations(accessor)));
       }
     }
   }

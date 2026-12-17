@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import uk.gov.hmcts.ccd.sdk.api.DisplayContext;
 import uk.gov.hmcts.ccd.sdk.api.Event;
@@ -28,6 +29,9 @@ public final class GeneratedPages {
 
   /** The ID of the page of the start again event. */
   public static final String START_AGAIN_PAGE = "startAgain";
+
+  /** The error a start again submitted for a user the task list is not used for returns. */
+  public static final String NOT_AVAILABLE = "You cannot start this again";
 
   private GeneratedPages() {
   }
@@ -132,14 +136,10 @@ public final class GeneratedPages {
       JsonNode answer = generated == null ? null : generated.ownFields().get(confirmField);
       if (answer != null && "Yes".equalsIgnoreCase(answer.asText())) {
         long caseReference = event.caseReference();
-        event.afterCommit(() -> {
-          try {
-            generated.resetter().reset(caseReference, taskListEventId);
-          } catch (RuntimeException e) {
-            log.error("The event {} of case {} committed but the task list draft of event {} could not be emptied",
-                eventId, caseReference, taskListEventId, e);
-          }
-        });
+        if (!generated.access().allows(caseReference, taskListEventId)) {
+          return SubmitResponse.<S>builder().errors(List.of(NOT_AVAILABLE)).build();
+        }
+        generated.resetter().reset(caseReference, taskListEventId);
       }
       return SubmitResponse.<S>defaultResponse();
     });
@@ -148,11 +148,21 @@ public final class GeneratedPages {
       builder.endButtonLabel(startAgain.endButtonLabel());
     }
     builder.showCondition(TaskListTab.NEVER_SHOW);
+    Set<String> named = taskList.getStartAgainRoles();
     source.getGrants().asMap().forEach((role, permissions) -> {
-      if (!source.getHistoryOnlyRoles().contains(role.getRole())) {
+      boolean granted = named.isEmpty() ? !source.getHistoryOnlyRoles().contains(role.getRole())
+          : named.contains(role.getRole());
+      if (granted) {
         builder.grant((Set<Permission>) Set.copyOf(permissions), role);
       }
     });
+    Set<String> granted = source.getGrants().keySet().stream().map(HasRole::getRole).collect(Collectors.toSet());
+    for (String role : named) {
+      if (!granted.contains(role)) {
+        throw new IllegalStateException("Event '%s' task list: startAgainRoles names '%s', which is not granted on"
+            .formatted(source.getId(), role) + " the event");
+      }
+    }
     FieldCollection.FieldCollectionBuilder fields = builder.fields();
     fields.page(START_AGAIN_PAGE).pageLabel(startAgain.eventName());
     fields.label(startAgainWarningLabel(taskList.getEventId()),

@@ -24,6 +24,7 @@ public final class TaskList<T> {
   private final TaskListBuilder.SummaryPage summaryPage;
   private final String summaryUnavailable;
   private final TaskListBuilder.StartAgain startAgain;
+  private final Set<String> startAgainRoles;
   private final TaskListBuilder.Intro intro;
   private final TaskListBuilder.CancelLink cancelLink;
   private final List<TaskListSection<T>> sections;
@@ -41,6 +42,7 @@ public final class TaskList<T> {
         config.getSummaryPage().intro());
     this.summaryUnavailable = config.getSummaryUnavailable();
     this.startAgain = config.getStartAgain();
+    this.startAgainRoles = Set.copyOf(config.getStartAgainRoles());
     this.intro = config.getIntro();
     this.cancelLink = config.getCancelLink();
     this.sections = List.copyOf(sections);
@@ -89,6 +91,13 @@ public final class TaskList<T> {
    */
   public TaskListBuilder.StartAgain getStartAgain() {
     return startAgain;
+  }
+
+  /**
+   * The roles the start again event is limited to, or empty for the task list event's own.
+   */
+  public Set<String> getStartAgainRoles() {
+    return startAgainRoles;
   }
 
   public TaskListBuilder.Intro getIntro() {

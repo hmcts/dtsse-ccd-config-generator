@@ -166,6 +166,30 @@ public class TaskListExtrasTest {
   }
 
   @Test
+  public void startAgainRolesLimitTheGeneratedEventToTheRolesNamed() {
+    var config = declare(t -> t.startAgain("Start again", "Start your claim again", "Warn", "Ask?")
+        .startAgainRoles(UserRole.HMCTS_ADMIN)).build();
+
+    assertThat(config.getEvents().get("makeClaimStartAgain").getGrants().keySet()).containsExactly(UserRole.HMCTS_ADMIN);
+  }
+
+  @Test
+  public void startAgainRolesNotGrantedOnTheTaskListEventAreRefused() {
+    var builder = declare(t -> t.startAgain("Start again", "Start your claim again", "Warn", "Ask?")
+        .startAgainRoles(UserRole.CAFCASS));
+
+    assertThatThrownBy(builder::build).hasMessageContaining("startAgainRoles names");
+  }
+
+  @Test
+  public void startAgainRolesWithoutStartAgainAreRefused() {
+    var builder = declare(t -> t.startAgainRoles(UserRole.LOCAL_AUTHORITY));
+
+    assertThatThrownBy(builder::build)
+        .hasMessageContaining("startAgainRoles is set but the event declares no start again");
+  }
+
+  @Test
   public void startAgainEndButtonLabelDefaultsToSaveAndContinueAndCanBeSet() {
     var defaulted = declare(t -> t.startAgain("Start again", "Start your claim again", "Warn", "Ask?")).build();
     var custom = declare(t -> t.startAgain("Start again", "Start your claim again", "Warn", "Ask?",

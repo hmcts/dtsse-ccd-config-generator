@@ -114,7 +114,9 @@ class DecentralisedSubmissionHandler implements CaseSubmissionHandler {
     }
     SubmitResponse<?> response = eventConfig.submit(
         new EventPayload(caseRef, domainCaseData, urlParams, afterCommit, null, state),
-        new GeneratedSubmission(ownFields, resetter), null);
+        new GeneratedSubmission(ownFields, resetter,
+            (reference, taskListEventId) -> resetting == null
+                || resetting.usesTaskList(caseType, taskListEventId, reference)), null);
     if (completes && (response.getErrors() == null || response.getErrors().isEmpty())) {
       // After the commit, so a rollback leaves the draft for the user to submit again. A store that then fails is
       // logged and not rethrown: the event is saved, and a draft left over is harmless as the next completing

@@ -108,6 +108,9 @@ public final class TaskListFactory {
     if (summary == null && config.getSummaryUnavailable() != null) {
       throw new IllegalStateException(problem + "summaryUnavailable is set but the event declares no summary page");
     }
+    if (config.getStartAgain() == null && !config.getStartAgainRoles().isEmpty()) {
+      throw new IllegalStateException(problem + "startAgainRoles is set but the event declares no start again");
+    }
     TaskListBuilder.StartAgain startAgain = config.getStartAgain();
     if (startAgain != null) {
       if (startAgain.eventName().length() > GeneratedPages.MAX_EVENT_NAME_LENGTH) {

@@ -78,4 +78,13 @@ public interface TaskListHooks<T> {
   default Optional<String> formatSummaryValue(String fieldId, JsonNode value) {
     return Optional.empty();
   }
+
+  /**
+   * As {@link #formatSummaryValue(String, JsonNode)}, also told the Java type and member of the answer, so a service
+   * can act on its own annotations. The SDK calls this one, and it is also called for each value of a collection, with
+   * the ID and member of the collection and the type of its items. By default it calls the other.
+   */
+  default Optional<String> formatSummaryValue(SummaryField field, JsonNode value) {
+    return formatSummaryValue(field.id(), value);
+  }
 }

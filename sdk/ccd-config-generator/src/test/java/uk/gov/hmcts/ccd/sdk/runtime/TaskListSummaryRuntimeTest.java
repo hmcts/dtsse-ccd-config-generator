@@ -258,6 +258,13 @@ public class TaskListSummaryRuntimeTest {
   }
 
   @Test
+  public void theRuntimeSaysWhetherTheTaskListIsUsedForTheCurrentUser() {
+    assertThat(runtime.usesTaskList("TL_CASE", TaskListFixtures.EVENT, CASE)).isTrue();
+    useTaskList = false;
+    assertThat(runtime.usesTaskList("TL_CASE", TaskListFixtures.EVENT, CASE)).isFalse();
+  }
+
+  @Test
   public void theServiceCanFormatAnAnswer() throws Exception {
     formatCountry = true;
     midEvent("aboutPage", Map.of("country", "England"));

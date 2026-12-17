@@ -25,8 +25,8 @@ public class TaskListSummaryRendererTest {
   private final Map<String, String> pageLabels = new HashMap<>();
   private final List<TaskListSection<SummaryCase>> sections = new ArrayList<>();
   private Set<String> hiddenPages = Set.of();
-  private BiFunction<String, com.fasterxml.jackson.databind.JsonNode, Optional<String>> formatter =
-      (id, value) -> Optional.empty();
+  private BiFunction<SummaryField, com.fasterxml.jackson.databind.JsonNode, Optional<String>> formatter =
+      (field, value) -> Optional.empty();
   private ObjectNode answers;
 
   @Before
@@ -136,6 +136,43 @@ public class TaskListSummaryRendererTest {
         .contains(row("Documents", "agreement.pdf"))
         .doesNotContain("http://dm/doc")
         .doesNotContain("{");
+  }
+
+  @Test
+  public void givesTheFormatterTheTypeAndMemberOfAnAnswer() {
+    section("one", "Section", "page");
+    field("page", "rent", "Money");
+    answers.put("rent", "125050");
+    List<SummaryField> asked = new ArrayList<>();
+    formatter = (field, value) -> {
+      asked.add(field);
+      return Optional.empty();
+    };
+
+    render();
+
+    assertThat(asked).hasSize(1);
+    assertThat(asked.get(0).type().getRawClass()).isEqualTo(String.class);
+    assertThat(asked.get(0).member().getAnnotation(uk.gov.hmcts.ccd.sdk.api.CCD.class).typeOverride())
+        .isEqualTo(uk.gov.hmcts.ccd.sdk.type.FieldType.MoneyGBP);
+  }
+
+  @Test
+  public void asksTheFormatterAboutEachValueOfACollection() {
+    section("one", "Section", "page");
+    field("page", "reasons", "Several");
+    answers.putArray("reasons").add("DEMOTION").add("SUSPENSION");
+    List<SummaryField> asked = new ArrayList<>();
+    formatter = (field, value) -> {
+      asked.add(field);
+      return value.isTextual() && value.asText().equals("DEMOTION") ? Optional.of("Written by the service")
+          : Optional.empty();
+    };
+
+    assertThat(render()).contains(row("Several", "Written by the service<br>Suspension of right to buy"));
+    assertThat(asked).extracting(SummaryField::id).containsOnly("reasons");
+    assertThat(asked).filteredOn(field -> field.type().isEnumType()).hasSize(2);
+    assertThat(asked.get(0).member()).isNotNull();
   }
 
   @Test
@@ -275,7 +312,7 @@ public class TaskListSummaryRendererTest {
     field("page", "date", "Date");
     answers.put("text", "raw");
     answers.put("date", "2026-03-07");
-    formatter = (id, value) -> id.equals("text") ? Optional.of("<i>line one</i>\nline two") : Optional.empty();
+    formatter = (field, value) -> field.id().equals("text") ? Optional.of("<i>line one</i>\nline two") : Optional.empty();
 
     assertThat(render()).contains(row("Text", "&lt;i&gt;line one&lt;/i&gt;<br>line two"))
         .contains(row("Date", "7 March 2026"));
@@ -288,9 +325,9 @@ public class TaskListSummaryRendererTest {
         List.of(new AnswerField("reasons", "Reasons", null, List.of()))));
     answers.putObject("details").put("reasons", "Because");
     List<String> asked = new ArrayList<>();
-    formatter = (id, value) -> {
-      asked.add(id);
-      return id.equals("details.reasons") ? Optional.of("Formatted") : Optional.empty();
+    formatter = (field, value) -> {
+      asked.add(field.id());
+      return field.id().equals("details.reasons") ? Optional.of("Formatted") : Optional.empty();
     };
 
     assertThat(render()).contains(row("Reasons", "Formatted"));

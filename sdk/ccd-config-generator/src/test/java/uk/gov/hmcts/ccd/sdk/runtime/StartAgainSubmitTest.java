@@ -1,6 +1,7 @@
 package uk.gov.hmcts.ccd.sdk.runtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.TextNode;
@@ -12,6 +13,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import uk.gov.hmcts.ccd.sdk.api.AfterCommit;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
+import uk.gov.hmcts.ccd.sdk.tasklist.GeneratedPages;
 import uk.gov.hmcts.ccd.sdk.tasklist.GeneratedSubmission;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListCase;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListFixtures;
@@ -28,6 +30,7 @@ public class StartAgainSubmitTest {
   private final List<String> resets = new ArrayList<>();
   private final AfterCommit afterCommit = new AfterCommit();
   private boolean failing;
+  private boolean allowed = true;
 
   private SubmitResponse<State> submit(JsonNode answer) {
     var builder = TaskListFixtures.newBuilder();
@@ -42,18 +45,26 @@ public class StartAgainSubmitTest {
           if (failing) {
             throw new IllegalStateException("the store is down");
           }
-        }), null);
+        }, (reference, eventId) -> allowed), null);
   }
 
   @Test
-  public void yesEmptiesTheDraftOnlyOnceTheEventHasCommitted() {
+  public void yesEmptiesTheDraftInTheSubmitHandler() {
     var response = submit(TextNode.valueOf("Yes"));
 
     assertThat(response.getErrors()).isNullOrEmpty();
     assertThat(response.getState()).isNull();
-    assertThat(resets).as("a rollback never runs the after-commit work, so the draft stays").isEmpty();
-    afterCommit.run();
     assertThat(resets).containsExactly("7/makeClaim");
+  }
+
+  @Test
+  public void aUserTheTaskListIsNotUsedForIsRefusedAndNothingIsReset() {
+    allowed = false;
+
+    var response = submit(TextNode.valueOf("Yes"));
+
+    assertThat(response.getErrors()).containsExactly(GeneratedPages.NOT_AVAILABLE);
+    assertThat(resets).isEmpty();
   }
 
   @Test
@@ -84,12 +95,10 @@ public class StartAgainSubmitTest {
   }
 
   @Test
-  public void aStoreFailingAfterTheCommitDoesNotFailTheRequest() {
+  public void aStoreFailingFailsTheEvent() {
     failing = true;
-    submit(TextNode.valueOf("Yes"));
 
-    afterCommit.run();
-
+    assertThatThrownBy(() -> submit(TextNode.valueOf("Yes"))).isInstanceOf(IllegalStateException.class);
     assertThat(resets).hasSize(1);
   }
 }

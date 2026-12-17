@@ -83,6 +83,18 @@ public class TaskListRuntime {
   }
 
   /**
+   * Whether the service uses the task list of the event for the current user, which is also whether the user may
+   * start it again.
+   */
+  public boolean usesTaskList(String caseType, String taskListEventId, long caseReference) {
+    return registry.find(caseType).map(config -> {
+      Event<?, ?, ?> event = config.getEvents().get(taskListEventId);
+      return event != null && event.getTaskList() != null
+          && ((TaskListHooks<Object>) hooksFor(config)).usesTaskList(caseReference, taskListEventId);
+    }).orElse(false);
+  }
+
+  /**
    * Empties the draft of the task list event, as the start again event does when the user confirms.
    */
   public void resetDraft(long caseReference, String taskListEventId) {

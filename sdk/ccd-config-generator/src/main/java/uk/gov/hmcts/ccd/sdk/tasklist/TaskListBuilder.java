@@ -1,6 +1,10 @@
 package uk.gov.hmcts.ccd.sdk.tasklist;
 
 import com.google.common.base.Strings;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import uk.gov.hmcts.ccd.sdk.api.HasRole;
 
 /**
  * What a service declares of an event's task list in {@code EventBuilder.taskList}.
@@ -16,6 +20,7 @@ public final class TaskListBuilder {
   private SummaryPage summaryPage;
   private String summaryUnavailable;
   private StartAgain startAgain;
+  private Set<String> startAgainRoles = Set.of();
   private Intro intro;
   private CancelLink cancelLink;
 
@@ -123,6 +128,19 @@ public final class TaskListBuilder {
   }
 
   /**
+   * The roles that can submit the start again event. By default it has the grants of the task list event, except for
+   * history-only roles. The build fails when a role named here is not granted on the task list event, or when the
+   * event has no start again.
+   */
+  public TaskListBuilder startAgainRoles(HasRole... roles) {
+    if (roles == null || roles.length == 0 || Arrays.stream(roles).anyMatch(role -> role == null)) {
+      throw new IllegalArgumentException("taskList(...).startAgainRoles: name at least one role, none of them null");
+    }
+    this.startAgainRoles = new LinkedHashSet<>(Arrays.stream(roles).map(HasRole::getRole).toList());
+    return this;
+  }
+
+  /**
    * The heading and text above the task list, for a task list nothing has been entered in, and for one the user is
    * resuming.
    */
@@ -169,6 +187,10 @@ public final class TaskListBuilder {
 
   String getSummaryUnavailable() {
     return summaryUnavailable;
+  }
+
+  Set<String> getStartAgainRoles() {
+    return startAgainRoles;
   }
 
   StartAgain getStartAgain() {
