@@ -107,8 +107,8 @@ class AuthorisationCaseFieldGenerator<T, S, R extends HasRole> implements Config
       // Add read for any tab fields
       for (Tab<T, R> tab : config.getTabs()) {
         for (TabField field : tab.getFields()) {
-          boolean giveReadPermission =
-              tab.getForRolesAsString().contains(role) || tab.getForRoles().isEmpty();
+          boolean giveReadPermission = tab.getForRoles().isEmpty()
+              ? readableBy(tab, role) : tab.getForRolesAsString().contains(role);
           if (!giveReadPermission || fieldRolePermissions.contains(field.getId(), role)) {
             continue;
           }
@@ -183,6 +183,11 @@ class AuthorisationCaseFieldGenerator<T, S, R extends HasRole> implements Config
       JsonUtils.mergeInto(output, permissions, new JsonUtils.AddMissing(), "CaseFieldID",
           "UserRole");
     }
+  }
+
+  private static boolean readableBy(Tab<?, ?> tab, String role) {
+    return tab.getReadRoles() == null || tab.getReadRoles().isEmpty()
+        || tab.getReadRoles().stream().anyMatch(readRole -> readRole.getRole().equals(role));
   }
 
   /**

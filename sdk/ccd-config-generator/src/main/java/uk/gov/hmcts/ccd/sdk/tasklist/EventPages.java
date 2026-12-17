@@ -433,11 +433,11 @@ public final class EventPages {
   }
 
   /**
-   * Pages that own at least one of {@code keys}, other than {@code exceptPage}.
+   * Pages on which at least one of {@code keys} is editable, other than {@code exceptPage}.
    */
   public Set<String> pagesOwning(Set<String> keys, String exceptPage) {
     Set<String> pages = new HashSet<>();
-    soleOwnedKeys.forEach((page, pageKeys) -> {
+    ownedKeys.forEach((page, pageKeys) -> {
       if (!page.equals(exceptPage) && pageKeys.stream().anyMatch(keys::contains)) {
         pages.add(page);
       }

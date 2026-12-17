@@ -47,4 +47,28 @@ public class TaskListFieldGeneratorTest {
     });
     assertThat(fields).extracting(field -> field.get("ID")).doesNotHaveDuplicates();
   }
+
+  @Test
+  @SneakyThrows
+  public void onlyTheRolesOfTheEventReadTheGeneratedFields() {
+    var builder = TaskListFixtures.newBuilder();
+    TaskListFixtures.threeSections(builder);
+    builder.event("other").forState(State.Open).name("Other")
+        .grant(uk.gov.hmcts.ccd.sdk.api.Permission.CRU, UserRole.HMCTS_ADMIN)
+        .fields().page("p").optional(TaskListCase::getNotes);
+    var config = builder.build();
+
+    new AuthorisationCaseFieldGenerator<TaskListCase, State, UserRole>().write(tmp.getRoot(), config);
+
+    var folder = new File(tmp.getRoot(), "AuthorisationCaseField");
+    var mapper = new ObjectMapper();
+    List<Map<String, Object>> eventRole = mapper.readValue(
+        new File(folder, UserRole.LOCAL_AUTHORITY.getRole() + ".json"), new TypeReference<>() { });
+    List<Map<String, Object>> otherRole = mapper.readValue(
+        new File(folder, UserRole.HMCTS_ADMIN.getRole() + ".json"), new TypeReference<>() { });
+    assertThat(eventRole).extracting(row -> row.get("CaseFieldID")).contains("aboutYouStatus",
+        "makeClaimTaskListShown", "taskList_aboutYou_done");
+    assertThat(otherRole).extracting(row -> row.get("CaseFieldID")).doesNotContain("aboutYouStatus",
+        "makeClaimTaskListShown", "taskList_aboutYou_done");
+  }
 }

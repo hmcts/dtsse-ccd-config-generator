@@ -310,7 +310,7 @@ configBuilder.decentralisedEvent("makeClaim", this::submit, this::start)
     .mandatory(CaseData::getStatementOfTruth);
 ```
 
-A section is Not available yet until the sections it requires have every question they show answered, Available until a question is answered, In progress until every question is answered and one of its `completedBy` pages has been saved, then Done. The submit section waits for every other section that applies to be Done, and the event cannot be submitted until they are.
+A section is Not available yet until the sections it requires have every question they show answered, Available until a question is answered, In progress until every question is answered and one of its `completedBy` pages has been saved, then Done. The submit section waits for every other section that applies to be Done, and the event cannot be submitted until they are. A section whose pages are all hidden for the current answers does not apply: it has no row on the tab, is ignored by `requires`, and does not hold up the submit.
 
 The declaration is checked when the definition is generated, and the build fails when:
 
@@ -329,7 +329,7 @@ The results of `entryPage(Function)` and `completedBy(Function)` depend on the d
 
 ### Generated definition
 
-For each task list event the generator adds, on the tab named in `taskList(...)` (created when the service has not declared it, with a show condition that holds only while a task list is shown for the case, and limited to the roles granted on the task list events, history-only roles excluded, because the case view cannot tell users apart; a tab the service declared keeps its own roles and condition):
+For each task list event the generator adds, on the tab named in `taskList(...)` (created when the service has not declared it, with a show condition that holds only while a task list is shown for the case, and a single tab for every user; only the roles granted on the task list events, history-only roles excluded, are given read on its generated fields, so CCD drops the tab for everyone else; a tab the service declared keeps its own roles and condition):
 
 - a label for each status of each section, shown by a show condition on the section's status field, so Manage Case can translate the fixed text. The link is `/cases/case-details/<jurisdiction>/<caseType>/${[CASE_REFERENCE]}/trigger/<event>/<event>${<section>EntryPage}`;
 - a heading for each `group(...)`, shown only while at least one section of the group, which runs to the next named group, has a status (`<section>Status="*"`, joined with `OR`), so a group whose sections do not apply shows no heading;

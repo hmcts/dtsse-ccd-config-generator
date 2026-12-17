@@ -118,7 +118,8 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
         String owner = generatedFields.put(field, event.getId());
         if (owner != null) {
           throw new IllegalStateException(("Task list field '%s' of event '%s' is also generated for event '%s';"
-              + " rename a section or event so that the generated field ids differ")
+              + " section ids must be unique across the task list events of a case type, once camel-cased, and so must"
+              + " the event ids")
               .formatted(field, event.getId(), owner));
         }
         if (caseFields.contains(field)) {
@@ -147,11 +148,11 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
       Optional.ofNullable(shownConditionsOfCreatedTabs.get(tab.getTabID())).ifPresent(conditions -> {
         conditions.add(TaskListTab.shownCondition(taskList));
         event.getGrants().keySet().stream().filter(role -> !event.getHistoryOnlyRoles().contains(role.getRole()))
-            .forEach(tab.getForRoles()::add);
+            .forEach(tab.getReadRoles()::add);
       });
     }
-    // A tab the SDK created holds nothing but task lists, so it is shown only while one is, and only to the roles
-    // that can use the events, which the case view cannot tell apart per user. A tab the service
+    // A tab the SDK created holds nothing but task lists, so it is shown only while one is, and its fields are
+    // readable only by the roles that can use the events, so CCD drops the tab for everyone else. A tab the service
     // declared stays as it is: the labels' own conditions need a status, which only a shown task list has.
     shownConditionsOfCreatedTabs.forEach((tabId, conditions) -> config.tabs.stream()
         .filter(tab -> tab.getTabID().equals(tabId))

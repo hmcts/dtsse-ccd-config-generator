@@ -100,12 +100,13 @@ public final class TaskList<T> {
 
   /**
    * As {@link #statuses(Object, Set, Function)}, where a section with no declared completing pages is completed by
-   * its last page that is not in {@code hiddenPages}.
+   * its last page that is not in {@code hiddenPages}. A section whose pages are all hidden does not apply.
    */
   public List<SectionStatus<T>> statuses(T data, Set<String> savedPageIds, Set<String> hiddenPages,
                                          Function<TaskListSection<T>, QuestionProgress> progress) {
     List<TaskListSection<T>> applicable = sections.stream()
         .filter(section -> section.appliesTo(data))
+        .filter(section -> section.getPageIds().stream().anyMatch(page -> !hiddenPages.contains(page)))
         .toList();
     Map<String, TaskStatus> resolved = new HashMap<>();
 

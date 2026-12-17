@@ -19,6 +19,8 @@ public class Tab<T, R extends HasRole> {
   private String showCondition;
   private List<TabField> fields;
   private Set<R> forRoles;
+  // Roles allowed to read the tab's fields when the tab itself is for every role; empty for no restriction.
+  private Set<R> readRoles;
 
   public List<String> getForRolesAsString() {
     return forRoles.stream().map(HasRole::getRole).sorted().collect(toList());
@@ -35,6 +37,7 @@ public class Tab<T, R extends HasRole> {
       result.propertyUtils = propertyUtils;
       result.fields = new ArrayList<>();
       result.forRoles = new HashSet<>();
+      result.readRoles = new HashSet<>();
       return result;
     }
 

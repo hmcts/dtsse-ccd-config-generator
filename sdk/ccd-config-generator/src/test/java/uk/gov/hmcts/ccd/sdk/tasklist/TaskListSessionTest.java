@@ -978,4 +978,61 @@ public class TaskListSessionTest {
     assertThatThrownBy(() -> ambiguous.open("TL_CASE", TaskListFixtures.EVENT, CASE, "Open"))
         .isInstanceOf(IllegalStateException.class).hasMessageContaining("More than one TaskListHooks bean");
   }
+
+  @Test
+  public void aHiddenPagesDraftAnswerIsNotOverwrittenByTheStoredCasesStaleValue() {
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"England","notes":"new","savedPageIds":["aboutPage","notesPage"]}""");
+    var stored = data("Wales", null);
+    stored.setNotes("old");
+
+    save("aboutPage", stored);
+
+    assertThat(store.draft(CASE, TaskListFixtures.EVENT).get("notes").asText()).isEqualTo("new");
+
+    var stale = data("England", null);
+    stale.setNotes("old");
+    var shownAgain = save("aboutPage", stale);
+
+    assertThat(shownAgain.getData().getNotes()).isEqualTo("new");
+  }
+
+  @Test
+  public void aSectionWhoseEveryPageIsHiddenDoesNotApplyAndDoesNotBlockTheSubmit() {
+    var sections = sessionWith(fields -> fields
+        .section("one", "One", s -> { }).page("pageOne").mandatory(TaskListCase::getCountry)
+        .section("two", "Two", s -> s.requires("one")).page("pageTwo").showCondition("country=\"England\"")
+        .mandatory(TaskListCase::getNotes));
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"Wales","savedPageIds":["pageOne"]}""");
+
+    assertThat(sections.viewValues(MAPPER.createObjectNode())).containsEntry("oneStatus", "DONE")
+        .doesNotContainKey("twoStatus");
+    assertThat(sections.incompleteErrors(sections.mergeForSubmit(new TaskListCase()))).isEmpty();
+  }
+
+  @Test
+  public void aCallbackClearingAKeyShownOnTwoPagesUnsavesBoth() {
+    var shared = sessionWith(fields -> fields
+        .section("one", "One", s -> { })
+        .page("pageA").optional(TaskListCase::getNotes)
+        .page("pageB").optional(TaskListCase::getNotes)
+        .page("pageC").optional(TaskListCase::getCountry));
+    java.util.function.BiConsumer<String, MidEvent<TaskListCase, State>> run = (page, handler) -> {
+      var details = new CaseDetails<TaskListCase, State>();
+      details.setId(CASE);
+      details.setData(data("England", null));
+      details.getData().setNotes("kept");
+      shared.midEvent(page, details, details, handler);
+    };
+    run.accept("pageA", null);
+    run.accept("pageB", null);
+
+    run.accept("pageC", (details, before) -> {
+      details.getData().setNotes(null);
+      return AboutToStartOrSubmitResponse.<TaskListCase, State>builder().data(details.getData()).build();
+    });
+
+    assertThat(savedPages()).containsExactly("pageC");
+  }
 }

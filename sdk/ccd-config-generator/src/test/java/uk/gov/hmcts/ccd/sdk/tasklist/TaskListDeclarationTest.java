@@ -148,7 +148,9 @@ public class TaskListDeclarationTest {
     TaskListFixtures.event(other).grantHistoryOnly(UserRole.HMCTS_ADMIN).taskList(t -> t.tab("nextSteps")).fields()
         .section("one", "One", s -> { }).page("p1").mandatory(TaskListCase::getCountry);
 
-    assertThat(other.build().getTabs().getFirst().getForRoles()).containsExactly(UserRole.LOCAL_AUTHORITY);
+    var tab = other.build().getTabs().getFirst();
+    assertThat(tab.getForRoles()).isEmpty();
+    assertThat(tab.getReadRoles()).containsExactly(UserRole.LOCAL_AUTHORITY);
   }
 
   @Test

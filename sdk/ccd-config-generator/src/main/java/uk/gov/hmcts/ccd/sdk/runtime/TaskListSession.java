@@ -117,7 +117,8 @@ public final class TaskListSession {
 
   /**
    * The saved draft put underneath the payload, without the answers of pages that are hidden. A page hidden by an
-   * answer another hidden page owned is hidden as well, so this runs until the hidden pages stop changing.
+   * answer another hidden page owned is hidden as well, so this runs until the hidden pages stop changing. The
+   * stored case does not bring back a hidden page's answer either, so it is never written over the draft's.
    */
   private ObjectNode mergeDraft(JsonNode saved, ObjectNode snapshot, String currentPageId, boolean forSubmit) {
     ObjectNode draft = answersOf(saved);
@@ -133,9 +134,7 @@ public final class TaskListSession {
     Set<String> hiddenKeys = keysOf.apply(stableHiddenPages(merged, except, keysOf));
     if (!hiddenKeys.isEmpty()) {
       pages.removeAnswers(draft, hiddenKeys);
-      if (forSubmit) {
-        pages.removeAnswers(payload, hiddenKeys);
-      }
+      pages.removeAnswers(payload, hiddenKeys);
       merged = mergeWithDerivedRouting(draft, payload, currentKeys);
     }
     return merged;
