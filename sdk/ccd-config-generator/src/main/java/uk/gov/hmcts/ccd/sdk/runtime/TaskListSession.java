@@ -313,10 +313,11 @@ public final class TaskListSession {
    */
   private Set<String> completingPagesOfOwnSection(String pageId, Object caseData, boolean exceptWhenPageCompletes) {
     Set<String> completing = new HashSet<>();
+    Set<String> hidden = pages.hiddenPages(withMetadata(snapshot(caseData)), Set.of());
     taskList.getSections().stream()
         .filter(section -> section.containsPage(pageId))
-        .filter(section -> !exceptWhenPageCompletes || !section.completedByFor(caseData).contains(pageId))
-        .forEach(section -> completing.addAll(section.allCompletedByFor(caseData)));
+        .filter(section -> !exceptWhenPageCompletes || !section.completedByFor(caseData, hidden).contains(pageId))
+        .forEach(section -> completing.addAll(section.allCompletedByFor(caseData, hidden)));
     return completing;
   }
 
@@ -336,7 +337,7 @@ public final class TaskListSession {
     }
     Set<String> saved = savedPageIds(readTree(draft.get()));
     saved.removeAll(hidden);
-    return taskList.statuses(evaluated, saved, section -> progressOf(section, hidden, saved, data));
+    return taskList.statuses(evaluated, saved, hidden, section -> progressOf(section, hidden, saved, data));
   }
 
   private List<String> shownQuestionPages(TaskListSection<Object> section, Set<String> hidden) {
@@ -348,7 +349,9 @@ public final class TaskListSession {
   private TaskList.QuestionProgress progressOf(TaskListSection<Object> section, Set<String> hidden,
                                                Set<String> saved, JsonNode data) {
     List<String> shown = shownQuestionPages(section, hidden);
-    long answered = shown.stream().filter(page -> pages.isAnswered(page, data, saved.contains(page))).count();
+    JsonNode chosen = withoutUnansweredDefaults((ObjectNode) data, Set.of());
+    long answered = shown.stream().filter(page -> saved.contains(page)
+        ? pages.isAnswered(page, data, true) : pages.isAnswered(page, chosen, data, false)).count();
     return new TaskList.QuestionProgress(shown.size(), (int) answered);
   }
 
@@ -410,9 +413,15 @@ public final class TaskListSession {
     Object answers = toCase(merged);
     JsonNode before = snapshot(answers);
     hooks.deriveRouting(answers);
-    snapshot(answers).properties().forEach(entry -> {
+    JsonNode derived = snapshot(answers);
+    derived.properties().forEach(entry -> {
       if (!entry.getValue().equals(before.get(entry.getKey()))) {
         merged.set(entry.getKey(), entry.getValue());
+      }
+    });
+    before.properties().forEach(entry -> {
+      if (!derived.has(entry.getKey())) {
+        merged.remove(entry.getKey());
       }
     });
     return merged;

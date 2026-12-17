@@ -38,6 +38,7 @@ public class TaskListRuntime {
   private final ObjectProvider<TaskListDraftStore> stores;
   private final ObjectProvider<TaskListHooks<?>> hooks;
   private final Map<String, CaseTypeJson> caseTypeJson = new ConcurrentHashMap<>();
+  private final Map<String, TaskListHooks<?>> hooksByCaseType = new ConcurrentHashMap<>();
 
   public TaskListRuntime(ResolvedConfigRegistry registry, ObjectMapper mapper,
                          ObjectProvider<TaskListDraftStore> stores, ObjectProvider<TaskListHooks<?>> hooks) {
@@ -124,20 +125,24 @@ public class TaskListRuntime {
       if (event.getTaskList() == null || event.getPreState().stream().noneMatch(s -> state.equals(s.toString()))) {
         continue;
       }
-      open(config, event, caseReference, state).ifPresent(session -> {
-        try {
+      try {
+        open(config, event, caseReference, state).ifPresent(session -> {
           ObjectNode view = mapper.createObjectNode();
           projected.forEach(view::set);
           session.viewValues(view).forEach((field, value) -> projected.put(field, TextNode.valueOf(value)));
-        } catch (RuntimeException e) {
-          log.warn("The task list of event {} on case {} cannot be shown ({}), so its fields are left out of the case"
-              + " view", event.getId(), caseReference, e.getClass().getName());
-        }
-      });
+        });
+      } catch (RuntimeException e) {
+        log.warn("The task list of event {} on case {} cannot be shown ({}), so its fields are left out of the case"
+            + " view", event.getId(), caseReference, e.getClass().getName());
+      }
     }
   }
 
   private TaskListHooks<?> hooksFor(ResolvedCCDConfig<?, ?, ?> config) {
+    return hooksByCaseType.computeIfAbsent(config.getCaseType(), caseType -> resolveHooks(config));
+  }
+
+  private TaskListHooks<?> resolveHooks(ResolvedCCDConfig<?, ?, ?> config) {
     List<TaskListHooks<?>> candidates = hooks.orderedStream().toList();
     for (TaskListHooks<?> candidate : candidates) {
       ResolvableType type = ResolvableType.forClass(ClassUtils.getUserClass(candidate)).as(TaskListHooks.class);

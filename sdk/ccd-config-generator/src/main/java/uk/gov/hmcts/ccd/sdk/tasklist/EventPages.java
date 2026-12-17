@@ -295,11 +295,19 @@ public final class EventPages {
    * value, or when {@code visited}, since leaving every optional question blank is an answer.
    */
   public boolean isAnswered(String pageId, JsonNode data, boolean visited) {
+    return isAnswered(pageId, data, data, visited);
+  }
+
+  /**
+   * As {@link #isAnswered(String, JsonNode, boolean)}, reading the values from {@code answers} and evaluating the
+   * show conditions against {@code data}.
+   */
+  public boolean isAnswered(String pageId, JsonNode answers, JsonNode data, boolean visited) {
     Set<String> owned = soleOwnedKeys(pageId);
     Tally tally = new Tally();
     fieldsOf(pageId).stream()
         .filter(field -> owned.contains(field.id()))
-        .forEach(field -> tally.add(field, data, data));
+        .forEach(field -> tally.add(field, answers, data));
     if (tally.mandatory > 0) {
       return tally.missing == 0;
     }
@@ -404,18 +412,21 @@ public final class EventPages {
    * state, such as a flag a callback works out, so it stays.
    */
   public Set<String> answerKeysOf(Set<String> hiddenPages) {
-    Set<String> keys = new HashSet<>();
-    hiddenPages.forEach(page -> keys.addAll(soleOwnedKeys(page)));
+    Set<String> keys = ownedKeysOf(hiddenPages);
     keys.removeAll(keysUsedInConditions);
     return keys;
   }
 
   /**
-   * Every key the given pages own, whatever other conditions refer to it.
+   * Every key the given pages own, whatever other conditions refer to it. A key shown on several pages goes only
+   * when every page it is editable on is among them.
    */
   public Set<String> ownedKeysOf(Set<String> pages) {
     Set<String> keys = new HashSet<>();
-    pages.forEach(page -> keys.addAll(soleOwnedKeys(page)));
+    pages.forEach(page -> ownedKeys(page).stream()
+        .filter(key -> ownedKeys.entrySet().stream()
+            .allMatch(owner -> !owner.getValue().contains(key) || pages.contains(owner.getKey())))
+        .forEach(keys::add));
     return keys;
   }
 

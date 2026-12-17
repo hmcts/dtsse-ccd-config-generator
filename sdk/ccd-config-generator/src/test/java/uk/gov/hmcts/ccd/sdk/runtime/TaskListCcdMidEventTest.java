@@ -112,4 +112,22 @@ public class TaskListCcdMidEventTest {
 
     assertThat(view).containsEntry("aboutYouStatus", "IN_PROGRESS");
   }
+
+  private Map<String, String> view() {
+    ObjectNode stored = MAPPER.createObjectNode();
+    stored.set("tags", MAPPER.createArrayNode());
+    return runtime.open("TL_CASE", TaskListFixtures.EVENT, CASE, "Open").orElseThrow().viewValues(stored);
+  }
+
+  @Test
+  public void theSubmitSectionAnsweredFirstIsDoneAsSoonAsEveryOtherSectionIs() throws Exception {
+    setUp();
+    validate("sotPage", Map.of("statementOfTruth", "I believe it"));
+    assertThat(view()).containsEntry("checkAndSubmitStatus", "NOT_AVAILABLE_YET");
+
+    validate("aboutPage", Map.of("country", "England"));
+    validate("contactPage", Map.of("yourEmail", "ada@example.com"));
+
+    assertThat(view()).containsEntry("aboutYouStatus", "DONE").containsEntry("checkAndSubmitStatus", "DONE");
+  }
 }

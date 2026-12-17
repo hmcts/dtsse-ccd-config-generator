@@ -98,26 +98,38 @@ public final class TaskListSection<T> {
    * The pages that complete the section for the data; the section's last page when none were declared.
    */
   public Set<String> completedByFor(T data) {
+    return completedByFor(data, Set.of());
+  }
+
+  /**
+   * As {@link #completedByFor(Object)}, where the default is the last page not in {@code hiddenPages}, so a last
+   * page whose show condition is false does not leave the section unable to be completed.
+   */
+  public Set<String> completedByFor(T data, Set<String> hiddenPages) {
     if (completedBy != null) {
       return completedBy.apply(data);
     }
-    return pageIds.isEmpty() ? Set.of() : Set.of(pageIds.getLast());
+    return pageIds.reversed().stream().filter(page -> !hiddenPages.contains(page)).findFirst()
+        .map(Set::of).orElse(Set.of());
   }
 
   /**
    * Every page that completes the section for some data, together with the ones for {@code data}.
    */
-  public Set<String> allCompletedByFor(T data) {
+  public Set<String> allCompletedByFor(T data, Set<String> hiddenPages) {
     Set<String> pages = new HashSet<>(possibleCompletedBy);
-    pages.addAll(completedByFor(data));
+    pages.addAll(completedByFor(data, hiddenPages));
+    if (completedBy == null && !pageIds.isEmpty()) {
+      pages.add(pageIds.getLast());
+    }
     return pages;
   }
 
   /**
    * Whether the user has confirmed the section: one of its completing pages for {@code data} is saved.
    */
-  public boolean isConfirmed(T data, Set<String> savedPageIds) {
-    return completedByFor(data).stream().anyMatch(savedPageIds::contains);
+  public boolean isConfirmed(T data, Set<String> savedPageIds, Set<String> hiddenPages) {
+    return completedByFor(data, hiddenPages).stream().anyMatch(savedPageIds::contains);
   }
 
   /**

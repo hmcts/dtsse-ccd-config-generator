@@ -95,6 +95,15 @@ public final class TaskList<T> {
    */
   public List<SectionStatus<T>> statuses(T data, Set<String> savedPageIds,
                                          Function<TaskListSection<T>, QuestionProgress> progress) {
+    return statuses(data, savedPageIds, Set.of(), progress);
+  }
+
+  /**
+   * As {@link #statuses(Object, Set, Function)}, where a section with no declared completing pages is completed by
+   * its last page that is not in {@code hiddenPages}.
+   */
+  public List<SectionStatus<T>> statuses(T data, Set<String> savedPageIds, Set<String> hiddenPages,
+                                         Function<TaskListSection<T>, QuestionProgress> progress) {
     List<TaskListSection<T>> applicable = sections.stream()
         .filter(section -> section.appliesTo(data))
         .toList();
@@ -103,13 +112,13 @@ public final class TaskList<T> {
     return applicable.stream()
         .map(section -> new SectionStatus<>(
             section,
-            statusOf(section, applicable, data, savedPageIds, progress, resolved),
+            statusOf(section, applicable, data, savedPageIds, hiddenPages, progress, resolved),
             section.entryPageFor(data)))
         .toList();
   }
 
   private TaskStatus statusOf(TaskListSection<T> section, List<TaskListSection<T>> applicable, T data,
-                              Set<String> savedPageIds,
+                              Set<String> savedPageIds, Set<String> hiddenPages,
                               Function<TaskListSection<T>, QuestionProgress> progress,
                               Map<String, TaskStatus> resolved) {
     TaskStatus known = resolved.get(section.getId());
@@ -121,18 +130,18 @@ public final class TaskList<T> {
         .filter(other -> other != section)
         .filter(other -> submit || section.getRequiredSectionIds().contains(other.getId()))
         .allMatch(other -> submit
-            ? statusOf(other, applicable, data, savedPageIds, progress, resolved) == TaskStatus.DONE
+            ? statusOf(other, applicable, data, savedPageIds, hiddenPages, progress, resolved) == TaskStatus.DONE
             : progress.apply(other).allAnswered());
     TaskStatus status = prerequisitesDone
-        ? ownStatus(section, data, savedPageIds, progress.apply(section))
+        ? ownStatus(section, data, savedPageIds, hiddenPages, progress.apply(section))
         : TaskStatus.NOT_AVAILABLE_YET;
     resolved.put(section.getId(), status);
     return status;
   }
 
   private TaskStatus ownStatus(TaskListSection<T> section, T data, Set<String> savedPageIds,
-                               QuestionProgress progress) {
-    if (progress.allAnswered() && section.isConfirmed(data, savedPageIds)) {
+                               Set<String> hiddenPages, QuestionProgress progress) {
+    if (progress.allAnswered() && section.isConfirmed(data, savedPageIds, hiddenPages)) {
       return TaskStatus.DONE;
     }
     return progress.answered() > 0 ? TaskStatus.IN_PROGRESS : TaskStatus.AVAILABLE;

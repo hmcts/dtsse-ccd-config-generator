@@ -6,7 +6,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import lombok.extern.slf4j.Slf4j;
@@ -44,6 +46,8 @@ public final class ShowConditionEvaluator {
   private static final String AND = "AND";
   private static final String OR = "OR";
   private static final String OBJECT_AS_TEXT = "[object Object]";
+  private static final Map<String, List<Object>> PARSED = new ConcurrentHashMap<>();
+  private static final Map<String, Pattern> PATTERNS = new ConcurrentHashMap<>();
 
   private ShowConditionEvaluator() {
   }
@@ -86,10 +90,12 @@ public final class ShowConditionEvaluator {
   }
 
   private static List<Object> parse(String condition) {
-    Parser parser = new Parser(condition.replace(CONTAINS, " " + CONTAINS).trim());
-    List<Object> items = parser.formula();
-    parser.expectEnd();
-    return items;
+    return PARSED.computeIfAbsent(condition, text -> {
+      Parser parser = new Parser(text.replace(CONTAINS, " " + CONTAINS).trim());
+      List<Object> items = parser.formula();
+      parser.expectEnd();
+      return items;
+    });
   }
 
   private static void collectReferences(List<Object> items, Set<String> references) {
@@ -225,7 +231,7 @@ public final class ShowConditionEvaluator {
 
   private static boolean search(String text, String regex) {
     try {
-      return Pattern.compile(regex).matcher(text).find();
+      return PATTERNS.computeIfAbsent(regex, Pattern::compile).matcher(text).find();
     } catch (PatternSyntaxException e) {
       throw new IllegalArgumentException("not a usable pattern: " + regex, e);
     }

@@ -5076,7 +5076,8 @@ public class TestWithCCD extends CftlibTest {
         taskListPage(user, reference, secondSession.getToken(), "tenancyPage", Map.of("rentAmount", "750"));
         view = taskListView(user, reference);
         assertThat(view.get("tenancyStatus"), equalTo("DONE"));
-        assertThat(view.get("checkAndSubmitStatus"), equalTo("AVAILABLE"));
+        // The statement of truth was answered and saved before, so the submit section is Done once the others are.
+        assertThat(view.get("checkAndSubmitStatus"), equalTo("DONE"));
 
         var accepted = HttpClientBuilder.create().build().execute(prepareEventRequestWithToken(
             user, eventId, Map.of("statementOfTruth", "I believe it"), secondSession.getToken(), reference));

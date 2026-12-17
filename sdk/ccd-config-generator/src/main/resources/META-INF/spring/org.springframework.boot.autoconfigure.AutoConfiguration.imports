@@ -1,1 +1,2 @@
 uk.gov.hmcts.ccd.sdk.config.CcdJacksonConfiguration
+uk.gov.hmcts.ccd.sdk.config.TaskListConfiguration

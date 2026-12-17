@@ -4,20 +4,34 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.common.collect.ImmutableSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import uk.gov.hmcts.ccd.sdk.ConfigBuilderImpl;
+import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
 import uk.gov.hmcts.ccd.sdk.ResolvedConfigRegistry;
+import uk.gov.hmcts.ccd.sdk.api.CCD;
+import uk.gov.hmcts.ccd.sdk.api.Event;
+import uk.gov.hmcts.ccd.sdk.api.FieldCollection;
+import uk.gov.hmcts.ccd.sdk.api.Permission;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.api.callback.MidEvent;
+import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.ccd.sdk.runtime.TaskListRuntime;
 import uk.gov.hmcts.ccd.sdk.runtime.TaskListSession;
 import uk.gov.hmcts.reform.fpl.enums.State;
+import uk.gov.hmcts.reform.fpl.enums.UserRole;
 
 @SuppressWarnings({"unchecked", "rawtypes"})
 public class TaskListSessionTest {
@@ -639,6 +653,141 @@ public class TaskListSessionTest {
     Map<String, JsonNode> projected = new java.util.HashMap<>();
 
     runtime.addViewFields("TL_CASE", CASE, "Open", projected);
+
+    assertThat(projected).isEmpty();
+  }
+
+  private TaskListSession sessionWith(Consumer<FieldCollection.FieldCollectionBuilder<TaskListCase, State,
+      Event.EventBuilder<TaskListCase, UserRole, State>>> declare) {
+    var builder = TaskListFixtures.newBuilder();
+    declare.accept(TaskListFixtures.event(builder).taskList(t -> t.tab("nextSteps")).fields());
+    var registry = new ResolvedConfigRegistry(List.of(builder.build()));
+    var beans = new DefaultListableBeanFactory();
+    beans.registerSingleton("store", store);
+    beans.registerSingleton("hooks", hooks);
+    return new TaskListRuntime(registry, MAPPER, (ObjectProvider) beans.getBeanProvider(TaskListDraftStore.class),
+        (ObjectProvider) beans.getBeanProvider(TaskListHooks.class))
+        .open("TL_CASE", TaskListFixtures.EVENT, CASE, "Open").orElseThrow();
+  }
+
+  @Test
+  public void aFlagTheServiceDerivesAsNullIsClearedFromTheMergedAnswers() {
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"derivedFlag":"for-a-country-since-removed","savedPageIds":["aboutPage"]}""");
+
+    var merged = (TaskListCase) session.mergeSavedAnswers(new TaskListCase(), null);
+
+    assertThat(merged.getCountry()).isNull();
+    assertThat(merged.getDerivedFlag()).isNull();
+  }
+
+  @Test
+  public void aSectionWhoseLastPageIsHiddenIsCompletedByItsLastShownPage() {
+    var conditional = sessionWith(fields -> fields
+        .section("one", "One", s -> { })
+        .page("pageA").mandatory(TaskListCase::getCountry)
+        .page("pageB").showCondition("country!=\"Wales\"").optional(TaskListCase::getNotes));
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"Wales","savedPageIds":["pageA"]}""");
+
+    assertThat(conditional.viewValues(MAPPER.createObjectNode())).containsEntry("oneStatus", "DONE");
+  }
+
+  @Test
+  public void aSectionWhoseLastPageIsShownStillNeedsItSaved() {
+    var conditional = sessionWith(fields -> fields
+        .section("one", "One", s -> { })
+        .page("pageA").mandatory(TaskListCase::getCountry)
+        .page("pageB").showCondition("country!=\"Wales\"").optional(TaskListCase::getNotes));
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"England","savedPageIds":["pageA"]}""");
+
+    assertThat(conditional.viewValues(MAPPER.createObjectNode())).containsEntry("oneStatus", "IN_PROGRESS");
+  }
+
+  private TaskListSession sharedNotesSession() {
+    return sessionWith(fields -> fields
+        .section("one", "One", s -> { })
+        .page("pageC").mandatory(TaskListCase::getClaimsRent)
+        .page("pageA").showCondition("claimsRent=\"No\"").optional(TaskListCase::getNotes)
+        .section("two", "Two", s -> { })
+        .page("pageB").showCondition("claimsRent=\"No\"").optional(TaskListCase::getNotes));
+  }
+
+  @Test
+  public void aKeyShownOnSeveralPagesGoesWhenEveryPageItIsOnIsHidden() {
+    var shared = sharedNotesSession();
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"claimsRent":"Yes","notes":"kept for a page that is hidden","savedPageIds":["pageC"]}""");
+
+    var forMidEvent = (TaskListCase) shared.mergeSavedAnswers(new TaskListCase(), "pageC");
+    var forSubmit = (TaskListCase) shared.mergeForSubmit(new TaskListCase());
+
+    assertThat(forMidEvent.getNotes()).isNull();
+    assertThat(forSubmit.getNotes()).isNull();
+  }
+
+  @Test
+  public void aKeyShownOnSeveralPagesStaysWhileAnyPageItIsOnIsShown() {
+    var shared = sharedNotesSession();
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"claimsRent":"No","notes":"for pages that are shown","savedPageIds":["pageC"]}""");
+
+    assertThat(((TaskListCase) shared.mergeForSubmit(new TaskListCase())).getNotes())
+        .isEqualTo("for pages that are shown");
+  }
+
+  @Data
+  @Builder
+  @NoArgsConstructor
+  @AllArgsConstructor
+  public static class DefaultedCase {
+    @CCD(label = "Mode")
+    @Builder.Default
+    private String mode = "standard";
+  }
+
+  private TaskListSession defaultedSession() {
+    var config = new ResolvedCCDConfig<>(DefaultedCase.class, State.class, UserRole.class, Map.of(),
+        ImmutableSet.copyOf(State.values()));
+    var builder = new ConfigBuilderImpl<>(config);
+    builder.caseType("TL_DEFAULTED", "Task list", "Task list case type");
+    builder.jurisdiction("TLJ", "Task list jurisdiction", "Jurisdiction");
+    builder.decentralisedEvent(TaskListFixtures.EVENT, event -> SubmitResponse.<State>defaultResponse(),
+            event -> event.caseData())
+        .forStates(State.Open).name("Make a claim").grant(Permission.CRU, UserRole.LOCAL_AUTHORITY)
+        .taskList(t -> t.tab("nextSteps")).fields()
+        .section("one", "One", s -> { }).page("pageOne").mandatory(DefaultedCase::getMode);
+    var registry = new ResolvedConfigRegistry(List.of(builder.build()));
+    var beans = new DefaultListableBeanFactory();
+    beans.registerSingleton("store", store);
+    return new TaskListRuntime(registry, MAPPER, (ObjectProvider) beans.getBeanProvider(TaskListDraftStore.class),
+        (ObjectProvider) beans.getBeanProvider(TaskListHooks.class))
+        .open("TL_DEFAULTED", TaskListFixtures.EVENT, CASE, "Open").orElseThrow();
+  }
+
+  @Test
+  public void aValueTheCaseTypeDefaultsToIsNotAnAnswerUntilItsPageIsSaved() {
+    var defaulted = defaultedSession();
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"savedPageIds":[]}""");
+    assertThat(defaulted.viewValues(MAPPER.createObjectNode())).containsEntry("oneStatus", "AVAILABLE");
+
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"savedPageIds":["pageOne"]}""");
+    assertThat(defaultedSession().viewValues(MAPPER.createObjectNode())).containsEntry("oneStatus", "DONE");
+  }
+
+  @Test
+  public void aFailureOpeningTheTaskListOnlyLeavesItsFieldsOutOfTheCaseView() {
+    var builder = TaskListFixtures.newBuilder();
+    TaskListFixtures.threeSections(builder);
+    var withoutStore = new TaskListRuntime(new ResolvedConfigRegistry(List.of(builder.build())), MAPPER,
+        (ObjectProvider) new DefaultListableBeanFactory().getBeanProvider(TaskListDraftStore.class),
+        (ObjectProvider) new DefaultListableBeanFactory().getBeanProvider(TaskListHooks.class));
+    Map<String, JsonNode> projected = new java.util.HashMap<>();
+
+    withoutStore.addViewFields("TL_CASE", CASE, "Open", projected);
 
     assertThat(projected).isEmpty();
   }
