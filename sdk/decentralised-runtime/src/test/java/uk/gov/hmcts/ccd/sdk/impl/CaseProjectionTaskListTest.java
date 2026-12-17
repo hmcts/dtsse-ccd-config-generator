@@ -3,7 +3,6 @@ package uk.gov.hmcts.ccd.sdk.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -18,10 +17,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.UnexpectedRollbackException;
-import org.springframework.transaction.support.SimpleTransactionStatus;
 import uk.gov.hmcts.ccd.decentralised.dto.DecentralisedCaseDetails;
 import uk.gov.hmcts.ccd.domain.model.definition.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.CaseView;
@@ -97,12 +92,15 @@ class CaseProjectionTaskListTest {
   }
 
   private final CaseDataRepository repository = mock(CaseDataRepository.class);
-  private final DefaultListableBeanFactory managers = new DefaultListableBeanFactory();
   private CaseProjectionService service;
 
   @BeforeEach
-  @SuppressWarnings({"unchecked", "rawtypes"})
   void setUp() {
+    service = service(repository, new NoDrafts());
+  }
+
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  static CaseProjectionService service(CaseDataRepository repository, TaskListDraftStore store) {
     var config = new ResolvedCCDConfig<>(Claim.class, Phase.class, Role.class, Map.of(),
         ImmutableSet.of(Phase.Open));
     var builder = new ConfigBuilderImpl<>(config);
@@ -116,18 +114,18 @@ class CaseProjectionTaskListTest {
     var registry = new ResolvedConfigRegistry(List.of(builder.build()));
     var mapper = new ObjectMapper();
     var beans = new DefaultListableBeanFactory();
-    beans.registerSingleton("store", new NoDrafts());
+    beans.registerSingleton("store", store);
     var runtime = new TaskListRuntime(registry, mapper, (ObjectProvider) beans.getBeanProvider(TaskListDraftStore.class),
         (ObjectProvider) beans.getBeanProvider(TaskListHooks.class));
     var runtimes = new DefaultListableBeanFactory();
     runtimes.registerSingleton("runtime", runtime);
     var definitions = mock(DefinitionRegistry.class);
     when(definitions.find(any())).thenReturn(Optional.empty());
-    service = new CaseProjectionService(repository, mapper, List.of(new ClaimView()), registry, definitions,
-        (ObjectProvider) runtimes.getBeanProvider(TaskListRuntime.class), (ObjectProvider) managers.getBeanProvider(PlatformTransactionManager.class));
     when(repository.getCase(anyLong())).thenAnswer(call -> stored(call.getArgument(0)));
     when(repository.getCases(any())).thenAnswer(call -> ((List<Long>) call.getArgument(0)).stream()
         .map(CaseProjectionTaskListTest::stored).toList());
+    return new CaseProjectionService(repository, mapper, List.of(new ClaimView()), registry, definitions,
+        (ObjectProvider) runtimes.getBeanProvider(TaskListRuntime.class));
   }
 
   private static DecentralisedCaseDetails stored(long reference) {
@@ -147,7 +145,7 @@ class CaseProjectionTaskListTest {
 
   @Test
   void aSingleCaseRequestIsACaseViewAndGetsTheTaskListFields() {
-    var cases = service.load(List.of(1L));
+    var cases = service.withTaskListFields(service.load(List.of(1L)));
 
     assertThat(dataOf(cases.get(0))).containsEntry("aboutYouStatus", new ObjectMapper().getNodeFactory()
         .textNode("AVAILABLE")).containsKey("aboutYouEntryPage");
@@ -155,7 +153,7 @@ class CaseProjectionTaskListTest {
 
   @Test
   void aRequestForSeveralCasesDoesNotGetThem() {
-    var cases = service.load(List.of(1L, 2L));
+    var cases = service.withTaskListFields(service.load(List.of(1L, 2L)));
 
     assertThat(cases).allSatisfy(projected -> assertThat(dataOf(projected)).doesNotContainKey("aboutYouStatus"));
   }
@@ -163,24 +161,5 @@ class CaseProjectionTaskListTest {
   @Test
   void theSnapshotOfASubmittedEventDoesNotGetThem() {
     assertThat(dataOf(service.load(1L))).doesNotContainKey("aboutYouStatus");
-  }
-
-  @Test
-  void theTaskListFieldsAreAddedInANestedTransactionSoAFailureCannotPoisonTheCaseView() {
-    var manager = mock(PlatformTransactionManager.class);
-    var definition = new java.util.concurrent.atomic.AtomicReference<TransactionDefinition>();
-    when(manager.getTransaction(any())).thenAnswer(call -> {
-      definition.set(call.getArgument(0));
-      return new SimpleTransactionStatus();
-    });
-    doThrow(new UnexpectedRollbackException("the store marked the transaction rollback-only"))
-        .when(manager).commit(any());
-    managers.registerSingleton("manager", manager);
-
-    var cases = service.load(List.of(1L));
-
-    assertThat(definition.get().getPropagationBehavior()).isEqualTo(TransactionDefinition.PROPAGATION_NESTED);
-    assertThat(cases).hasSize(1);
-    assertThat(dataOf(cases.get(0))).doesNotContainKey("aboutYouStatus");
   }
 }

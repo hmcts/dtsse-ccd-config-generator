@@ -449,4 +449,16 @@ public class TaskListDeclarationTest {
     assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("creates the case");
   }
+
+  @Test
+  public void anEventIdWithAnEmptyHyphenSegmentStillGivesGeneratedFieldIds() {
+    var builder = TaskListFixtures.newBuilder();
+    builder.decentralisedEvent("make--claim", event -> null, event -> event.caseData())
+        .forStates(State.Open).name("Make").grant(uk.gov.hmcts.ccd.sdk.api.Permission.CRU, UserRole.LOCAL_AUTHORITY)
+        .taskList(t -> t.tab("nextSteps")).fields()
+        .section("one", "One", s -> { }).page("p1").mandatory(TaskListCase::getCountry);
+
+    assertThat(builder.build().getTabs().getFirst().getFields()).extracting(TabField::getId)
+        .contains("makeClaimTaskListShown");
+  }
 }

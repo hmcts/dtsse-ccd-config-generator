@@ -1,6 +1,7 @@
 package uk.gov.hmcts.ccd.sdk.tasklist;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -178,12 +179,15 @@ public final class TaskListTab {
   }
 
   /**
-   * CCD field IDs have no hyphens, so an ID such as {@code about-you} is {@code aboutYou}.
+   * CCD field IDs have no hyphens, so an ID such as {@code about-you} is {@code aboutYou}. Empty segments, as in
+   * {@code make--claim}, are skipped.
    */
   static String camelCase(String id) {
-    List<String> words = new ArrayList<>(List.of(id.split("-")));
-    StringBuilder camel = new StringBuilder(words.removeFirst());
-    words.forEach(word -> camel.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1)));
+    List<String> words = Arrays.stream(id.split("-")).filter(word -> !word.isEmpty()).toList();
+    StringBuilder camel = new StringBuilder();
+    for (String word : words) {
+      camel.append(camel.isEmpty() ? word : Character.toUpperCase(word.charAt(0)) + word.substring(1));
+    }
     return camel.toString();
   }
 }

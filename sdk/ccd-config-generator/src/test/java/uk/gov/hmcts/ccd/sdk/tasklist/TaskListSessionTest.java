@@ -1079,4 +1079,16 @@ public class TaskListSessionTest {
     assertThat(started.getMode()).isNull();
     assertThat(submitted.getMode()).isNull();
   }
+
+  @Test
+  public void anEntryPageRuleReturningAHiddenPageFallsBackToTheFirstShownPage() {
+    var hidden = sessionWith(fields -> fields
+        .section("one", "One", s -> s.entryPage(data -> "pageA"))
+        .page("pageA").showCondition("country=\"England\"").optional(TaskListCase::getNotes)
+        .page("pageB").mandatory(TaskListCase::getCountry));
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"Wales","savedPageIds":[]}""");
+
+    assertThat(hidden.viewValues(MAPPER.createObjectNode())).containsEntry("oneEntryPage", "pageB");
+  }
 }

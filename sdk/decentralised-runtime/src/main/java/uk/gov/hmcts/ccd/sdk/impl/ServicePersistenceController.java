@@ -36,7 +36,7 @@ class ServicePersistenceController {
       produces = "application/json"
   )
   public List<DecentralisedCaseDetails> getCases(@RequestParam("case-refs") List<Long> caseRefs) {
-    return caseProjectionService.load(caseRefs);
+    return caseProjectionService.withTaskListFields(caseProjectionService.load(caseRefs));
   }
 
   @PostMapping(

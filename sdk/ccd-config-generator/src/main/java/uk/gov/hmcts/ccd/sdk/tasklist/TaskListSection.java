@@ -92,7 +92,7 @@ public final class TaskListSection<T> {
   }
 
   /**
-   * As {@link #entryPageFor(Object)}. A rule whose result is not a page of the section, null included, is logged
+   * As {@link #entryPageFor(Object)}. A rule whose result is not a shown page of the section, null included, is logged
    * and the section's first page that is not in {@code hiddenPages} is used instead.
    */
   public String entryPageFor(T data, Set<String> hiddenPages) {
@@ -101,10 +101,11 @@ public final class TaskListSection<T> {
     }
     if (entryPage != null) {
       String page = entryPage.apply(data);
-      if (page != null && pageIds.contains(page)) {
+      if (page != null && pageIds.contains(page) && !hiddenPages.contains(page)) {
         return page;
       }
-      log.warn("The entry page rule of task list section '{}' returned '{}', which is not one of its pages", id, page);
+      log.warn("The entry page rule of task list section '{}' returned '{}', which is not one of its pages or is"
+          + " hidden", id, page);
     }
     return pageIds.stream().filter(candidate -> !hiddenPages.contains(candidate)).findFirst()
         .orElse(pageIds.getFirst());

@@ -16,10 +16,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ResolvableType;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.ClassUtils;
 import org.springframework.util.function.SingletonSupplier;
 import uk.gov.hmcts.ccd.decentralised.dto.DecentralisedCaseDetails;
@@ -53,7 +50,6 @@ class CaseProjectionService {
   private final DefinitionRegistry definitionRegistry;
   private final GlobalSearchProcessorService globalSearchProcessorService;
   private final ObjectProvider<TaskListRuntime> taskLists;
-  private final ObjectProvider<PlatformTransactionManager> transactions;
 
   CaseProjectionService(CaseDataRepository caseDataRepository,
                         @Qualifier(CcdCaseDataMapperConfiguration.CCD_CASE_DATA_OBJECT_MAPPER)
@@ -61,13 +57,11 @@ class CaseProjectionService {
                         List<CaseView<?, ?>> caseViews,
                         ResolvedConfigRegistry configRegistry,
                         DefinitionRegistry definitionRegistry,
-                        ObjectProvider<TaskListRuntime> taskLists,
-                        ObjectProvider<PlatformTransactionManager> transactions) {
+                        ObjectProvider<TaskListRuntime> taskLists) {
     this.caseDataRepository = caseDataRepository;
     this.mapper = mapper;
     this.definitionRegistry = definitionRegistry;
     this.taskLists = taskLists;
-    this.transactions = transactions;
     this.globalSearchProcessorService = new GlobalSearchProcessorService(new DefaultObjectMapperService(mapper));
     this.bindings = SingletonSupplier.of(() -> buildBindings(caseViews, configRegistry.asMap()));
   }
@@ -84,28 +78,23 @@ class CaseProjectionService {
   @Transactional(readOnly = true)
   DecentralisedCaseDetails load(long caseRef) {
     DecentralisedCaseDetails raw = caseDataRepository.getCase(caseRef);
-    return applyProjection(raw, false);
+    return applyProjection(raw);
   }
 
   /**
-   * Loads cases as CCD reads them. A request for a single case is a case view, so its case gets the task list
-   * fields; a request for several is a search or a list, which does not show them.
+   * Loads cases as CCD reads them, without the task list fields, which {@link #withTaskListFields} adds.
    */
   @Transactional(readOnly = true)
   List<DecentralisedCaseDetails> load(List<Long> caseRefs) {
-    boolean caseView = caseRefs.size() == 1;
     return caseDataRepository.getCases(caseRefs).stream()
-        .map(raw -> applyProjection(raw, caseView))
+        .map(this::applyProjection)
         .collect(Collectors.toList());
   }
 
   /**
    * Projects the case through its case view.
-   *
-   * @param withTaskLists whether to add the task list fields, which cost a read of each task list draft, so only a
-   *     case that is viewed on its own gets them
    */
-  private DecentralisedCaseDetails applyProjection(DecentralisedCaseDetails raw, boolean withTaskLists) {
+  private DecentralisedCaseDetails applyProjection(DecentralisedCaseDetails raw) {
     var caseDetails = raw.getCaseDetails();
     long reference = caseDetails.getReference();
     String caseTypeId = caseDetails.getCaseTypeId();
@@ -125,10 +114,6 @@ class CaseProjectionService {
     @SuppressWarnings({"rawtypes", "unchecked"})
     Object projected = ((CaseView) binding.caseView()).getCase(request, blobCase);
     Map<String, JsonNode> projectedData = mapper.convertValue(projected, JSON_NODE_MAP);
-    TaskListRuntime taskListRuntime = taskLists.getIfAvailable();
-    if (withTaskLists && taskListRuntime != null) {
-      projectedData = withTaskListFields(taskListRuntime, caseTypeId, reference, state, projectedData);
-    }
     Map<String, JsonNode> viewed = projectedData;
     Map<String, JsonNode> serialised = definitionRegistry.find(caseTypeId)
         .filter(definition -> definition.getCaseField(SEARCH_CRITERIA).isPresent())
@@ -141,29 +126,27 @@ class CaseProjectionService {
   }
 
   /**
-   * Adds the task list fields to a copy of the case data. The draft store is the service's and may join the
-   * transaction this runs in, where a failure would leave it rollback-only and fail its commit. So the work runs in
-   * a nested transaction, a savepoint on the same connection, that a failure rolls back alone: the case is then
-   * shown without the fields.
+   * Adds the task list fields to the case of a request for a single case, which is a case view; a request for
+   * several is a search or a list, which does not show them. The draft store is the service's and its reads cost a
+   * query for each task list, so this is not part of {@link #load(List)}'s transaction: a store that fails, or marks
+   * its own transaction rollback-only, then cannot leave the projection's transaction unable to commit, and no
+   * second connection is borrowed while that transaction holds one. A failure leaves the case without the fields.
    */
-  private Map<String, JsonNode> withTaskListFields(TaskListRuntime runtime, String caseTypeId, long reference,
-                                                   String state, Map<String, JsonNode> projectedData) {
-    Map<String, JsonNode> withFields = new HashMap<>(projectedData);
+  List<DecentralisedCaseDetails> withTaskListFields(List<DecentralisedCaseDetails> cases) {
+    TaskListRuntime runtime = taskLists.getIfAvailable();
+    if (runtime == null || cases.size() != 1) {
+      return cases;
+    }
+    var details = cases.get(0).getCaseDetails();
+    Map<String, JsonNode> withFields = new HashMap<>(details.getData());
     try {
-      PlatformTransactionManager manager = transactions.getIfAvailable();
-      if (manager == null) {
-        runtime.addViewFields(caseTypeId, reference, state, withFields);
-      } else {
-        var nested = new TransactionTemplate(manager);
-        nested.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
-        nested.executeWithoutResult(status -> runtime.addViewFields(caseTypeId, reference, state, withFields));
-      }
-      return withFields;
+      runtime.addViewFields(details.getCaseTypeId(), details.getReference(), details.getState(), withFields);
+      details.setData(withFields);
     } catch (RuntimeException e) {
       log.warn("The task list fields of case {} cannot be added ({}), so the case is shown without them",
-          reference, e.getMessage(), e);
-      return projectedData;
+          details.getReference(), e.getMessage(), e);
     }
+    return cases;
   }
 
   /**
