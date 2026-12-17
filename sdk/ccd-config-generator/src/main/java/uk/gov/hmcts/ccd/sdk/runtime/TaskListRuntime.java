@@ -75,7 +75,7 @@ public class TaskListRuntime {
     }
     CaseTypeJson json = caseTypeJson.computeIfAbsent(config.getCaseType(), type -> caseTypeJson(config));
     return Optional.of(new TaskListSession(caseReference, event.getId(), event.getTaskList(), eventHooks, store,
-        config.getCaseClass(), mapper, json.snapshotMapper(), json.defaults(),
+        config.getCaseClass(), mapper, json.snapshotMapper(), json.nullsMapper(), json.defaults(),
         metadata(config, caseReference, state)));
   }
 
@@ -87,13 +87,14 @@ public class TaskListRuntime {
     ObjectMapper snapshotMapper = mapper.copy().setSerializationInclusion(JsonInclude.Include.NON_NULL);
     try {
       Object empty = mapper.treeToValue(mapper.createObjectNode(), config.getCaseClass());
-      return new CaseTypeJson(snapshotMapper, snapshotMapper.valueToTree(empty));
+      return new CaseTypeJson(snapshotMapper, mapper.copy().setSerializationInclusion(JsonInclude.Include.ALWAYS),
+          snapshotMapper.valueToTree(empty));
     } catch (JsonProcessingException e) {
       throw new IllegalStateException("Failed to read an empty " + config.getCaseClass().getName(), e);
     }
   }
 
-  private record CaseTypeJson(ObjectMapper snapshotMapper, JsonNode defaults) {
+  private record CaseTypeJson(ObjectMapper snapshotMapper, ObjectMapper nullsMapper, JsonNode defaults) {
   }
 
   /**

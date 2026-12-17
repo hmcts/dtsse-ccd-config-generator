@@ -32,7 +32,6 @@ public final class EventPages {
   public static final Set<String> LIST_OPTION_KEYS = Set.of("listItems", "list_items");
 
   private final Map<String, Set<String>> ownedKeys;
-  private final Map<String, Set<String>> soleOwnedKeys;
   private final Map<String, String> showConditions;
   private final Map<String, List<AnswerField>> members;
   private final Set<String> keysUsedInConditions;
@@ -68,25 +67,12 @@ public final class EventPages {
                     Map<String, List<AnswerField>> members, Map<String, List<AnswerField>> pageFields,
                     Set<String> answerKeys, Set<String> fieldKeys) {
     this.ownedKeys = ownedKeys;
-    this.soleOwnedKeys = soleOwned(ownedKeys);
     this.showConditions = showConditions;
     this.members = members;
     this.pageFields = pageFields;
     this.keysUsedInConditions = keysUsedIn(showConditions);
     this.answerKeys = answerKeys;
     this.fieldKeys = fieldKeys == null ? answerKeys : fieldKeys;
-  }
-
-  private static Map<String, Set<String>> soleOwned(Map<String, Set<String>> ownedKeys) {
-    Map<String, Integer> pagesByKey = new HashMap<>();
-    ownedKeys.values().forEach(keys -> keys.forEach(key -> pagesByKey.merge(key, 1, Integer::sum)));
-    Map<String, Set<String>> sole = new HashMap<>();
-    ownedKeys.forEach((page, keys) -> {
-      Set<String> only = new HashSet<>(keys);
-      only.removeIf(key -> pagesByKey.get(key) > 1);
-      sole.put(page, only);
-    });
-    return sole;
   }
 
   /**
@@ -384,13 +370,6 @@ public final class EventPages {
    */
   public Set<String> ownedKeys(String pageId) {
     return pageId == null ? Set.of() : ownedKeys.getOrDefault(pageId, Set.of());
-  }
-
-  /**
-   * The editable keys that only this page asks.
-   */
-  public Set<String> soleOwnedKeys(String pageId) {
-    return pageId == null ? Set.of() : soleOwnedKeys.getOrDefault(pageId, Set.of());
   }
 
   /**

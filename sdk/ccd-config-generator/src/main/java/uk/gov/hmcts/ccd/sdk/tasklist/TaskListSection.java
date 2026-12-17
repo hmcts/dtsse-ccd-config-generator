@@ -118,7 +118,8 @@ public final class TaskListSection<T> {
   }
 
   /**
-   * As {@link #completedByFor(Object)}, where the default is the last page not in {@code hiddenPages}, so a last
+   * As {@link #completedByFor(Object)}, without the pages in {@code hiddenPages}. The default is the last page not
+   * hidden, and so is the fallback when every declared completing page is hidden, so a last
    * page whose show condition is false does not leave the section unable to be completed.
    */
   public Set<String> completedByFor(T data, Set<String> hiddenPages) {
@@ -133,8 +134,17 @@ public final class TaskListSection<T> {
               + " pages, so it is ignored", id, page);
         }
       });
-      return inSection;
+      Set<String> shown = new HashSet<>(inSection);
+      shown.removeAll(hiddenPages);
+      if (shown.isEmpty() && !inSection.isEmpty()) {
+        return lastShownPage(hiddenPages);
+      }
+      return shown;
     }
+    return lastShownPage(hiddenPages);
+  }
+
+  private Set<String> lastShownPage(Set<String> hiddenPages) {
     return pageIds.reversed().stream().filter(page -> !hiddenPages.contains(page)).findFirst()
         .map(Set::of).orElse(Set.of());
   }
@@ -163,10 +173,6 @@ public final class TaskListSection<T> {
    */
   Set<String> declaredCompletedBy() {
     return possibleCompletedBy;
-  }
-
-  boolean hasEntryRule() {
-    return entryPage != null;
   }
 
   /**

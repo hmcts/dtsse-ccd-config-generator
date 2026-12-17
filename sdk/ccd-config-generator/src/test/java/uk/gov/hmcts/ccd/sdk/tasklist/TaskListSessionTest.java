@@ -1035,4 +1035,48 @@ public class TaskListSessionTest {
 
     assertThat(savedPages()).containsExactly("pageC");
   }
+
+  @Test
+  public void aPageThatMayCompleteTheSectionButDoesNotForThisDataIsStillSavedWhenItChangesAnAnswer() {
+    var rule = sessionWith(fields -> fields
+        .section("one", "One", s -> s.completedBy(data -> Set.of("pageB")).possibleCompletedBy("pageA"))
+        .page("pageA").mandatory(TaskListCase::getCountry)
+        .page("pageB").optional(TaskListCase::getNotes));
+    java.util.function.BiConsumer<String, String> saveCountry = (page, country) -> {
+      var details = new CaseDetails<TaskListCase, State>();
+      details.setId(CASE);
+      details.setData(data(country, null));
+      rule.midEvent(page, details, details, null);
+    };
+
+    saveCountry.accept("pageA", "England");
+    saveCountry.accept("pageA", "Wales");
+
+    assertThat(savedPages()).containsExactly("pageA");
+  }
+
+  @Test
+  public void aHiddenDeclaredCompletingPageFallsBackToTheLastShownPage() {
+    var hiddenCompleting = sessionWith(fields -> fields
+        .section("one", "One", s -> s.completedBy("pageB"))
+        .page("pageA").mandatory(TaskListCase::getCountry)
+        .page("pageB").showCondition("country=\"England\"").optional(TaskListCase::getNotes));
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"Wales","savedPageIds":["pageA"]}""");
+
+    assertThat(hiddenCompleting.viewValues(MAPPER.createObjectNode())).containsEntry("oneStatus", "DONE");
+  }
+
+  @Test
+  public void aClearedFieldWithAnInitialiserStaysNullThroughMergeAndSubmit() {
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"savedPageIds":["pageOne"]}""");
+    var cleared = new DefaultedCase(null);
+
+    var started = (DefaultedCase) defaultedSession().mergeSavedAnswers(cleared, null);
+    var submitted = (DefaultedCase) defaultedSession().mergeForSubmit(cleared);
+
+    assertThat(started.getMode()).isNull();
+    assertThat(submitted.getMode()).isNull();
+  }
 }

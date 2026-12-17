@@ -53,6 +53,7 @@ public final class TaskListSession {
   private final Class<?> caseClass;
   private final ObjectMapper mapper;
   private final ObjectMapper snapshotMapper;
+  private final ObjectMapper nullsMapper;
   private final JsonNode defaults;
   private final Map<String, String> metadata;
   private JsonNode draftAtRead;
@@ -60,6 +61,7 @@ public final class TaskListSession {
 
   TaskListSession(long caseReference, String eventId, TaskList<?> taskList, TaskListHooks<?> hooks,
                   TaskListDraftStore store, Class<?> caseClass, ObjectMapper mapper, ObjectMapper snapshotMapper,
+                  ObjectMapper nullsMapper,
                   JsonNode defaults, Map<String, String> metadata) {
     this.caseReference = caseReference;
     this.eventId = eventId;
@@ -70,6 +72,7 @@ public final class TaskListSession {
     this.caseClass = caseClass;
     this.mapper = mapper;
     this.snapshotMapper = snapshotMapper;
+    this.nullsMapper = nullsMapper;
     this.defaults = defaults;
     this.metadata = metadata;
   }
@@ -111,6 +114,13 @@ public final class TaskListSession {
     }
     JsonNode saved = readTree(savedJson.get());
     ObjectNode merged = mergeDraft(saved, (ObjectNode) snapshot(caseData), currentPageId, forSubmit);
+    // A field the payload holds as null was cleared, so it stays null instead of taking the initialiser's default.
+    JsonNode withNulls = nullsMapper.valueToTree(caseData);
+    withNulls.properties().forEach(entry -> {
+      if (entry.getValue().isNull() && !merged.has(entry.getKey())) {
+        merged.putNull(entry.getKey());
+      }
+    });
     draftAtRead = saved;
     return toCase(merged);
   }
@@ -251,6 +261,7 @@ public final class TaskListSession {
     if (changesAnAnswer(ownedKeys, saved, after)) {
       unsaved.addAll(completingPagesOfOwnSection(pageId, caseData, true));
     }
+    unsaved.remove(pageId);
 
     Set<String> savedPages = new HashSet<>();
     if (pageId != null) {
@@ -279,13 +290,9 @@ public final class TaskListSession {
     });
     TaskListDraftChanges changes = new TaskListDraftChanges(values, removed, savedPages, unsavedPages);
     if (!changes.isEmpty()) {
-      forgetLoadedDraft();
+      loadedDraft = null;
       store.patch(caseReference, eventId, changes);
     }
-  }
-
-  private void forgetLoadedDraft() {
-    loadedDraft = null;
   }
 
   /**
@@ -423,7 +430,7 @@ public final class TaskListSession {
   }
 
   public void discardDraft() {
-    forgetLoadedDraft();
+    loadedDraft = null;
     store.reset(caseReference, eventId);
   }
 

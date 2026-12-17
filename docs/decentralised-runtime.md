@@ -325,7 +325,7 @@ The declaration is checked when the definition is generated, and the build fails
 
 A condition on case metadata such as `[STATE]` is evaluated against the case's state, reference, case type and jurisdiction; a condition on metadata the runtime does not hold, such as a date, is treated as true.
 
-The results of `entryPage(Function)` and `completedBy(Function)` depend on the data, so they are checked at runtime, not when the definition is generated. An entry page that is not a page of the section, `null` included, is replaced by the section's first shown page, and a completing page that is not in the section is ignored; both are logged as warnings.
+The results of `entryPage(Function)` and `completedBy(Function)` depend on the data, so they are checked at runtime, not when the definition is generated. An entry page that is not a page of the section, `null` included, is replaced by the section's first shown page, and a completing page that is not in the section is ignored; both are logged as warnings. A declared completing page that is hidden does not count; when every declared one is hidden, the last shown page of the section completes it.
 
 ### Generated definition
 
