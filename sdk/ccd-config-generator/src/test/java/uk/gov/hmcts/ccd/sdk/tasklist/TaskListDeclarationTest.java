@@ -8,6 +8,8 @@ import java.util.Set;
 import org.junit.Test;
 import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.TabField;
+import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
+import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.reform.fpl.enums.State;
 import uk.gov.hmcts.reform.fpl.enums.UserRole;
 
@@ -305,5 +307,24 @@ public class TaskListDeclarationTest {
 
     assertThat(events.get("declaredFirst").getStartHandler().start(null)).isSameAs(before);
     assertThat(events.get("declaredLater").getStartHandler().start(null)).isSameAs(after);
+  }
+  @Test
+  public void anEventWithAnAboutToStartCallbackKeepsItInsteadOfTheDefaultStartHandler() {
+    var withoutCallback = TaskListFixtures.newBuilder();
+    withoutCallback.decentralisedEvent(TaskListFixtures.EVENT, event -> SubmitResponse.<State>defaultResponse())
+        .forStates(State.Open).name("Make a claim").taskList(t -> t.tab("nextSteps")).fields()
+        .section("a", "A", s -> { }).page("p1").mandatory(TaskListCase::getCountry);
+    var withCallback = TaskListFixtures.newBuilder();
+    withCallback.decentralisedEvent(TaskListFixtures.EVENT, event -> SubmitResponse.<State>defaultResponse())
+        .forStates(State.Open).name("Make a claim")
+        .aboutToStartCallback(details -> AboutToStartOrSubmitResponse.<TaskListCase, State>builder()
+            .data(details.getData()).build())
+        .taskList(t -> t.tab("nextSteps")).fields()
+        .section("a", "A", s -> { }).page("p1").mandatory(TaskListCase::getCountry);
+
+    assertThat(withoutCallback.build().getEvents().get(TaskListFixtures.EVENT).hasStartHandler()).isTrue();
+    var event = withCallback.build().getEvents().get(TaskListFixtures.EVENT);
+    assertThat(event.hasStartHandler()).isFalse();
+    assertThat(event.getAboutToStartCallback()).isNotNull();
   }
 }

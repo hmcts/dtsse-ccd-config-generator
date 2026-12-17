@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +30,7 @@ public class ResolvedConfigRegistry {
   private static final String DOCUMENT_UPDATED_EVENT_ID = "DocumentUpdated";
 
   private final Supplier<ImmutableMap<String, ResolvedCCDConfig<?, ?, ?>>> configsByCaseType;
+  private final Map<String, Set<String>> taskListFieldIds = new ConcurrentHashMap<>();
 
   /**
    * Resolves the configs when first asked for them: they are built from every case type's config, and a
@@ -70,11 +72,11 @@ public class ResolvedConfigRegistry {
    * store. Data of an unknown case type is returned as it is.
    */
   public <V> Map<String, V> withoutTaskListFields(String caseType, Map<String, V> data) {
-    if (data == null) {
-      return null;
+    if (data == null || caseType == null) {
+      return data;
     }
-    Set<String> generated = find(caseType).map(config -> TaskListTab.generatedFieldIds(config.getEvents().values()))
-        .orElse(Set.of());
+    Set<String> generated = taskListFieldIds.computeIfAbsent(caseType,
+        id -> find(id).map(config -> TaskListTab.generatedFieldIds(config.getEvents().values())).orElse(Set.of()));
     if (generated.isEmpty() || data.keySet().stream().noneMatch(generated::contains)) {
       return data;
     }

@@ -107,8 +107,10 @@ public class CcdCallbackExecutor {
       };
     }
 
-    return findCallback(request, Event::getAboutToStartCallback)
-        .handle(convertCaseDetails(request.getCaseDetails()));
+    var callback = findCallback(request, Event::getAboutToStartCallback);
+    CaseDetails details = convertCaseDetails(request.getCaseDetails());
+    taskList(request).ifPresent(session -> details.setData(session.mergeSavedAnswers(details.getData(), null)));
+    return callback.handle(details);
   }
 
   private Optional<TaskListSession> taskList(CallbackRequest request) {

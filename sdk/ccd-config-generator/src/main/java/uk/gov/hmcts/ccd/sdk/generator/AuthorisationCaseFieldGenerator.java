@@ -1,8 +1,5 @@
 package uk.gov.hmcts.ccd.sdk.generator;
 
-import static com.google.common.base.Strings.isNullOrEmpty;
-import static org.springframework.util.StringUtils.capitalize;
-import static uk.gov.hmcts.ccd.sdk.FieldUtils.getCaseFields;
 import static uk.gov.hmcts.ccd.sdk.FieldUtils.getFieldId;
 import static uk.gov.hmcts.ccd.sdk.FieldUtils.isUnwrappedField;
 import static uk.gov.hmcts.ccd.sdk.api.Permission.CRU;
@@ -34,6 +31,7 @@ import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.ccd.sdk.FieldUtils;
 import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.api.Event;
@@ -303,18 +301,13 @@ class AuthorisationCaseFieldGenerator<T, S, R extends HasRole> implements Config
       Class<? extends HasAccessControl>[] defaultAccessControl,
       BiConsumer<String, Class<? extends HasAccessControl>[]> sink
   ) {
-    for (java.lang.reflect.Field field : getCaseFields(parent)) {
-      CCD ccdAnnotation = field.getAnnotation(CCD.class);
-      Class<? extends HasAccessControl>[] access = mergeAccess(defaultAccessControl, ccdAnnotation);
-      JsonUnwrapped unwrapped = field.getAnnotation(JsonUnwrapped.class);
-
-      if (null != unwrapped) {
-        String newPrefix = isNullOrEmpty(prefix) ? unwrapped.prefix() : prefix.concat(capitalize(unwrapped.prefix()));
-        walkCaseFields(field.getType(), newPrefix, access, sink);
-      } else if (null != access) {
-        sink.accept(getFieldId(field, prefix), access);
-      }
-    }
+    FieldUtils.walkCaseFields(parent, prefix, defaultAccessControl,
+        (inherited, field) -> mergeAccess(inherited, field.getAnnotation(CCD.class)),
+        (field, fieldPrefix, access) -> {
+          if (null != access) {
+            sink.accept(getFieldId(field, fieldPrefix), access);
+          }
+        });
   }
 
   /**

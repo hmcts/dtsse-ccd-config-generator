@@ -474,4 +474,98 @@ public class TaskListSessionTest {
   public void aStateConditionIsTreatedAsMetWhenTheStateIsNotKnown() {
     assertThat(submittedInState(null).getNotes()).isEqualTo("for the open state");
   }
+  private static final String STORED_DRAFT = """
+      {"country":"England","yourName":"B","savedPageIds":["aboutPage","contactDetails"]}""";
+
+  @Test
+  public void aSavedAnswerBeatsTheStoredCaseAtStart() {
+    store.put(CASE, TaskListFixtures.EVENT, STORED_DRAFT);
+
+    var started = (TaskListCase) session.mergeSavedAnswers(data("England", "A"), null);
+
+    assertThat(started.getYourName()).isEqualTo("B");
+  }
+
+  @Test
+  public void aSavedAnswerBeatsTheStoredCaseOnAMidEventOfAnotherPage() {
+    store.put(CASE, TaskListFixtures.EVENT, STORED_DRAFT);
+
+    var response = save("aboutPage", data("England", "A"));
+
+    assertThat(response.getData().getYourName()).isEqualTo("B");
+    assertThat(store.draft(CASE, TaskListFixtures.EVENT).get("yourName").asText()).isEqualTo("B");
+  }
+
+  @Test
+  public void aSavedAnswerBeatsTheStoredCaseAtSubmit() {
+    store.put(CASE, TaskListFixtures.EVENT, STORED_DRAFT);
+
+    var submitted = (TaskListCase) session.mergeForSubmit(data("England", "A"));
+
+    assertThat(submitted.getYourName()).isEqualTo("B");
+  }
+
+  @Test
+  public void thePagesOwnPayloadStillBeatsTheDraftOnAMidEvent() {
+    store.put(CASE, TaskListFixtures.EVENT, STORED_DRAFT);
+
+    var response = save("contactDetails", data("England", "C"));
+
+    assertThat(response.getData().getYourName()).isEqualTo("C");
+    assertThat(store.draft(CASE, TaskListFixtures.EVENT).get("yourName").asText()).isEqualTo("C");
+  }
+
+  private TaskListSession sharedKeySession() {
+    var builder = TaskListFixtures.newBuilder();
+    TaskListFixtures.event(builder).taskList(t -> t.tab("nextSteps")).fields()
+        .section("one", "One", s -> { }).page("pageOne").mandatory(TaskListCase::getCountry)
+        .section("two", "Two", s -> { }).page("pageTwo").optional(TaskListCase::getCountry)
+        .optional(TaskListCase::getYourName);
+    var registry = new ResolvedConfigRegistry(List.of(builder.build()));
+    var beans = new DefaultListableBeanFactory();
+    beans.registerSingleton("store", store);
+    beans.registerSingleton("hooks", hooks);
+    return new TaskListRuntime(registry, MAPPER, (ObjectProvider) beans.getBeanProvider(TaskListDraftStore.class),
+        (ObjectProvider) beans.getBeanProvider(TaskListHooks.class))
+        .open("TL_CASE", TaskListFixtures.EVENT, CASE, "Open").orElseThrow();
+  }
+
+  @Test
+  public void aKeyShownOnSeveralPagesCanBeClearedFromAnyOfThem() {
+    var shared = sharedKeySession();
+    var details = new CaseDetails<TaskListCase, State>();
+    details.setId(CASE);
+    details.setData(data("England", null));
+    shared.midEvent("pageOne", details, details, null, false);
+    assertThat(store.draft(CASE, TaskListFixtures.EVENT).get("country").asText()).isEqualTo("England");
+
+    var cleared = new CaseDetails<TaskListCase, State>();
+    cleared.setId(CASE);
+    cleared.setData(data(null, "Ada"));
+    var response = (AboutToStartOrSubmitResponse<TaskListCase, State>) shared.midEvent("pageTwo", cleared, cleared,
+        null, false);
+
+    assertThat(response.getData().getCountry()).isNull();
+    assertThat(store.draft(CASE, TaskListFixtures.EVENT).has("country")).isFalse();
+  }
+
+  @Test
+  public void theTabAndTheSubmitCheckAgreeWhenTheStoredCaseDisagreesWithTheDraft() {
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"England","claimsRent":"Yes","yourName":"Ada",
+         "savedPageIds":["aboutPage","defendantPage","contactDetails"]}""");
+    var stored = MAPPER.createObjectNode().put("claimsRent", "No");
+
+    Map<String, String> tab = session.viewValues(stored);
+    var answers = (TaskListCase) session.mergeForSubmit(new TaskListCase());
+
+    assertThat(tab).containsKey("rentStatus");
+    assertThat(tab.get("rentStatus")).isNotEqualTo("DONE");
+    assertThat(session.incompleteErrors(answers)).isNotEmpty();
+
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"England","claimsRent":"No","savedPageIds":["aboutPage","defendantPage","contactDetails"]}""");
+    Map<String, String> noRent = runtime.open("TL_CASE", TaskListFixtures.EVENT, CASE, "Open").orElseThrow().viewValues(MAPPER.createObjectNode().put("claimsRent", "Yes"));
+    assertThat(noRent).doesNotContainKey("rentStatus");
+  }
 }

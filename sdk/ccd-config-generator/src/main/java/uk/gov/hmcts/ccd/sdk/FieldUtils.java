@@ -9,6 +9,7 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 import org.springframework.util.ReflectionUtils;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
@@ -38,6 +39,36 @@ public class FieldUtils {
     String name = j != null ? j.value() : field.getName();
 
     return null == prefix || prefix.isEmpty() ? name : prefix.concat(capitalize(name));
+  }
+
+  /**
+   * Receives each case field that is not {@code @JsonUnwrapped}, with the id prefix of its unwrapped parents.
+   */
+  @FunctionalInterface
+  public interface CaseFieldVisitor<C> {
+    void visit(Field field, String prefix, C context);
+  }
+
+  /**
+   * Walks the case fields of a class, descending into {@code @JsonUnwrapped} ones with the id prefix they add.
+   *
+   * @param context a value derived for each field from its parent's, such as inherited access, passed to the visitor
+   *     and down to an unwrapped field's children
+   * @param derive gives the context for a field from the context of its parent
+   */
+  public static <C> void walkCaseFields(Class<?> parent, String prefix, C context,
+                                        BiFunction<C, Field, C> derive, CaseFieldVisitor<C> visitor) {
+    for (Field field : getCaseFields(parent)) {
+      C fieldContext = derive.apply(context, field);
+      JsonUnwrapped unwrapped = field.getAnnotation(JsonUnwrapped.class);
+      if (unwrapped == null) {
+        visitor.visit(field, prefix, fieldContext);
+      } else {
+        String childPrefix = prefix == null || prefix.isEmpty() ? unwrapped.prefix()
+            : prefix.concat(capitalize(unwrapped.prefix()));
+        walkCaseFields(field.getType(), childPrefix, fieldContext, derive, visitor);
+      }
+    }
   }
 
   public static Optional<JsonUnwrapped> isUnwrappedField(Class caseDataClass, String fieldName) {

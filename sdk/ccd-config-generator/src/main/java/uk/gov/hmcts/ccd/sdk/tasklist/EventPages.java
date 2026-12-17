@@ -34,6 +34,7 @@ public final class EventPages {
   public static final Set<String> LIST_OPTION_KEYS = Set.of("listItems", "list_items");
 
   private final Map<String, Set<String>> ownedKeys;
+  private final Map<String, Set<String>> soleOwnedKeys;
   private final Map<String, String> showConditions;
   private final Map<String, List<AnswerField>> members;
   private final Set<String> keysUsedInConditions;
@@ -85,12 +86,25 @@ public final class EventPages {
                     Map<String, List<AnswerField>> members, Map<String, List<AnswerField>> pageFields,
                     Set<String> answerKeys, Set<String> fieldKeys) {
     this.ownedKeys = ownedKeys;
+    this.soleOwnedKeys = soleOwned(ownedKeys);
     this.showConditions = showConditions;
     this.members = members;
     this.pageFields = pageFields;
     this.keysUsedInConditions = keysUsedIn(showConditions);
     this.answerKeys = answerKeys;
     this.fieldKeys = fieldKeys == null ? answerKeys : fieldKeys;
+  }
+
+  private static Map<String, Set<String>> soleOwned(Map<String, Set<String>> ownedKeys) {
+    Map<String, Integer> pagesByKey = new HashMap<>();
+    ownedKeys.values().forEach(keys -> keys.forEach(key -> pagesByKey.merge(key, 1, Integer::sum)));
+    Map<String, Set<String>> sole = new HashMap<>();
+    ownedKeys.forEach((page, keys) -> {
+      Set<String> only = new HashSet<>(keys);
+      only.removeIf(key -> pagesByKey.get(key) > 1);
+      sole.put(page, only);
+    });
+    return sole;
   }
 
   private static Set<String> ownedAndAskedKeys(Map<String, Set<String>> ownedKeys,
@@ -102,8 +116,8 @@ public final class EventPages {
   }
 
   /**
-   * An editable key that appears on exactly one page belongs to that page. A key shown on several pages is left
-   * out, because the answer on any one of them is not the whole story.
+   * An editable key belongs to each page it is editable on, so the user can replace or clear it from any of them.
+   * Whether a page is answered, and what a hidden page takes with it, rest on the keys only that page owns.
    */
   @SuppressWarnings({"rawtypes", "unchecked"})
   public static EventPages from(FieldCollection fieldCollection) {
@@ -132,11 +146,8 @@ public final class EventPages {
     }
 
     Map<String, Set<String>> owned = new HashMap<>();
-    pagesByKey.forEach((key, pages) -> {
-      if (pages.size() == 1 && editableKeys.contains(key)) {
-        owned.computeIfAbsent(pages.iterator().next(), page -> new HashSet<>()).add(key);
-      }
-    });
+    answerFields.forEach((page, questions) -> questions.forEach(
+        question -> owned.computeIfAbsent(page, id -> new HashSet<>()).add(question.id())));
     return new EventPages(owned, conditions, membersByRoot, answerFields, editableKeys, pagesByKey.keySet());
   }
 
@@ -305,7 +316,7 @@ public final class EventPages {
 
    */
   public boolean isQuestionPage(String pageId) {
-    return !ownedKeys(pageId).isEmpty();
+    return !soleOwnedKeys(pageId).isEmpty();
   }
 
   /**
@@ -314,7 +325,7 @@ public final class EventPages {
    * value, or when {@code visited}, since leaving every optional question blank is an answer.
    */
   public boolean isAnswered(String pageId, JsonNode data, boolean visited) {
-    Set<String> owned = ownedKeys(pageId);
+    Set<String> owned = soleOwnedKeys(pageId);
     Tally tally = new Tally();
     fieldsOf(pageId).stream()
         .filter(field -> owned.contains(field.id()))
@@ -390,8 +401,18 @@ public final class EventPages {
     return answerKeys.contains(key);
   }
 
+  /**
+   * The editable keys of the page, which its user answers, including those shown on other pages too.
+   */
   public Set<String> ownedKeys(String pageId) {
     return pageId == null ? Set.of() : ownedKeys.getOrDefault(pageId, Set.of());
+  }
+
+  /**
+   * The editable keys that only this page asks, which decide whether it is answered and what hiding it removes.
+   */
+  public Set<String> soleOwnedKeys(String pageId) {
+    return pageId == null ? Set.of() : soleOwnedKeys.getOrDefault(pageId, Set.of());
   }
 
   /**
@@ -416,7 +437,7 @@ public final class EventPages {
    */
   public Set<String> answerKeysOf(Set<String> hiddenPages) {
     Set<String> keys = new HashSet<>();
-    hiddenPages.forEach(page -> keys.addAll(ownedKeys(page)));
+    hiddenPages.forEach(page -> keys.addAll(soleOwnedKeys(page)));
     keys.removeAll(keysUsedInConditions);
     return keys;
   }
@@ -428,7 +449,7 @@ public final class EventPages {
    */
   public Set<String> ownedKeysOf(Set<String> pages) {
     Set<String> keys = new HashSet<>();
-    pages.forEach(page -> keys.addAll(ownedKeys(page)));
+    pages.forEach(page -> keys.addAll(soleOwnedKeys(page)));
     return keys;
   }
 
@@ -439,7 +460,7 @@ public final class EventPages {
    */
   public Set<String> pagesOwning(Set<String> keys, String exceptPage) {
     Set<String> pages = new HashSet<>();
-    ownedKeys.forEach((page, pageKeys) -> {
+    soleOwnedKeys.forEach((page, pageKeys) -> {
       if (!page.equals(exceptPage) && pageKeys.stream().anyMatch(keys::contains)) {
         pages.add(page);
       }

@@ -69,17 +69,25 @@ class CaseProjectionService {
    * such as case event history, use. Without one, a view that holds a connection, as JPA does under open-in-view,
    * borrows a second for each SDK read, and concurrent loads can exhaust the pool.
    * Standalone reads are read-only. Event submissions join the existing writable transaction.
+   *
+   * <p>Loads one case for a write path, such as the audit snapshot of a submitted event: the case view's fields
+   * only, never the task list fields, which exist for a user viewing the case.
    */
   @Transactional(readOnly = true)
   DecentralisedCaseDetails load(long caseRef) {
     DecentralisedCaseDetails raw = caseDataRepository.getCase(caseRef);
-    return applyProjection(raw, true);
+    return applyProjection(raw, false);
   }
 
+  /**
+   * Loads cases as CCD reads them. A request for a single case is a case view, so its case gets the task list
+   * fields; a request for several is a search or a list, which does not show them.
+   */
   @Transactional(readOnly = true)
   List<DecentralisedCaseDetails> load(List<Long> caseRefs) {
+    boolean caseView = caseRefs.size() == 1;
     return caseDataRepository.getCases(caseRefs).stream()
-        .map(raw -> applyProjection(raw, false))
+        .map(raw -> applyProjection(raw, caseView))
         .collect(Collectors.toList());
   }
 
@@ -87,7 +95,7 @@ class CaseProjectionService {
    * Projects the case through its case view.
    *
    * @param withTaskLists whether to add the task list fields, which cost a read of each task list draft, so only a
-   *     single case, as it is viewed, gets them
+   *     case that is viewed on its own gets them
    */
   private DecentralisedCaseDetails applyProjection(DecentralisedCaseDetails raw, boolean withTaskLists) {
     var caseDetails = raw.getCaseDetails();

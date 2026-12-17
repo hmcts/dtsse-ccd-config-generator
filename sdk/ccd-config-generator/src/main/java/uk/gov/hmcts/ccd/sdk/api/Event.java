@@ -189,6 +189,10 @@ public class Event<T, R extends HasRole, S> {
       // Complete the building of the nested builder.
       result.fields = fieldsBuilder.build();
       if (taskListConfig != null) {
+        if (result.isExternal()) {
+          throw new IllegalStateException(
+              "Event '%s' is an external event, which cannot declare a taskList(...)".formatted(id));
+        }
         if (!result.hasSubmitHandler()) {
           throw new IllegalStateException(
               "Event '%s' declares a taskList(...) but is not a decentralised event".formatted(id));
@@ -202,8 +206,10 @@ public class Event<T, R extends HasRole, S> {
             }
           }
         }
-        if (result.onStart == null && !result.callbackUrls.containsKey(Webhook.AboutToStart)) {
-          // The saved answers are brought back at start, so a task list event always has a start phase.
+        if (result.onStart == null && result.aboutToStartCallback == null
+            && !result.callbackUrls.containsKey(Webhook.AboutToStart)) {
+          // The saved answers are brought back at start, so a task list event always has a start phase, unless it
+          // has an about-to-start callback, which the executor gives the saved answers.
           result.onStart = (event, user, clientContext) -> event.caseData();
         }
       } else if (!result.fields.getSections().isEmpty()) {

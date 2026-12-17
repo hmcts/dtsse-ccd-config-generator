@@ -4,6 +4,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 import uk.gov.hmcts.ccd.sdk.runtime.CallbackController;
 import uk.gov.hmcts.ccd.sdk.runtime.CcdCallbackExecutor;
+import uk.gov.hmcts.ccd.sdk.runtime.TaskListRuntime;
 
 /** Runtime services and endpoints needed to submit events in a focused application test context. */
 @TestConfiguration(proxyBeanMethods = false)
@@ -21,7 +22,8 @@ import uk.gov.hmcts.ccd.sdk.runtime.CcdCallbackExecutor;
     IdamExternalUserResolver.class,
     SupplementaryDataService.class,
     ServicePersistenceController.class,
-    CallbackController.class
+    CallbackController.class,
+    TaskListRuntime.class
 })
 public class CcdEventRuntimeTestConfiguration {
 }

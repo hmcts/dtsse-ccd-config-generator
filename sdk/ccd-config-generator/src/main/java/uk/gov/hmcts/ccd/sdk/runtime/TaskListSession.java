@@ -7,7 +7,6 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -78,8 +77,9 @@ public final class TaskListSession {
   }
 
   /**
-   * The case data with the saved draft underneath it, where the payload has no value of its own. Values in the
-   * payload win, except that outside the current page's own answers an empty list, an empty object and a value the
+   * The case data with the saved draft merged in. Only the current page's own answers come from the payload,
+   * which the user has just given; for every other key the draft's value wins, as the payload holds the stored
+   * case, which can be older. Outside the current page's answers an empty list, an empty object and a value the
    * case data type defaults to are not values of the payload's own: the payload is built from the typed case, which
    * fills them in for whatever it was not sent. Without a draft the payload is returned as it is.
    *
@@ -352,7 +352,7 @@ public final class TaskListSession {
   private Set<String> legacyPages(JsonNode answers, Object caseData) {
     Set<String> found = new HashSet<>();
     taskList.getSections().forEach(section -> section.getPageIds().stream()
-        .filter(page -> pages.ownedKeys(page).stream().anyMatch(key -> EventPages.hasValue(answers.get(key))))
+        .filter(page -> pages.soleOwnedKeys(page).stream().anyMatch(key -> EventPages.hasValue(answers.get(key))))
         .forEach(found::add));
     JsonNode evaluated = withMetadata(answers);
     Set<String> hidden = pages.hiddenPages(evaluated, Set.of());
@@ -437,16 +437,9 @@ public final class TaskListSession {
 
    */
   public Map<String, String> viewValues(JsonNode projectedCase) {
-    ObjectNode answers = projectedCase.deepCopy();
-    loadDraft().map(this::readTree).ifPresent(draft -> {
-      Set<String> allPages = new LinkedHashSet<>();
-      taskList.getSections().forEach(section -> allPages.addAll(section.getPageIds()));
-      pages.ownedKeysOf(allPages).forEach(key -> {
-        if (draft.has(key)) {
-          answers.set(key, draft.get(key));
-        }
-      });
-    });
+    JsonNode answers = loadDraft().map(this::readTree)
+        .map(draft -> (JsonNode) mergeWithDerivedRouting(answersOf(draft), projectedCase.deepCopy()))
+        .orElse(projectedCase);
     return TaskListTab.values(taskList, sectionStatuses(answers));
   }
 
@@ -466,7 +459,7 @@ public final class TaskListSession {
   }
 
   private ObjectNode mergeWithDerivedRouting(ObjectNode draft, ObjectNode payload) {
-    ObjectNode merged = deepMerge(draft, payload);
+    ObjectNode merged = deepMerge(payload, draft);
     Object answers = toCase(merged);
     JsonNode before = snapshot(answers);
     hooks.deriveRouting(answers);

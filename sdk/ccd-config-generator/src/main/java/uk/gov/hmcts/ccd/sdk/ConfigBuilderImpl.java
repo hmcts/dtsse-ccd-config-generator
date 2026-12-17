@@ -3,7 +3,6 @@ package uk.gov.hmcts.ccd.sdk;
 import static uk.gov.hmcts.ccd.sdk.api.Event.ATTACH_SCANNED_DOCS;
 import static uk.gov.hmcts.ccd.sdk.api.Event.HANDLE_EVIDENCE;
 
-import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.google.common.base.Strings;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Lists;
@@ -18,7 +17,6 @@ import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import org.springframework.util.StringUtils;
 import uk.gov.hmcts.ccd.sdk.api.AccessType;
 import uk.gov.hmcts.ccd.sdk.api.AccessType.AccessTypeBuilder;
 import uk.gov.hmcts.ccd.sdk.api.AccessTypeRole;
@@ -147,22 +145,11 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
 
   private Set<String> caseFieldIds() {
     Set<String> ids = new HashSet<>();
-    collectFieldIds(config.caseClass, "", ids);
+    FieldUtils.walkCaseFields(config.caseClass, "", null, (context, field) -> context,
+        (field, prefix, context) -> ids.add(FieldUtils.getFieldId(field, prefix)));
     config.events.values().forEach(event -> event.getFields().getExplicitFields()
         .forEach(field -> ids.add(field.build().getId())));
     return ids;
-  }
-
-  private static void collectFieldIds(Class<?> dataClass, String prefix, Set<String> ids) {
-    for (java.lang.reflect.Field field : FieldUtils.getCaseFields(dataClass)) {
-      var unwrapped = field.getAnnotation(JsonUnwrapped.class);
-      if (unwrapped == null) {
-        ids.add(FieldUtils.getFieldId(field, prefix));
-      } else {
-        collectFieldIds(field.getType(), prefix.isEmpty() ? unwrapped.prefix()
-            : prefix.concat(StringUtils.capitalize(unwrapped.prefix())), ids);
-      }
-    }
   }
 
   @Override
