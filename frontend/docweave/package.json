@@ -97,7 +97,7 @@
     "fsevents@2.3.3": true
   },
   "overrides": {
-    "stylelint-config-standard": "36.0.0",
+    "stylelint-config-standard": "36.0.1",
     "stylelint-config-standard-scss": "13.0.0"
   }
 }
