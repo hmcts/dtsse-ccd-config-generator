@@ -791,4 +791,67 @@ public class TaskListSessionTest {
 
     assertThat(projected).isEmpty();
   }
+
+  private TaskListSession routingSession() {
+    return sessionWith(fields -> fields
+        .section("one", "One", s -> { })
+        .page("pageOne").mandatory(TaskListCase::getCountry).readonly(TaskListCase::getNotes)
+        .page("pageTwo").showCondition("notes=\"open\"").mandatory(TaskListCase::getYourName));
+  }
+
+  @Test
+  public void theTabAndTheSubmitCheckAgreeWhenAStoredRoutingValueChangedAfterTheDraftWasSaved() {
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"England","notes":"open","savedPageIds":["pageOne"]}""");
+    var projected = MAPPER.createObjectNode().put("notes", "closed");
+    var stored = data("England", null);
+    stored.setNotes("closed");
+
+    var view = routingSession().viewValues(projected);
+    var submit = routingSession();
+    var merged = submit.mergeForSubmit(stored);
+
+    assertThat(view).containsEntry("oneStatus", "DONE");
+    assertThat(submit.incompleteErrors(merged)).isEmpty();
+  }
+
+  @Test
+  public void aPageThatDependsOnAnAnswerOfAHiddenPageIsHiddenToo() {
+    var chained = sessionWith(fields -> fields
+        .section("one", "One", s -> { })
+        .page("pageC").mandatory(TaskListCase::getCountry)
+        .page("pageA").showCondition("country=\"England\"").mandatory(TaskListCase::getClaimsRent)
+        .page("pageB").showCondition("claimsRent=\"Yes\"").mandatory(TaskListCase::getNotes));
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"Wales","claimsRent":"Yes","savedPageIds":["pageC"]}""");
+
+    assertThat(chained.viewValues(MAPPER.createObjectNode())).containsEntry("oneStatus", "DONE");
+    var submitted = (TaskListCase) chained.mergeForSubmit(new TaskListCase());
+    assertThat(submitted.getClaimsRent()).isNull();
+    assertThat(chained.incompleteErrors(submitted)).isEmpty();
+  }
+
+  @Test
+  public void anEmptyObjectStoredForAFieldThatDefaultsToNullIsKept() {
+    save("aboutPage", data("England", null));
+
+    var merged = (TaskListCase) session.mergeSavedAnswers(
+        TaskListCase.builder().defendant(new TaskListCase.Person()).build(), "contactDetails");
+
+    assertThat(merged.getDefendant()).isNotNull();
+  }
+
+  @Test
+  public void anEntryPageRuleThatReturnsNoPageOfTheSectionFallsBackToTheFirstShownPage() {
+    var wrong = sessionWith(fields -> fields
+        .section("one", "One", s -> s.entryPage(data -> null).completedBy(data -> Set.of("nowhere")))
+        .page("pageA").showCondition("country=\"England\"").optional(TaskListCase::getNotes)
+        .page("pageB").mandatory(TaskListCase::getCountry));
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"Wales","savedPageIds":["pageA","pageB"]}""");
+
+    var view = wrong.viewValues(MAPPER.createObjectNode());
+
+    assertThat(view).containsEntry("oneEntryPage", "pageB").containsEntry("oneStatus", "IN_PROGRESS");
+  }
 }

@@ -42,13 +42,14 @@ public final class TaskListTab {
       fields.add(hidden(entryField(section)));
     }
 
-    String shown = shownField(taskList) + "=" + YES;
+    List<TaskListSection<T>> sections = taskList.getSections();
     String lastGroup = null;
     int groupNumber = 0;
-    for (TaskListSection<T> section : taskList.getSections()) {
+    for (int index = 0; index < sections.size(); index++) {
+      TaskListSection<T> section = sections.get(index);
       if (section.getGroup() != null && !section.getGroup().equals(lastGroup)) {
         lastGroup = section.getGroup();
-        fields.add(label(labelId(taskList, "group" + ++groupNumber), shown,
+        fields.add(label(labelId(taskList, "group" + ++groupNumber), anySectionApplies(sections, index, lastGroup),
             "<h2 class=\"govuk-heading-m\">" + escape(lastGroup) + "</h2>"));
       }
       for (TaskStatus status : TaskStatus.values()) {
@@ -58,6 +59,18 @@ public final class TaskListTab {
             row(taskList, section, status, jurisdictionId, caseTypeId)));
       }
     }
+  }
+
+  /**
+   * True when a section of the group, which runs from {@code first}, has a status: the status field of a section
+   * that does not apply is left empty, and {@code "*"} matches any value.
+   */
+  private static <T> String anySectionApplies(List<TaskListSection<T>> sections, int first, String group) {
+    List<String> conditions = new ArrayList<>();
+    for (int index = first; index < sections.size() && group.equals(sections.get(index).getGroup()); index++) {
+      conditions.add(statusField(sections.get(index)) + "=\"*\"");
+    }
+    return String.join(" OR ", conditions);
   }
 
   /**

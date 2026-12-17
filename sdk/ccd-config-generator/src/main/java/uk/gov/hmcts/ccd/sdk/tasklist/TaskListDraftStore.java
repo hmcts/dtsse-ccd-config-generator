@@ -20,14 +20,18 @@ public interface TaskListDraftStore {
 
   /**
    * Applies the changes to the draft, creating it when there is none.
+   *
+   * <p>Must be atomic for a draft: two concurrent patches must both take effect, with no lost update. A store that
+   * keeps the document as one value reads it, calls {@link TaskListDraftChanges#applyTo} and writes the result in
+   * one transaction that locks the row (for example {@code SELECT ... FOR UPDATE}), or writes with a version check
+   * and repeats the read, apply and write when another patch got in first. {@code applyTo} has no side effects, so
+   * repeating it is safe.
    */
   void patch(long caseReference, String eventId, TaskListDraftChanges changes);
 
   /**
-
    * Empties the draft, by deleting it or leaving it empty. Either way a completing submit made from a stale page
    * finds no progress and is refused, unless the service's {@link TaskListHooks#submitWithoutDraftAllowed} allows it.
-
    */
   void reset(long caseReference, String eventId);
 }

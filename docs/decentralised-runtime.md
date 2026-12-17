@@ -325,11 +325,14 @@ The declaration is checked when the definition is generated, and the build fails
 
 A condition on case metadata such as `[STATE]` is evaluated against the case's state, reference, case type and jurisdiction; a condition on metadata the runtime does not hold, such as a date, is treated as true.
 
+The results of `entryPage(Function)` and `completedBy(Function)` depend on the data, so they are checked at runtime, not when the definition is generated. An entry page that is not a page of the section, `null` included, is replaced by the section's first shown page, and a completing page that is not in the section is ignored; both are logged as warnings.
+
 ### Generated definition
 
 For each task list event the generator adds, on the tab named in `taskList(...)` (created when the service has not declared it):
 
 - a label for each status of each section, shown by a show condition on the section's status field, so Manage Case can translate the fixed text. The link is `/cases/case-details/<jurisdiction>/<caseType>/${[CASE_REFERENCE]}/trigger/<event>/<event>${<section>EntryPage}`;
+- a heading for each `group(...)`, shown only while at least one section of the group has a status (`<section>Status="*"`, joined with `OR`), so a group whose sections do not apply shows no heading;
 - hidden case fields `<section>Status`, `<section>EntryPage` and `<event>TaskListShown`. A section ID such as `about-you` is written `aboutYou`. Section IDs name case fields, so the generated IDs must be unique across a case type's task list events, after camel-casing, and must not clash with a case field.
 
 Every page of the event gets a mid-event callback, served by the SDK, that saves progress.
@@ -347,7 +350,7 @@ class ClaimDraftStore implements TaskListDraftStore {
 }
 ```
 
-A draft is one JSON object of case data keys with the saved pages under `savedPageIds`. `patch` receives the keys to set whole and to remove and the pages to record or withdraw; a store that keeps the document as one value calls `changes.applyTo(existing)` inside its own transaction. The store reads the current user or organisation from the service's own context to choose the draft.
+A draft is one JSON object of case data keys with the saved pages under `savedPageIds`. `patch` receives the keys to set whole and to remove and the pages to record or withdraw; `patch` must be atomic per draft, so two concurrent patches both take effect with no lost update. A store that keeps the document as one value reads it, calls `changes.applyTo(existing)` and writes the result in one transaction that locks the row (`SELECT ... FOR UPDATE`), or writes with a version check and repeats the read, apply and write when another patch got in first; `applyTo` has no side effects, so repeating it is safe. The store reads the current user or organisation from the service's own context to choose the draft.
 
 With a task list event, the runtime:
 

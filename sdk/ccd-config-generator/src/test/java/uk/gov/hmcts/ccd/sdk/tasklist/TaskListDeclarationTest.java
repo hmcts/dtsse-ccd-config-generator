@@ -82,6 +82,24 @@ public class TaskListDeclarationTest {
   }
 
   @Test
+  public void aGroupHeadingIsShownOnlyWhileASectionOfTheGroupHasAStatus() throws Exception {
+    var builder = TaskListFixtures.newBuilder();
+    TaskListFixtures.event(builder).taskList(t -> t.tab("nextSteps")).fields()
+        .section("first", "First", s -> s.group("Group")).page("p1").mandatory(TaskListCase::getCountry)
+        .section("second", "Second", s -> s.group("Group").appliesWhen(data -> false))
+        .page("p2").mandatory(TaskListCase::getYourName);
+
+    var heading = builder.build().getTabs().getFirst().getFields().stream()
+        .filter(field -> field.getId().equals("taskList_makeClaim_group1")).findFirst().orElseThrow();
+
+    var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+    assertThat(heading.getShowCondition()).isEqualTo("firstStatus=\"*\" OR secondStatus=\"*\"");
+    assertThat(ShowConditionEvaluator.evaluate(heading.getShowCondition(), mapper.readTree("{}"))).isFalse();
+    assertThat(ShowConditionEvaluator.evaluate(heading.getShowCondition(),
+        mapper.readTree("{\"secondStatus\":\"AVAILABLE\"}"))).isTrue();
+  }
+
+  @Test
   public void addsToATabTheServiceDeclared() {
     var builder = TaskListFixtures.newBuilder();
     builder.tab("nextSteps", "Next steps").field("country");

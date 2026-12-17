@@ -109,25 +109,43 @@ public final class TaskListSession {
       return caseData;
     }
     JsonNode saved = readTree(savedJson.get());
+    ObjectNode merged = mergeDraft(saved, (ObjectNode) snapshot(caseData), currentPageId, forSubmit);
+    draftAtRead = saved;
+    return toCase(merged);
+  }
+
+  /**
+   * The saved draft put underneath the payload, without the answers of pages that are hidden. A page hidden by an
+   * answer another hidden page owned is hidden as well, so this runs until the hidden pages stop changing.
+   */
+  private ObjectNode mergeDraft(JsonNode saved, ObjectNode snapshot, String currentPageId, boolean forSubmit) {
     ObjectNode draft = answersOf(saved);
     pages.removeAnswers(draft, pages.ownedKeys(currentPageId));
 
-    ObjectNode payload = withoutUnansweredDefaults((ObjectNode) snapshot(caseData), pages.ownedKeys(currentPageId));
+    ObjectNode payload = withoutUnansweredDefaults(snapshot, pages.ownedKeys(currentPageId));
     draft.remove(draft.properties().stream().map(Map.Entry::getKey)
         .filter(key -> !pages.isAnswerKey(key) && payload.has(key)).toList());
     ObjectNode merged = mergeWithDerivedRouting(draft, payload);
-    Set<String> hiddenPages = pages.hiddenPages(withMetadata(merged),
-        currentPageId == null ? Set.of() : Set.of(currentPageId));
-    Set<String> hiddenKeys = forSubmit ? pages.ownedKeysOf(hiddenPages) : pages.answerKeysOf(hiddenPages);
-    if (!hiddenKeys.isEmpty()) {
+    Set<String> except = currentPageId == null ? Set.of() : Set.of(currentPageId);
+    Set<String> hiddenPages = Set.of();
+    for (int pass = 0; pass <= pageCount(); pass++) {
+      Set<String> hidden = pages.hiddenPages(withMetadata(merged), except);
+      if (hidden.equals(hiddenPages)) {
+        break;
+      }
+      hiddenPages = hidden;
+      Set<String> hiddenKeys = forSubmit ? pages.ownedKeysOf(hiddenPages) : pages.answerKeysOf(hiddenPages);
       pages.removeAnswers(draft, hiddenKeys);
       if (forSubmit) {
         pages.removeAnswers(payload, hiddenKeys);
       }
       merged = mergeWithDerivedRouting(draft, payload);
     }
-    draftAtRead = saved;
-    return toCase(merged);
+    return merged;
+  }
+
+  private int pageCount() {
+    return taskList.getSections().stream().mapToInt(section -> section.getPageIds().size()).sum();
   }
 
   /**
@@ -330,7 +348,7 @@ public final class TaskListSession {
     Optional<String> draft = loadDraft();
     Object evaluated = withDerivedRouting(answers);
     JsonNode data = withMetadata(snapshot(evaluated));
-    Set<String> hidden = pages.hiddenPages(data, Set.of());
+    Set<String> hidden = hiddenPagesOf(data);
     if (draft.isEmpty()) {
       return taskList.statuses(evaluated, Set.of(), section -> new TaskList.QuestionProgress(
           shownQuestionPages(section, hidden).size(), 0));
@@ -338,6 +356,24 @@ public final class TaskListSession {
     Set<String> saved = savedPageIds(readTree(draft.get()));
     saved.removeAll(hidden);
     return taskList.statuses(evaluated, saved, hidden, section -> progressOf(section, hidden, saved, data));
+  }
+
+  /**
+   * The pages whose show condition is false once the answers of hidden pages are taken away, so a page that depends
+   * on an answer of a hidden page is hidden too.
+   */
+  private Set<String> hiddenPagesOf(JsonNode data) {
+    ObjectNode remaining = ((ObjectNode) data).deepCopy();
+    Set<String> hidden = Set.of();
+    for (int pass = 0; pass <= pageCount(); pass++) {
+      Set<String> now = pages.hiddenPages(remaining, Set.of());
+      if (now.equals(hidden)) {
+        break;
+      }
+      hidden = now;
+      pages.removeAnswers(remaining, pages.ownedKeysOf(hidden));
+    }
+    return hidden;
   }
 
   private List<String> shownQuestionPages(TaskListSection<Object> section, Set<String> hidden) {
@@ -384,11 +420,12 @@ public final class TaskListSession {
   }
 
   /**
-   * The values of the fields the task list tab shows, for the case as it is viewed.
+   * The values of the fields the task list tab shows, for the case as it is viewed. The draft is merged over the
+   * case as a submission merges it, so the tab and the submit check agree.
    */
   public Map<String, String> viewValues(JsonNode projectedCase) {
     JsonNode answers = loadDraft().map(this::readTree)
-        .map(draft -> (JsonNode) mergeWithDerivedRouting(answersOf(draft), projectedCase.deepCopy()))
+        .map(draft -> (JsonNode) mergeDraft(draft, (ObjectNode) projectedCase.deepCopy(), null, true))
         .orElse(projectedCase);
     return TaskListTab.values(taskList, sectionStatuses(answers));
   }
@@ -507,15 +544,15 @@ public final class TaskListSession {
   }
 
   /**
-   * The part of the value that is more than an empty list, an empty object or what a case with no answers holds, or
-   * null when there is none.
+   * The part of the value that is not what a case with no answers holds, or null when there is none. An empty list
+   * or object the case does not default to is a stored value, not a default.
    */
   private static JsonNode answered(JsonNode value, JsonNode defaultValue) {
     if (value == null || value.isNull() || value.equals(defaultValue)) {
       return null;
     }
     if (value.isArray()) {
-      return value.isEmpty() ? null : value;
+      return value;
     }
     if (value instanceof ObjectNode object) {
       ObjectNode kept = JsonNodeFactory.instance.objectNode();
@@ -525,7 +562,10 @@ public final class TaskListSession {
           kept.set(entry.getKey(), member);
         }
       });
-      return kept.isEmpty() ? null : kept;
+      if (kept.isEmpty()) {
+        return object.isEmpty() ? object : null;
+      }
+      return kept;
     }
     return value;
   }

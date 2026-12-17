@@ -229,7 +229,8 @@ public class CcdCallbackExecutor {
     Event<?, ?, ?> event = findCaseEvent(request);
     MidEvent<?, ?> callback = event.getFields().getPagesToMidEvent().get(page);
 
-    if (callback == null && event.getTaskList() == null) {
+    if (callback == null && (event.getTaskList() == null
+        || !event.getFields().getPagesToMidEvent().containsKey(page))) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Handler not found for "
           + request.getEventId() + " for page " + page);
     }

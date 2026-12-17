@@ -1,6 +1,7 @@
 package uk.gov.hmcts.ccd.sdk.runtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -12,6 +13,7 @@ import java.util.Map;
 import org.junit.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import org.springframework.web.server.ResponseStatusException;
 import uk.gov.hmcts.ccd.sdk.ResolvedConfigRegistry;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.ccd.sdk.tasklist.InMemoryDraftStore;
@@ -129,5 +131,16 @@ public class TaskListCcdMidEventTest {
     validate("contactPage", Map.of("yourEmail", "ada@example.com"));
 
     assertThat(view()).containsEntry("aboutYouStatus", "DONE").containsEntry("checkAndSubmitStatus", "DONE");
+  }
+
+  @Test
+  public void aPageTheEventDoesNotHaveIsNotFoundAndIsNotRecorded() throws Exception {
+    setUp();
+    validate("aboutPage", Map.of("country", "England"));
+
+    assertThatThrownBy(() -> validate("noSuchPage", Map.of("country", "England")))
+        .isInstanceOf(ResponseStatusException.class).hasMessageContaining("Handler not found");
+
+    assertThat(store.draft(CASE, TaskListFixtures.EVENT).path("savedPageIds")).hasSize(1);
   }
 }

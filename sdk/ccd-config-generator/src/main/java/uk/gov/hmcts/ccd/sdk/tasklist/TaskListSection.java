@@ -4,9 +4,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * One row of a task list. Its pages are added as the event's pages are declared, so the section never holds a page
@@ -14,6 +16,7 @@ import java.util.function.Predicate;
  *
  * @param <T> the case data the section's rules are evaluated against
  */
+@Slf4j
 public final class TaskListSection<T> {
 
   private final String id;
@@ -85,11 +88,25 @@ public final class TaskListSection<T> {
    * The pages declared as the section's entry, when it has a rule for them; the first page otherwise.
    */
   public String entryPageFor(T data) {
-    if (entryPage != null) {
-      return entryPage.apply(data);
-    }
+    return entryPageFor(data, Set.of());
+  }
+
+  /**
+   * As {@link #entryPageFor(Object)}. A rule whose result is not a page of the section, null included, is logged
+   * and the section's first page that is not in {@code hiddenPages} is used instead.
+   */
+  public String entryPageFor(T data, Set<String> hiddenPages) {
     if (pageIds.isEmpty()) {
       throw new IllegalStateException("Task list section '%s' has no pages".formatted(id));
+    }
+    if (entryPage != null) {
+      String page = entryPage.apply(data);
+      if (page != null && pageIds.contains(page)) {
+        return page;
+      }
+      log.warn("The entry page rule of task list section '{}' returned '{}', which is not one of its pages", id, page);
+      return pageIds.stream().filter(candidate -> !hiddenPages.contains(candidate)).findFirst()
+          .orElse(pageIds.getFirst());
     }
     return pageIds.getFirst();
   }
@@ -107,7 +124,17 @@ public final class TaskListSection<T> {
    */
   public Set<String> completedByFor(T data, Set<String> hiddenPages) {
     if (completedBy != null) {
-      return completedBy.apply(data);
+      Set<String> declared = Objects.requireNonNullElse(completedBy.apply(data), Set.of());
+      Set<String> inSection = new HashSet<>();
+      declared.forEach(page -> {
+        if (pageIds.contains(page)) {
+          inSection.add(page);
+        } else {
+          log.warn("The completing pages rule of task list section '{}' returned '{}', which is not one of its"
+              + " pages, so it is ignored", id, page);
+        }
+      });
+      return inSection;
     }
     return pageIds.reversed().stream().filter(page -> !hiddenPages.contains(page)).findFirst()
         .map(Set::of).orElse(Set.of());

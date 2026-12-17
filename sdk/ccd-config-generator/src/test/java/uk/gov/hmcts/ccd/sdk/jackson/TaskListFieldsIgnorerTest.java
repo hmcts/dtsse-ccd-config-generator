@@ -2,6 +2,7 @@ package uk.gov.hmcts.ccd.sdk.jackson;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.collect.ImmutableSet;
 import java.util.List;
@@ -70,6 +71,18 @@ public class TaskListFieldsIgnorerTest {
 
     assertThat(plain.getCountry()).isEqualTo("Wales");
     assertThat(built.getName()).isEqualTo("Ada");
+  }
+
+  @Test
+  public void ignoralsAlreadyConfiguredForTheCaseClassAreKept() throws Exception {
+    var mapper = new ObjectMapper();
+    mapper.configOverride(TaskListCase.class).setIgnorals(JsonIgnoreProperties.Value.forIgnoredProperties("legacy"));
+    TaskListFieldsIgnorer.register(mapper, registry());
+
+    var read = mapper.readValue(GENERATED.replace("}", ",\"legacy\":\"x\",\"country\":\"Wales\"}"),
+        TaskListCase.class);
+
+    assertThat(read.getCountry()).isEqualTo("Wales");
   }
 
   @Test

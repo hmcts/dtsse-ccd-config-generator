@@ -113,7 +113,7 @@ public final class TaskList<T> {
         .map(section -> new SectionStatus<>(
             section,
             statusOf(section, applicable, data, savedPageIds, hiddenPages, progress, resolved),
-            section.entryPageFor(data)))
+            section.entryPageFor(data, hiddenPages)))
         .toList();
   }
 

@@ -21,11 +21,18 @@ public final class TaskListFieldsIgnorer {
     for (Map.Entry<Class<?>, Set<String>> entry : registry.taskListFieldIdsByCaseClass().entrySet()) {
       JsonIgnoreProperties.Value ignored = JsonIgnoreProperties.Value.forIgnoredProperties(entry.getValue());
       Class<?> caseClass = entry.getKey();
-      mapper.configOverride(caseClass).setIgnorals(ignored);
+      var override = mapper.configOverride(caseClass);
+      override.setIgnorals(merged(override.getIgnorals(), ignored));
       JsonDeserialize deserialize = caseClass.getAnnotation(JsonDeserialize.class);
       if (deserialize != null && deserialize.builder() != Void.class) {
-        mapper.configOverride(deserialize.builder()).setIgnorals(ignored);
+        var builderOverride = mapper.configOverride(deserialize.builder());
+        builderOverride.setIgnorals(merged(builderOverride.getIgnorals(), ignored));
       }
     }
+  }
+
+  private static JsonIgnoreProperties.Value merged(JsonIgnoreProperties.Value existing,
+                                                   JsonIgnoreProperties.Value generated) {
+    return JsonIgnoreProperties.Value.merge(existing, generated);
   }
 }
