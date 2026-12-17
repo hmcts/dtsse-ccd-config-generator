@@ -10,6 +10,7 @@ import {
   DEFAULT_PLACEHOLDER_TEXT,
   DEFAULT_START_BUTTON_TEXT
 } from './defaults.js';
+import { withSelectedItem } from '../choice-items.js';
 import type {
   CreateCaseCascade,
   CreateCaseContext,
@@ -35,21 +36,6 @@ function cloneCascadeMap(
   );
 }
 
-function withSelection(
-  items: CreateCaseSelectItem[],
-  value: string | undefined
-): CreateCaseSelectItem[] {
-  return items.map((item) => {
-    const selected = value === undefined
-      ? Boolean(item.selected)
-      : item.value === value;
-
-    return selected
-      ? { value: item.value, text: item.text, selected: true }
-      : { value: item.value, text: item.text };
-  });
-}
-
 function withPlaceholder(
   items: CreateCaseSelectItem[],
   placeholderText: string,
@@ -67,7 +53,7 @@ function withPlaceholder(
 
   return [
     placeholder,
-    ...withSelection(items, matched ? value : undefined)
+    ...withSelectedItem(items, matched ? value : undefined)
   ];
 }
 
