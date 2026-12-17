@@ -20,7 +20,7 @@ final class MediaTypeDetection {
    */
   static final int DETECTION_PREFIX_BYTES = 1024;
 
-  private static final String PDF = "application/pdf";
+  private static final String PDF = SupportedMediaTypes.PDF;
 
   private static final Map<String, String> EXTENSIONS = Map.ofEntries(
       Map.entry("pdf", PDF),

@@ -26,7 +26,7 @@ public record CcdDataMigrationTaskOptions(
     int caseDataSyncBatchSize
 ) {
   private static final String TARGET_SCHEMA = "ccd";
-  private static final String FDW_SCHEMA = "fdw_stage";
+  static final String FDW_SCHEMA = "fdw_stage";
   private static final Duration DEFAULT_STATEMENT_TIMEOUT = Duration.ofMinutes(10);
   // Each batch is one source query and one target transaction; larger batches hold both for longer.
   static final int MAX_CASE_DATA_SYNC_BATCH_SIZE = 10_000;
