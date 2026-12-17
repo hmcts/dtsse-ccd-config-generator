@@ -58,4 +58,14 @@ public interface TaskListHooks<T> {
   default boolean submitWithoutDraftAllowed(T caseData) {
     return false;
   }
+
+  /**
+   * As {@link #submitWithoutDraftAllowed(Object)}, told which case and event the submission is for. The SDK calls
+   * this one. An empty draft counts as no draft, so a service that must refuse a stale submit after it emptied the
+   * draft, for example when the user started again, can decide from its own store here, such as allowing it only
+   * when no draft for the case and event has ever existed.
+   */
+  default boolean submitWithoutDraftAllowed(long caseReference, String eventId, T caseData) {
+    return submitWithoutDraftAllowed(caseData);
+  }
 }

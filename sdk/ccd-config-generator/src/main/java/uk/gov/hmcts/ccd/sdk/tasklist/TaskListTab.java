@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 import org.springframework.web.util.HtmlUtils;
 import uk.gov.hmcts.ccd.sdk.api.Event;
 import uk.gov.hmcts.ccd.sdk.api.Tab;
@@ -36,10 +37,25 @@ public final class TaskListTab {
   }
 
   /**
-   * Adds the task list's labels, and the fields their show conditions read, to {@code tab}.
+   * The ID of the placeholder field that marks where an event's task list goes on a tab the service declared.
    */
-  public static <T> void addTo(Tab<?, ?> tab, TaskList<T> taskList, String jurisdictionId, String caseTypeId) {
-    List<TabField> fields = tab.getFields();
+  public static String markerFor(String eventId) {
+    return "[TASK_LIST:" + eventId + "]";
+  }
+
+  public static boolean isMarker(String fieldId) {
+    return fieldId.startsWith("[TASK_LIST:");
+  }
+
+  /**
+   * Adds the task list's labels, and the fields their show conditions read, to {@code tab}, where the service
+   * marked with {@code taskList(eventId)} on the tab, after its own fields otherwise.
+   *
+   * @return the fields added
+   */
+  public static <T> List<TabField> addTo(Tab<?, ?> tab, TaskList<T> taskList, String jurisdictionId,
+                                         String caseTypeId) {
+    List<TabField> fields = new ArrayList<>();
     fields.add(hidden(shownField(taskList)));
     for (TaskListSection<T> section : taskList.getSections()) {
       fields.add(hidden(statusField(section)));
@@ -62,6 +78,16 @@ public final class TaskListTab {
             row(taskList, section, status, jurisdictionId, caseTypeId)));
       }
     }
+    List<TabField> own = tab.getFields();
+    int marker = IntStream.range(0, own.size()).filter(i -> own.get(i).getId().equals(markerFor(taskList.getEventId())))
+        .findFirst().orElse(-1);
+    if (marker >= 0) {
+      own.remove(marker);
+      own.addAll(marker, fields);
+    } else {
+      own.addAll(fields);
+    }
+    return fields;
   }
 
   /**

@@ -170,6 +170,30 @@ public class TaskListDeclarationTest {
   }
 
   @Test
+  public void aMarkerOnATabTheServiceDeclaredPlacesTheTaskListThere() {
+    var builder = TaskListFixtures.newBuilder();
+    builder.tab("nextSteps", "Next steps").field("country").taskList("makeClaim").field("notes");
+    TaskListFixtures.threeSections(builder);
+
+    var ids = builder.build().getTabs().getFirst().getFields().stream().map(TabField::getId).toList();
+
+    assertThat(ids.getFirst()).isEqualTo("country");
+    assertThat(ids.getLast()).isEqualTo("notes");
+    assertThat(ids).contains("makeClaimTaskListShown", "taskList_aboutYou_done").doesNotContain("[TASK_LIST:makeClaim]");
+    assertThat(ids.indexOf("makeClaimTaskListShown")).isEqualTo(1);
+  }
+
+  @Test
+  public void aMarkerForAnEventWithNoTaskListIsRefused() {
+    var builder = TaskListFixtures.newBuilder();
+    builder.tab("nextSteps", "Next steps").taskList("noSuchEvent");
+    TaskListFixtures.threeSections(builder);
+
+    assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("[TASK_LIST:noSuchEvent]");
+  }
+
+  @Test
   public void addsToATabTheServiceDeclared() {
     var builder = TaskListFixtures.newBuilder();
     builder.tab("nextSteps", "Next steps").field("country");

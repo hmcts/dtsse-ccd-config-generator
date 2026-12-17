@@ -136,9 +136,7 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
         shownConditionsOfCreatedTabs.put(created.getTabID(), new ArrayList<>());
         return created;
       });
-      int declared = tab.getFields().size();
-      TaskListTab.addTo(tab, taskList, config.jurId, config.caseType);
-      tab.getFields().subList(declared, tab.getFields().size()).forEach(field -> {
+      TaskListTab.addTo(tab, taskList, config.jurId, config.caseType).forEach(field -> {
         if (field.getId().length() > TaskListTab.MAX_FIELD_ID_LENGTH) {
           throw new IllegalStateException(("Task list field '%s' of event '%s' is longer than the %d characters CCD"
               + " allows a case field ID; shorten the event or section id").formatted(field.getId(), event.getId(),
@@ -151,6 +149,12 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
             .forEach(tab.getReadRoles()::add);
       });
     }
+    config.tabs.forEach(tab -> tab.getFields().stream()
+        .filter(field -> TaskListTab.isMarker(field.getId()))
+        .findFirst().ifPresent(field -> {
+          throw new IllegalStateException(("Tab '%s' places a task list with %s, but no event with that id declares"
+              + " a taskList(...) on that tab").formatted(tab.getTabID(), field.getId()));
+        }));
     // A tab the SDK created holds nothing but task lists, so it is shown only while one is, and its fields are
     // readable only by the roles that can use the events, so CCD drops the tab for everyone else. A tab the service
     // declared stays as it is: the labels' own conditions need a status, which only a shown task list has.

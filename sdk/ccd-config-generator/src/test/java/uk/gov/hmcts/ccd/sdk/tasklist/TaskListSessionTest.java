@@ -1091,4 +1091,31 @@ public class TaskListSessionTest {
 
     assertThat(hidden.viewValues(MAPPER.createObjectNode())).containsEntry("oneEntryPage", "pageB");
   }
+
+  @Test
+  public void theSubmitWithoutDraftHookIsToldWhichCaseAndEvent() {
+    var seen = new java.util.ArrayList<String>();
+    var told = new TaskListHooks<TaskListCase>() {
+      @Override
+      public boolean submitWithoutDraftAllowed(long caseReference, String eventId, TaskListCase caseData) {
+        seen.add(caseReference + "/" + eventId);
+        return false;
+      }
+    };
+    var withHook = runtimeWithHooks(told).open("TL_CASE", TaskListFixtures.EVENT, CASE, "Open").orElseThrow();
+
+    assertThat(withHook.incompleteErrors(new TaskListCase())).isNotEmpty();
+    assertThat(seen).containsExactly(CASE + "/" + TaskListFixtures.EVENT);
+  }
+
+  @Test
+  public void aPageLabelIsExposedOnTheEventsPages() {
+    var labelled = sessionWith(fields -> fields
+        .section("one", "One", s -> { })
+        .page("pageA").pageLabel("About the claim").optional(TaskListCase::getNotes)
+        .page("pageB").optional(TaskListCase::getCountry));
+
+    assertThat(labelled.taskList().getEventPages().pageLabel("pageA")).contains("About the claim");
+    assertThat(labelled.taskList().getEventPages().pageLabel("pageB")).isEmpty();
+  }
 }

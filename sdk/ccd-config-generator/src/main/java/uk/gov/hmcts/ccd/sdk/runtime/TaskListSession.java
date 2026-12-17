@@ -413,7 +413,7 @@ public final class TaskListSession {
    */
   public List<String> incompleteErrors(Object answers) {
     Optional<String> draft = loadDraft();
-    if (draft.isEmpty() && hooks.submitWithoutDraftAllowed(answers)) {
+    if (draft.isEmpty() && hooks.submitWithoutDraftAllowed(caseReference, eventId, answers)) {
       return List.of();
     }
     boolean ready = sectionStatuses(snapshot(answers)).stream()

@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Set;
 import lombok.Builder;
 import lombok.Data;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskListTab;
 
 @Builder
 @Data
@@ -63,6 +64,15 @@ public class Tab<T, R extends HasRole> {
 
     public TabBuilder<T, R> field(String fieldName, String showCondition) {
       fields.add(TabField.builder().id(fieldName).showCondition(showCondition).build());
+      return this;
+    }
+
+    /**
+     * Marks where the task list of the event is drawn on this tab, among the tab's own fields. Without a marker
+     * the task list is added after them.
+     */
+    public TabBuilder<T, R> taskList(String eventId) {
+      fields.add(TabField.builder().id(TaskListTab.markerFor(eventId)).build());
       return this;
     }
 

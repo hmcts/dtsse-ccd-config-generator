@@ -38,6 +38,7 @@ public final class EventPages {
   private final Map<String, List<AnswerField>> pageFields;
   private final Set<String> answerKeys;
   private final Set<String> fieldKeys;
+  private final Map<String, String> pageLabels;
 
   /**
    * A question the user answers on a page.
@@ -66,6 +67,16 @@ public final class EventPages {
   public EventPages(Map<String, Set<String>> ownedKeys, Map<String, String> showConditions,
                     Map<String, List<AnswerField>> members, Map<String, List<AnswerField>> pageFields,
                     Set<String> answerKeys, Set<String> fieldKeys) {
+    this(ownedKeys, showConditions, members, pageFields, answerKeys, fieldKeys, Map.of());
+  }
+
+  /**
+   * As above, with the label each page declares with {@code pageLabel(...)}, by page ID.
+   */
+  public EventPages(Map<String, Set<String>> ownedKeys, Map<String, String> showConditions,
+                    Map<String, List<AnswerField>> members, Map<String, List<AnswerField>> pageFields,
+                    Set<String> answerKeys, Set<String> fieldKeys, Map<String, String> pageLabels) {
+    this.pageLabels = pageLabels;
     this.ownedKeys = ownedKeys;
     this.showConditions = showConditions;
     this.members = members;
@@ -109,7 +120,9 @@ public final class EventPages {
     Map<String, Set<String>> owned = new HashMap<>();
     answerFields.forEach((page, questions) -> questions.forEach(
         question -> owned.computeIfAbsent(page, id -> new HashSet<>()).add(question.id())));
-    return new EventPages(owned, conditions, membersByRoot, answerFields, editableKeys, pagesByKey.keySet());
+    return new EventPages(owned, conditions, membersByRoot, answerFields, editableKeys, pagesByKey.keySet(),
+        fieldCollection == null || fieldCollection.getPageLabels() == null ? Map.of()
+            : Map.copyOf(fieldCollection.getPageLabels()));
   }
 
   @SuppressWarnings({"rawtypes", "unchecked"})
@@ -363,6 +376,13 @@ public final class EventPages {
    */
   public boolean isAnswerKey(String key) {
     return answerKeys.contains(key);
+  }
+
+  /**
+   * The label the page declares with {@code pageLabel(...)}, or empty when it declares none.
+   */
+  public Optional<String> pageLabel(String pageId) {
+    return Optional.ofNullable(pageLabels.get(pageId));
   }
 
   /**
