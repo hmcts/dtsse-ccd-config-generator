@@ -10,8 +10,4 @@ import java.util.Map;
  */
 public record GeneratedSubmission(Map<String, JsonNode> ownFields, TaskListDraftResetter resetter,
                                   TaskListAccess access) {
-
-  public GeneratedSubmission(Map<String, JsonNode> ownFields, TaskListDraftResetter resetter) {
-    this(ownFields, resetter, (caseReference, taskListEventId) -> true);
-  }
 }

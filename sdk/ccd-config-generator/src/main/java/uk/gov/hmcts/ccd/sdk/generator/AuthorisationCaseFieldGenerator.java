@@ -145,6 +145,7 @@ class AuthorisationCaseFieldGenerator<T, S, R extends HasRole> implements Config
       }
     }
 
+    limitStartAgainLink(config, fieldRolePermissions);
     addPermissionsFromFields(fieldRolePermissions, config.getCaseClass());
 
     reportWithheldTabRead(config, readWithheld, fieldRolePermissions);
@@ -207,6 +208,28 @@ class AuthorisationCaseFieldGenerator<T, S, R extends HasRole> implements Config
             .orElse(Set.of()));
         granted.add(Permission.R);
         fieldRolePermissions.put(field, role.getRole(), granted);
+      }
+    }
+  }
+
+  /**
+   * The link to a start again event is on the tab every role of the task list reads, but only the roles of the start
+   * again event can follow it, so only they read the link.
+   */
+  private void limitStartAgainLink(ResolvedCCDConfig<T, S, R> config,
+                                   Table<String, String, Set<Permission>> fieldRolePermissions) {
+    for (Event<T, R, S> event : config.getEvents().values()) {
+      if (event.getTaskList() == null || event.getTaskList().getStartAgain() == null) {
+        continue;
+      }
+      Event<T, R, S> startAgain = config.getEvents().get(TaskListTab.startAgainEventId(event.getTaskList()));
+      Set<String> allowed = startAgain == null ? Set.of()
+          : startAgain.getGrants().keySet().stream().map(R::getRole).collect(Collectors.toSet());
+      String link = TaskListTab.startAgainLinkField(event.getTaskList());
+      for (String role : ImmutableSet.copyOf(fieldRolePermissions.row(link).keySet())) {
+        if (!allowed.contains(role)) {
+          fieldRolePermissions.remove(link, role);
+        }
       }
     }
   }

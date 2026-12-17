@@ -33,8 +33,12 @@ public interface TaskListDraftStore {
    * Empties the draft, by deleting it or leaving it empty. Either way a completing submit made from a stale page
    * finds no progress and is refused, unless the service's {@link TaskListHooks#submitWithoutDraftAllowed} allows it.
    *
-   * <p>The runtime calls it after the event has committed. A failure is logged and does not fail the request, as the
-   * event is saved; a draft left over is harmless because the next completing submit starts a new draft cycle.
+   * <p>The start again event calls it in its submit handler, and a failure fails the event, so the user is not told
+   * their answers were deleted when they were not. A store that is not in the event's transaction does not get the
+   * draft back if something later in the submission rolls back. After a completing submission of the task list
+   * event itself the runtime calls it once the event has committed; a failure there is logged and does not fail the
+   * request, as the event is saved, and a draft left over is harmless because the next completing submit starts a new
+   * draft cycle.
    */
   void reset(long caseReference, String eventId);
 }

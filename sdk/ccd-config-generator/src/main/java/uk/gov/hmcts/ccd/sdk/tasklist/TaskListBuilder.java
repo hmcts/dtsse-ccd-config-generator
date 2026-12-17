@@ -129,8 +129,8 @@ public final class TaskListBuilder {
 
   /**
    * The roles that can submit the start again event. By default it has the grants of the task list event, except for
-   * history-only roles. The build fails when a role named here is not granted on the task list event, or when the
-   * event has no start again.
+   * history-only roles. The build fails when a role named here has no grant that includes C on the task list event,
+   * or is history-only there, or when the event has no start again.
    */
   public TaskListBuilder startAgainRoles(HasRole... roles) {
     if (roles == null || roles.length == 0 || Arrays.stream(roles).anyMatch(role -> role == null)) {

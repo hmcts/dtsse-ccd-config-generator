@@ -156,11 +156,14 @@ public final class GeneratedPages {
         builder.grant((Set<Permission>) Set.copyOf(permissions), role);
       }
     });
-    Set<String> granted = source.getGrants().keySet().stream().map(HasRole::getRole).collect(Collectors.toSet());
+    Set<String> canSubmit = source.getGrants().asMap().entrySet().stream()
+        .filter(entry -> !source.getHistoryOnlyRoles().contains(entry.getKey().getRole())
+            && entry.getValue().contains(Permission.C))
+        .map(entry -> entry.getKey().getRole()).collect(Collectors.toSet());
     for (String role : named) {
-      if (!granted.contains(role)) {
-        throw new IllegalStateException("Event '%s' task list: startAgainRoles names '%s', which is not granted on"
-            .formatted(source.getId(), role) + " the event");
+      if (!canSubmit.contains(role)) {
+        throw new IllegalStateException("Event '%s' task list: startAgainRoles names '%s', which does not have a"
+            .formatted(source.getId(), role) + " grant that includes C on the event, or has it as history-only");
       }
     }
     FieldCollection.FieldCollectionBuilder fields = builder.fields();

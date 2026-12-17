@@ -165,20 +165,46 @@ public class TaskListExtrasTest {
         .hasMessageContaining("summaryUnavailable is set but the event declares no summary page");
   }
 
-  @Test
-  public void startAgainRolesLimitTheGeneratedEventToTheRolesNamed() {
-    var config = declare(t -> t.startAgain("Start again", "Start your claim again", "Warn", "Ask?")
-        .startAgainRoles(UserRole.HMCTS_ADMIN)).build();
-
-    assertThat(config.getEvents().get("makeClaimStartAgain").getGrants().keySet()).containsExactly(UserRole.HMCTS_ADMIN);
+  private static ConfigBuilderImpl<TaskListCase, State, UserRole> declareWithRoles(
+      Consumer<TaskListBuilder> extras, java.util.Set<Permission> cafcass) {
+    var builder = TaskListFixtures.newBuilder();
+    TaskListFixtures.event(builder).grant(cafcass, UserRole.CAFCASS).grantHistoryOnly(UserRole.HMCTS_ADMIN)
+        .taskList(t -> {
+          t.tab("nextSteps").submitSection("checkAndSubmit");
+          extras.accept(t);
+        }).fields()
+        .section("aboutYou", "About you", s -> { })
+        .page("aboutPage").mandatory(TaskListCase::getCountry)
+        .section("checkAndSubmit", "Check and submit", s -> { })
+        .page("sotPage").mandatory(TaskListCase::getStatementOfTruth);
+    return builder;
   }
 
   @Test
-  public void startAgainRolesNotGrantedOnTheTaskListEventAreRefused() {
+  public void startAgainRolesLimitTheGeneratedEventToTheRolesNamed() {
+    var config = declareWithRoles(t -> t.startAgain("Start again", "Start your claim again", "Warn", "Ask?")
+        .startAgainRoles(UserRole.CAFCASS), Permission.CRU).build();
+
+    assertThat(config.getEvents().get("makeClaimStartAgain").getGrants().keySet()).containsExactly(UserRole.CAFCASS);
+  }
+
+  @Test
+  public void startAgainRolesWithoutAGrantOnTheTaskListEventAreRefused() {
     var builder = declare(t -> t.startAgain("Start again", "Start your claim again", "Warn", "Ask?")
         .startAgainRoles(UserRole.CAFCASS));
 
     assertThatThrownBy(builder::build).hasMessageContaining("startAgainRoles names");
+  }
+
+  @Test
+  public void startAgainRolesThatAreHistoryOnlyOrCannotCreateAreRefused() {
+    var historyOnly = declare(t -> t.startAgain("Start again", "Start your claim again", "Warn", "Ask?")
+        .startAgainRoles(UserRole.HMCTS_ADMIN));
+    var readOnly = declareWithRoles(t -> t.startAgain("Start again", "Start your claim again", "Warn", "Ask?")
+        .startAgainRoles(UserRole.CAFCASS), java.util.Set.of(Permission.R));
+
+    assertThatThrownBy(historyOnly::build).hasMessageContaining("startAgainRoles names 'caseworker-publiclaw-courtadmin'");
+    assertThatThrownBy(readOnly::build).hasMessageContaining("startAgainRoles names 'caseworker-publiclaw-cafcass'");
   }
 
   @Test

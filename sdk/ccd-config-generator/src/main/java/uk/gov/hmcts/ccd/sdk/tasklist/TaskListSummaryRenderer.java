@@ -277,7 +277,7 @@ public final class TaskListSummaryRenderer {
       if (AnswerValues.isEmpty(element)) {
         continue;
       }
-      Optional<String> custom = element.isValueNode() ? context.custom(path, element, itemSlot) : Optional.empty();
+      Optional<String> custom = context.custom(path, element, itemSlot);
       String part = custom.isPresent() ? multiline(custom.get())
           : valueHtml(itemSlot, element, members, context, path);
       if (part != null && !part.isBlank()) {

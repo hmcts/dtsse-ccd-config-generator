@@ -95,12 +95,11 @@ class DecentralisedSubmissionHandler implements CaseSubmissionHandler {
           user.toExternalUser());
     }
 
-    TaskListRuntime resetting = taskLists.getIfAvailable();
-    TaskListDraftResetter resetter = resetting != null ? resetting::resetDraft : (reference, taskListEventId) -> {
+    TaskListRuntime runtime = taskLists.getIfAvailable();
+    TaskListDraftResetter resetter = runtime != null ? runtime::resetDraft : (reference, taskListEventId) -> {
       throw new IllegalStateException("The runtime that empties task list drafts is not available");
     };
     Object domainCaseData = mapper.convertValue(data, registry.getRequired(caseType).getCaseClass());
-    TaskListRuntime runtime = taskLists.getIfAvailable();
     Optional<TaskListSession> taskList = runtime == null ? Optional.empty()
         : runtime.open(caseType, eventId, caseRef, storedState.orElse(null));
     boolean completes = false;
@@ -115,8 +114,8 @@ class DecentralisedSubmissionHandler implements CaseSubmissionHandler {
     SubmitResponse<?> response = eventConfig.submit(
         new EventPayload(caseRef, domainCaseData, urlParams, afterCommit, null, state),
         new GeneratedSubmission(ownFields, resetter,
-            (reference, taskListEventId) -> resetting == null
-                || resetting.usesTaskList(caseType, taskListEventId, reference)), null);
+            (reference, taskListEventId) -> runtime == null
+                || runtime.usesTaskList(caseType, taskListEventId, reference)), null);
     if (completes && (response.getErrors() == null || response.getErrors().isEmpty())) {
       // After the commit, so a rollback leaves the draft for the user to submit again. A store that then fails is
       // logged and not rethrown: the event is saved, and a draft left over is harmless as the next completing

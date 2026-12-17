@@ -64,13 +64,10 @@ public class TaskListRuntime {
 
   private Optional<TaskListSession> open(ResolvedCCDConfig<?, ?, ?> config, Event<?, ?, ?> event,
                                          long caseReference, String state) {
-    if (event == null || event.getTaskList() == null) {
+    if (!usesTaskList(config, event, caseReference)) {
       return Optional.empty();
     }
     TaskListHooks<?> eventHooks = hooksFor(config);
-    if (!((TaskListHooks<Object>) eventHooks).usesTaskList(caseReference, event.getId())) {
-      return Optional.empty();
-    }
     TaskListDraftStore store = stores.getIfAvailable();
     if (store == null) {
       throw new IllegalStateException("Event '%s' has a task list, so the service must provide a TaskListDraftStore"
@@ -87,11 +84,13 @@ public class TaskListRuntime {
    * start it again.
    */
   public boolean usesTaskList(String caseType, String taskListEventId, long caseReference) {
-    return registry.find(caseType).map(config -> {
-      Event<?, ?, ?> event = config.getEvents().get(taskListEventId);
-      return event != null && event.getTaskList() != null
-          && ((TaskListHooks<Object>) hooksFor(config)).usesTaskList(caseReference, taskListEventId);
-    }).orElse(false);
+    return registry.find(caseType)
+        .map(config -> usesTaskList(config, config.getEvents().get(taskListEventId), caseReference)).orElse(false);
+  }
+
+  private boolean usesTaskList(ResolvedCCDConfig<?, ?, ?> config, Event<?, ?, ?> event, long caseReference) {
+    return event != null && event.getTaskList() != null
+        && ((TaskListHooks<Object>) hooksFor(config)).usesTaskList(caseReference, event.getId());
   }
 
   /**

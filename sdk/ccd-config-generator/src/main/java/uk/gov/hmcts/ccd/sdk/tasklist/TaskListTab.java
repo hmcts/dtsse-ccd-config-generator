@@ -90,7 +90,7 @@ public final class TaskListTab {
     }
     TaskListBuilder.StartAgain startAgain = taskList.getStartAgain();
     if (startAgain != null) {
-      fields.add(label(labelId(eventName + "_startAgain"), startedField(taskList) + "=\"Yes\"",
+      fields.add(label(startAgainLinkField(taskList), startedField(taskList) + "=\"Yes\"",
           link(eventPath(jurisdictionId, caseTypeId, startAgainEventId(taskList)), startAgain.linkText())));
     }
     TaskListBuilder.CancelLink cancel = taskList.getCancelLink();
@@ -254,6 +254,13 @@ public final class TaskListTab {
   static String pagePath(String jurisdictionId, String caseTypeId, String eventId, String pageExpression) {
     return "/cases/case-details/" + jurisdictionId + "/" + caseTypeId + "/${[CASE_REFERENCE]}/trigger/" + eventId
         + "/" + eventId + pageExpression;
+  }
+
+  /**
+   * The tab field that holds the link to the start again event.
+   */
+  public static String startAgainLinkField(TaskList<?> taskList) {
+    return labelId(camelCase(taskList.getEventId()) + "_startAgain");
   }
 
   private static String labelId(String suffix) {

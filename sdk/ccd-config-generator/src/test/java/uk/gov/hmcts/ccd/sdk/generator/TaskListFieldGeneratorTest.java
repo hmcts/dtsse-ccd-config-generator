@@ -74,6 +74,37 @@ public class TaskListFieldGeneratorTest {
 
   @Test
   @SneakyThrows
+  public void onlyTheRolesOfTheStartAgainEventReadItsLink() {
+    for (boolean named : new boolean[] {false, true}) {
+      var builder = TaskListFixtures.newBuilder();
+      TaskListFixtures.event(builder).grant(uk.gov.hmcts.ccd.sdk.api.Permission.CRU, UserRole.CAFCASS)
+          .grantHistoryOnly(UserRole.HMCTS_ADMIN)
+          .taskList(t -> {
+            t.tab("nextSteps").submitSection("s").startAgain("Start again", "Start again", "Warn", "Ask?");
+            if (named) {
+              t.startAgainRoles(UserRole.CAFCASS);
+            }
+          }).fields()
+          .section("a", "A", s -> { }).page("p").mandatory(TaskListCase::getCountry)
+          .section("s", "S", s -> { }).page("q").mandatory(TaskListCase::getYourName);
+      var out = tmp.newFolder();
+
+      new AuthorisationCaseFieldGenerator<TaskListCase, State, UserRole>().write(out, builder.build());
+
+      var folder = new File(out, "AuthorisationCaseField");
+      var mapper = new ObjectMapper();
+      for (UserRole role : new UserRole[] {UserRole.LOCAL_AUTHORITY, UserRole.CAFCASS, UserRole.HMCTS_ADMIN}) {
+        File file = new File(folder, role.getRole() + ".json");
+        List<Map<String, Object>> rows = file.exists() ? mapper.readValue(file, new TypeReference<>() { }) : List.of();
+        boolean reads = rows.stream().anyMatch(row -> "taskList_makeClaim_startAgain".equals(row.get("CaseFieldID")));
+        boolean expected = role == UserRole.CAFCASS || role == UserRole.LOCAL_AUTHORITY && !named;
+        assertThat(reads).as("named " + named + " role " + role).isEqualTo(expected);
+      }
+    }
+  }
+
+  @Test
+  @SneakyThrows
   public void theSummaryFieldIsReadableByTheRolesOfTheEventWhateverTheGrants() {
     for (boolean explicit : new boolean[] {false, true}) {
       var builder = TaskListFixtures.newBuilder();

@@ -176,6 +176,19 @@ public class TaskListSummaryRendererTest {
   }
 
   @Test
+  public void asksTheFormatterAboutEachObjectItemOfACollectionAndFallsBackWhenItIsEmpty() {
+    section("one", "Section", "page");
+    field("page", "addresses", "Addresses");
+    var addresses = answers.putArray("addresses");
+    addresses.addObject().putObject("value").put("AddressLine1", "1 High Street").put("PostTown", "Leeds");
+    addresses.addObject().putObject("value").put("AddressLine1", "2 Low Road").put("PostTown", "York");
+    formatter = (field, value) -> SummaryValues.isAddress(value) && value.get("PostTown").asText().equals("Leeds")
+        ? Optional.of("Written: " + value.get("AddressLine1").asText()) : Optional.empty();
+
+    assertThat(render()).contains(row("Addresses", "Written: 1 High Street<br>2 Low Road, York"));
+  }
+
+  @Test
   public void showsOneLineForEachItemOfACollection() {
     section("one", "Section", "page");
     field("page", "documents", "Documents");
