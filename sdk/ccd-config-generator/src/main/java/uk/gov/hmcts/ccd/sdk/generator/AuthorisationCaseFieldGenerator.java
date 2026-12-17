@@ -58,24 +58,24 @@ class AuthorisationCaseFieldGenerator<T, S, R extends HasRole> implements Config
     for (Event<T, R, S> event : config.getEvents().values()) {
       List<Field.FieldBuilder> fields = event.getFields().getFields();
       for (Field.FieldBuilder fb : fields) {
+        Field field = fb.build();
+        String id = field.getId();
 
-        for (R role : event.getGrants().keys()) {
+        for (R role : event.getGrants().keySet()) {
           // History-only roles read the event's fields in case history and never write them.
-          boolean historyOnly = event.getHistoryOnlyRoles().contains(role.getRole());
+          boolean historyOnly = event.isHistoryOnly(role);
           Set<Permission> perm = new HashSet<>(historyOnly
               ? Set.of(Permission.R)
-              : fb.build().isImmutable() ? Permission.CR : event.getGrants().get(role));
-          if (!historyOnly && !perm.contains(Permission.D) && fb.build().isMutableList()) {
+              : field.isImmutable() ? Permission.CR : event.getGrants().get(role));
+          if (!historyOnly && !perm.contains(Permission.D) && field.isMutableList()) {
             perm.add(Permission.D);
           }
-
-          String id = fb.build().getId();
 
           // if explicit grants is enabled field permissions will be derived from ccd annotation on case field
           // and not the event permissions
           if (event.isExplicitGrants()) {
             // deal with immutable fields such as labels
-            if (fb.build().isImmutable()) {
+            if (field.isImmutable()) {
               if (fieldRolePermissions.contains(id, role.getRole())) {
                 fieldRolePermissions.get(id, role.getRole()).addAll(perm);
               } else {
