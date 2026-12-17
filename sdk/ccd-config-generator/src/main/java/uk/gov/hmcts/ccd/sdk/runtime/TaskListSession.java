@@ -5,13 +5,16 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
@@ -50,6 +53,8 @@ public final class TaskListSession {
   /**
    * The summary when nothing is answered, so the field always holds something for the label to show.
    */
+  private static final int STACK_FRAMES_LOGGED = 5;
+
   private static final String EMPTY_SUMMARY = "<div></div>";
 
   private final long caseReference;
@@ -514,33 +519,37 @@ public final class TaskListSession {
     if (caseData == null || !hasSummary()) {
       return caseData;
     }
+    String html;
     try {
-      JsonNode tree = mapper.valueToTree(caseData);
-      if (tree instanceof ObjectNode object) {
-        summary(caseData).ifPresent(html -> object.put(summaryField(), html));
-        return object;
-      }
+      html = summary(caseData).orElse(null);
     } catch (RuntimeException e) {
-      log.warn("The summary of the answers of case {} event {} could not be built ({}), so {}", caseReference,
-          eventId, e.getClass().getSimpleName(),
-          taskList.getSummaryUnavailable() == null ? "the page is hidden" : "the unavailable text is shown");
-      return withSummaryField(caseData, Optional.ofNullable(taskList.getSummaryUnavailable()).orElse(""));
+      log.warn("The summary of the answers of case {} event {} could not be built, so {}: {} at {}", caseReference,
+          eventId, taskList.getSummaryUnavailable() == null ? "the page is hidden" : "the unavailable text is shown",
+          e.getClass().getName(), stackTop(e));
+      html = Objects.requireNonNullElse(taskList.getSummaryUnavailable(), "");
     }
-    return caseData;
+    return html == null ? caseData : withSummaryField(caseData, html);
   }
 
   private Object withSummaryField(Object caseData, String html) {
     try {
-      JsonNode tree = mapper.valueToTree(caseData);
-      if (tree instanceof ObjectNode object) {
+      if (mapper.valueToTree(caseData) instanceof ObjectNode object) {
         object.put(summaryField(), html);
         return object;
       }
     } catch (RuntimeException e) {
-      log.warn("The summary field of case {} event {} could not be set ({})", caseReference, eventId,
-          e.getClass().getSimpleName());
+      log.warn("The case data of case {} event {} could not be read to set the summary: {} at {}", caseReference,
+          eventId, e.getClass().getName(), stackTop(e));
     }
     return caseData;
+  }
+
+  /**
+   * The first frames of the stack, which name the failing code without quoting any answer.
+   */
+  private static String stackTop(Throwable e) {
+    return Arrays.stream(e.getStackTrace()).limit(STACK_FRAMES_LOGGED).map(StackTraceElement::toString)
+        .collect(Collectors.joining(" <- "));
   }
 
   /**

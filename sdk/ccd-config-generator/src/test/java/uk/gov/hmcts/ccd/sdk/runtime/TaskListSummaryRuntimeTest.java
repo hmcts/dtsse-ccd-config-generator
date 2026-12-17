@@ -231,10 +231,10 @@ public class TaskListSummaryRuntimeTest {
 
   @Test
   public void aSummaryThatCannotBeBuiltIsEmptyWhenNoUnavailableTextIsDeclared() throws Exception {
-    midEvent("aboutPage", Map.of("country", "England"));
+    String earlier = summaryBuiltOnAnEarlierContinue();
     failFormat = true;
 
-    JsonNode page = midEvent("contactPage", Map.of("yourEmail", "ada@example.com"));
+    JsonNode page = midEvent("contactPage", Map.of("yourEmail", "ada@example.com", SUMMARY, earlier));
 
     assertThat(page.get(SUMMARY).asText()).isEmpty();
   }
@@ -242,12 +242,19 @@ public class TaskListSummaryRuntimeTest {
   @Test
   public void aSummaryThatCannotBeBuiltShowsTheUnavailableTextWhenDeclared() throws Exception {
     declare("<p>Your answers cannot be shown.</p>");
-    midEvent("aboutPage", Map.of("country", "England"));
+    String earlier = summaryBuiltOnAnEarlierContinue();
     failFormat = true;
 
-    JsonNode page = midEvent("contactPage", Map.of("yourEmail", "ada@example.com"));
+    JsonNode page = midEvent("contactPage", Map.of("yourEmail", "ada@example.com", SUMMARY, earlier));
 
     assertThat(page.get(SUMMARY).asText()).isEqualTo("<p>Your answers cannot be shown.</p>");
+  }
+
+  private String summaryBuiltOnAnEarlierContinue() throws Exception {
+    midEvent("aboutPage", Map.of("country", "England"));
+    String summary = midEvent("contactPage", Map.of("yourEmail", "ada@example.com")).get(SUMMARY).asText();
+    assertThat(summary).contains("England");
+    return summary;
   }
 
   @Test
