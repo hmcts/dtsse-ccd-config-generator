@@ -274,7 +274,7 @@ public final class TaskListSummaryRenderer {
     if (elementType == null) {
       return null;
     }
-    Slot itemSlot = new Slot(elementType, false, "", slot.member());
+    Slot itemSlot = new Slot(elementType, slot.money(), "", slot.member());
     List<String> parts = new ArrayList<>();
     for (JsonNode item : items) {
       JsonNode element = wrapped ? item.get("value") : item;

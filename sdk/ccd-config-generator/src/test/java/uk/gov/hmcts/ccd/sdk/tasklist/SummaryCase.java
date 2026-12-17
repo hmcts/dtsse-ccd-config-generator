@@ -28,6 +28,8 @@ public class SummaryCase {
   private DynamicList chosen;
   private List<ListValue<Doc>> documents;
   private List<ListValue<AddressUK>> addresses;
+  @CCD(typeOverride = FieldType.MoneyGBP)
+  private List<String> rents;
   private List<ListValue<Details>> detailsList;
   private Details details;
   private Details secondDetails;

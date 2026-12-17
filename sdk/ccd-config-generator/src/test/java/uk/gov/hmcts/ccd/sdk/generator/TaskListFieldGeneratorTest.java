@@ -7,10 +7,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.File;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lombok.SneakyThrows;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import uk.gov.hmcts.ccd.sdk.api.Permission;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListCase;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListFixtures;
 import uk.gov.hmcts.reform.fpl.enums.State;
@@ -54,7 +56,7 @@ public class TaskListFieldGeneratorTest {
     var builder = TaskListFixtures.newBuilder();
     TaskListFixtures.threeSections(builder);
     builder.event("other").forState(State.Open).name("Other")
-        .grant(uk.gov.hmcts.ccd.sdk.api.Permission.CRU, UserRole.HMCTS_ADMIN)
+        .grant(Permission.CRU, UserRole.HMCTS_ADMIN)
         .fields().page("p").optional(TaskListCase::getNotes);
     var config = builder.build();
 
@@ -76,7 +78,7 @@ public class TaskListFieldGeneratorTest {
   @SneakyThrows
   public void aReadOnlyRoleDoesNotReadTheStartAgainLinkByDefault() {
     var builder = TaskListFixtures.newBuilder();
-    TaskListFixtures.event(builder).grant(java.util.Set.of(uk.gov.hmcts.ccd.sdk.api.Permission.R), UserRole.CAFCASS)
+    TaskListFixtures.event(builder).grant(Set.of(Permission.R), UserRole.CAFCASS)
         .taskList(t -> t.tab("nextSteps").submitSection("s").startAgain("Start again", "Start again", "Warn", "Ask?"))
         .fields()
         .section("a", "A", s -> { }).page("p").mandatory(TaskListCase::getCountry)
@@ -99,7 +101,7 @@ public class TaskListFieldGeneratorTest {
   public void onlyTheRolesOfTheStartAgainEventReadItsLink() {
     for (boolean named : new boolean[] {false, true}) {
       var builder = TaskListFixtures.newBuilder();
-      TaskListFixtures.event(builder).grant(uk.gov.hmcts.ccd.sdk.api.Permission.CRU, UserRole.CAFCASS)
+      TaskListFixtures.event(builder).grant(Permission.CRU, UserRole.CAFCASS)
           .grantHistoryOnly(UserRole.HMCTS_ADMIN)
           .taskList(t -> {
             t.tab("nextSteps").submitSection("s").startAgain("Start again", "Start again", "Warn", "Ask?");

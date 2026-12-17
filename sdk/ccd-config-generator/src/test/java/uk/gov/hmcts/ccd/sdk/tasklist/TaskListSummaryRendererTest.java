@@ -159,6 +159,21 @@ public class TaskListSummaryRendererTest {
   }
 
   @Test
+  public void theItemsOfAMoneyCollectionAreMoney() {
+    section("one", "Section", "page");
+    field("page", "rents", "Rents");
+    answers.putArray("rents").add("125050").add("2000");
+    List<SummaryField> asked = new ArrayList<>();
+    formatter = (field, value) -> {
+      asked.add(field);
+      return Optional.empty();
+    };
+
+    assertThat(render()).contains(row("Rents", "£1,250.50<br>£20.00"));
+    assertThat(asked).filteredOn(SummaryField::item).extracting(SummaryField::money).containsExactly(true, true);
+  }
+
+  @Test
   public void onlyAMoneyMemberIsFlaggedAsMoney() {
     section("one", "Section", "page");
     field("page", "text", "Text");

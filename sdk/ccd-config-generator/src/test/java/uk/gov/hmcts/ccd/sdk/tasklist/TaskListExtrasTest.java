@@ -191,6 +191,19 @@ public class TaskListExtrasTest {
   }
 
   @Test
+  public void startAgainWithNoRoleThatCanStartAgainIsRefused() {
+    var builder = TaskListFixtures.newBuilder();
+    builder.decentralisedEvent(TaskListFixtures.EVENT, event -> uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse
+            .<State>defaultResponse(), event -> event.caseData())
+        .forStates(State.Open).name("Make a claim").grant(Set.of(Permission.R), UserRole.LOCAL_AUTHORITY)
+        .taskList(t -> t.tab("nextSteps").startAgain("Start again", "Start your claim again", "Warn", "Ask?"))
+        .fields()
+        .section("a", "A", s -> { }).page("p").mandatory(TaskListCase::getCountry);
+
+    assertThatThrownBy(builder::build).hasMessageContaining("Event 'makeClaim' task list: startAgain is set but no role");
+  }
+
+  @Test
   public void startAgainRolesWithoutAGrantOnTheTaskListEventAreRefused() {
     var builder = declare(t -> t.startAgain("Start again", "Start your claim again", "Warn", "Ask?")
         .startAgainRoles(UserRole.CAFCASS));

@@ -188,6 +188,10 @@ public final class GeneratedPages {
             .formatted(source.getId(), role) + " grant that includes C on the event, or has it as history-only");
       }
     }
+    if (eligible.isEmpty()) {
+      throw new IllegalStateException("Event '%s' task list: startAgain is set but no role of the event can start"
+          .formatted(source.getId()) + " again; one needs a grant that includes C and must not be history-only");
+    }
     return named.isEmpty() ? eligible : named;
   }
 
