@@ -66,7 +66,7 @@ public class TaskListSessionTest {
     beans.registerSingleton("hooks", hooks);
     runtime = new TaskListRuntime(registry, MAPPER, (ObjectProvider) beans.getBeanProvider(TaskListDraftStore.class),
         (ObjectProvider) beans.getBeanProvider(TaskListHooks.class));
-    session = runtime.open("TL_CASE", TaskListFixtures.EVENT, CASE).orElseThrow();
+    session = runtime.open("TL_CASE", TaskListFixtures.EVENT, CASE, "Open").orElseThrow();
   }
 
   private static TaskListCase data(String country, String name) {
@@ -75,10 +75,16 @@ public class TaskListSessionTest {
 
   private AboutToStartOrSubmitResponse<TaskListCase, State> midEvent(String page, TaskListCase answers,
                                                                    MidEvent<TaskListCase, State> handler) {
+    return midEvent(page, answers, handler, false);
+  }
+
+  private AboutToStartOrSubmitResponse<TaskListCase, State> midEvent(String page, TaskListCase answers,
+                                                                   MidEvent<TaskListCase, State> handler,
+                                                                   boolean ignoreWarning) {
     var details = new CaseDetails<TaskListCase, State>();
     details.setId(CASE);
     details.setData(answers);
-    return session.midEvent(page, details, details, handler);
+    return session.midEvent(page, details, details, handler, ignoreWarning);
   }
 
   private AboutToStartOrSubmitResponse<TaskListCase, State> save(String page, TaskListCase answers) {
@@ -134,7 +140,7 @@ public class TaskListSessionTest {
   }
 
   @Test
-  public void aPageHandlerSeesTheMergedAnswersAndItsDerivedRoutingIsSaved() {
+  public void aPageHandlerSeesTheMergedAnswersAndWhatItSetsOnTheEventIsSaved() {
     save("aboutPage", data("England", null));
     List<String> seen = new java.util.ArrayList<>();
 
@@ -146,7 +152,7 @@ public class TaskListSessionTest {
 
     assertThat(seen).containsExactly("England");
     assertThat(store.draft(CASE, TaskListFixtures.EVENT).get("notes").asText()).isEqualTo("from the handler");
-    assertThat(store.draft(CASE, TaskListFixtures.EVENT).get("derivedFlag").asText()).isEqualTo("for-England");
+    assertThat(store.draft(CASE, TaskListFixtures.EVENT).has("derivedFlag")).isFalse();
   }
 
   @Test
@@ -158,6 +164,35 @@ public class TaskListSessionTest {
     assertThat(response.getErrors()).containsExactly("Not right");
     assertThat(store.draft(CASE, TaskListFixtures.EVENT).get("country").asText()).isEqualTo("England");
     assertThat(savedPages()).isEmpty();
+  }
+
+  private AboutToStartOrSubmitResponse<TaskListCase, State> saveWithWarning(boolean ignoreWarning) {
+    return midEvent("aboutPage", data("England", null), (details, before) ->
+        AboutToStartOrSubmitResponse.<TaskListCase, State>builder().data(details.getData())
+            .warnings(List.of("Are you sure?")).build(), ignoreWarning);
+  }
+
+  @Test
+  public void aPageReturningWarningsIsNotRecordedUntilTheUserAcknowledgesThem() {
+    saveWithWarning(false);
+
+    assertThat(store.draft(CASE, TaskListFixtures.EVENT).get("country").asText()).isEqualTo("England");
+    assertThat(savedPages()).isEmpty();
+  }
+
+  @Test
+  public void aPageReturningWarningsIsRecordedOnceTheyAreAcknowledged() {
+    saveWithWarning(true);
+
+    assertThat(savedPages()).containsExactly("aboutPage");
+  }
+
+  @Test
+  public void aPageReturningNoWarningsIsRecorded() {
+    midEvent("aboutPage", data("England", null), (details, before) ->
+        AboutToStartOrSubmitResponse.<TaskListCase, State>builder().data(details.getData()).build());
+
+    assertThat(savedPages()).containsExactly("aboutPage");
   }
 
   @Test
@@ -246,6 +281,54 @@ public class TaskListSessionTest {
   }
 
   @Test
+  public void aListAnsweredOnAnEarlierPageSurvivesADeepLinkWhoseTypedPayloadDefaultsItToEmpty() {
+    save("aboutPage", TaskListCase.builder().country("England").tags(List.of("a", "b")).build());
+
+    var payload = data(null, "Ada");
+    assertThat(payload.getTags()).isEmpty();
+    var response = save("contactDetails", payload);
+
+    assertThat(response.getData().getTags()).containsExactly("a", "b");
+    assertThat(store.draft(CASE, TaskListFixtures.EVENT).get("tags")).hasSize(2);
+    var submitted = (TaskListCase) session.mergeForSubmit(new TaskListCase());
+    assertThat(submitted.getTags()).containsExactly("a", "b");
+    assertThat(store.draft(CASE, TaskListFixtures.EVENT).get("tags")).hasSize(2);
+  }
+
+  @Test
+  public void theUserEmptyingAListOnItsOwnPageStillClearsIt() {
+    save("aboutPage", TaskListCase.builder().country("England").tags(List.of("a")).build());
+
+    var response = save("aboutPage", data("England", null));
+
+    assertThat(response.getData().getTags()).isEmpty();
+    assertThat(store.draft(CASE, TaskListFixtures.EVENT).has("tags")).isFalse();
+  }
+
+  @Test
+  public void aFirstSaveWithAFullCasePayloadWritesOnlyTheKeysOfTheEvent() {
+    var payload = TaskListCase.builder().country("England").notes("n").derivedFlag("outside the event")
+        .tags(List.of()).build();
+
+    save("aboutPage", payload);
+
+    var keys = new java.util.TreeSet<String>();
+    store.draft(CASE, TaskListFixtures.EVENT).fieldNames().forEachRemaining(keys::add);
+    assertThat(keys).containsExactly("country", "notes", "savedPageIds");
+  }
+
+  @Test
+  public void aSubmissionReadsTheDraftOnce() {
+    save("aboutPage", data("England", null));
+    store.loads = 0;
+
+    var answers = (TaskListCase) session.mergeForSubmit(new TaskListCase());
+    session.incompleteErrors(answers);
+
+    assertThat(store.loads).isEqualTo(1);
+  }
+
+  @Test
   public void aSubmissionWithNoDraftIsNotHeldToTheTaskList() {
     assertThat(session.incompleteErrors(new TaskListCase())).isEmpty();
   }
@@ -287,8 +370,8 @@ public class TaskListSessionTest {
   public void aSessionIsNotOpenedWhenTheServiceSaysNotToUseTheTaskList() {
     hooks.use = false;
 
-    assertThat(runtime.open("TL_CASE", TaskListFixtures.EVENT, CASE)).isEmpty();
-    assertThat(runtime.open("TL_CASE", "unknownEvent", CASE)).isEmpty();
+    assertThat(runtime.open("TL_CASE", TaskListFixtures.EVENT, CASE, "Open")).isEmpty();
+    assertThat(runtime.open("TL_CASE", "unknownEvent", CASE, "Open")).isEmpty();
   }
 
   @Test
@@ -361,5 +444,34 @@ public class TaskListSessionTest {
     assertThat(stored.path("derivedName").asText()).isEqualTo("BOB");
     assertThat(stored.path("contact").has("phone")).isFalse();
     assertThat(stored.path("contact").path("derivedPhone").asText()).isEqualTo("+441");
+  }
+
+  private TaskListCase submittedInState(String state) {
+    var builder = TaskListFixtures.newBuilder();
+    TaskListFixtures.event(builder).taskList(t -> t.tab("nextSteps")).fields()
+        .section("only", "Only", section -> { })
+        .page("first").mandatory(TaskListCase::getCountry)
+        .page("statePage").showCondition("[STATE]=\"Open\"").optional(TaskListCase::getNotes);
+    var registry = new ResolvedConfigRegistry(List.of(builder.build()));
+    var beans = new DefaultListableBeanFactory();
+    beans.registerSingleton("store", store);
+    var stateRuntime = new TaskListRuntime(registry, MAPPER,
+        (ObjectProvider) beans.getBeanProvider(TaskListDraftStore.class),
+        (ObjectProvider) beans.getBeanProvider(TaskListHooks.class));
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"England","notes":"for the open state","savedPageIds":["first","statePage"]}""");
+    var stateSession = stateRuntime.open("TL_CASE", TaskListFixtures.EVENT, CASE, state).orElseThrow();
+    return (TaskListCase) stateSession.mergeForSubmit(new TaskListCase());
+  }
+
+  @Test
+  public void aStateConditionMatchesTheStateOfTheCase() {
+    assertThat(submittedInState("Open").getNotes()).isEqualTo("for the open state");
+    assertThat(submittedInState("Closed").getNotes()).isNull();
+  }
+
+  @Test
+  public void aStateConditionIsTreatedAsMetWhenTheStateIsNotKnown() {
+    assertThat(submittedInState(null).getNotes()).isEqualTo("for the open state");
   }
 }

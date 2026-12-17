@@ -3,11 +3,13 @@ package uk.gov.hmcts.ccd.sdk;
 import static uk.gov.hmcts.ccd.sdk.api.Event.ATTACH_SCANNED_DOCS;
 import static uk.gov.hmcts.ccd.sdk.api.Event.HANDLE_EVIDENCE;
 
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.google.common.base.Strings;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -16,6 +18,7 @@ import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.util.StringUtils;
 import uk.gov.hmcts.ccd.sdk.api.AccessType;
 import uk.gov.hmcts.ccd.sdk.api.AccessType.AccessTypeBuilder;
 import uk.gov.hmcts.ccd.sdk.api.AccessTypeRole;
@@ -44,6 +47,7 @@ import uk.gov.hmcts.ccd.sdk.api.callback.Submit;
 import uk.gov.hmcts.ccd.sdk.api.external.ExternalEventId;
 import uk.gov.hmcts.ccd.sdk.api.external.ExternalEventStates;
 import uk.gov.hmcts.ccd.sdk.api.external.ExternalSubmitHandler;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskListTab;
 
 public class ConfigBuilderImpl<T, S, R extends HasRole> implements DecentralisedConfigBuilder<T, S, R> {
 
@@ -105,16 +109,30 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
    */
   private void addTaskListTabs() {
     var taskListEvents = config.events.values().stream().filter(event -> event.getTaskList() != null).toList();
-    java.util.Set<String> sectionIds = new HashSet<>();
+    Set<String> sectionIds = new HashSet<>();
+    Map<String, String> generatedFields = new HashMap<>();
+    Set<String> caseFields = caseFieldIds();
     for (Event<T, R, S> event : taskListEvents) {
       var taskList = event.getTaskList();
       for (var section : taskList.getSections()) {
         if (!sectionIds.add(section.getId())) {
-          throw new IllegalStateException("Section '%s' of event '%s' is declared by another task list event;"
-              + " section ids name case fields, so must be unique in a case type"
+          throw new IllegalStateException(("Section '%s' of event '%s' is declared by another task list event;"
+              + " section ids name case fields, so must be unique in a case type")
               .formatted(section.getId(), event.getId()));
         }
       }
+      TaskListTab.fieldTypes(taskList).keySet().forEach(field -> {
+        String owner = generatedFields.put(field, event.getId());
+        if (owner != null) {
+          throw new IllegalStateException(("Task list field '%s' of event '%s' is also generated for event '%s';"
+              + " rename a section or event so that the generated field ids differ")
+              .formatted(field, event.getId(), owner));
+        }
+        if (caseFields.contains(field)) {
+          throw new IllegalStateException(("Task list field '%s' of event '%s' clashes with a case field of the"
+              + " same name; rename the section or event").formatted(field, event.getId()));
+        }
+      });
       var tab = config.tabs.stream().filter(candidate -> candidate.getTabID().equals(taskList.getTabId()))
           .findFirst()
           .orElseGet(() -> {
@@ -123,7 +141,27 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
             config.tabs.add(created);
             return created;
           });
-      uk.gov.hmcts.ccd.sdk.tasklist.TaskListTab.addTo(tab, taskList, config.jurId, config.caseType);
+      TaskListTab.addTo(tab, taskList, config.jurId, config.caseType);
+    }
+  }
+
+  private Set<String> caseFieldIds() {
+    Set<String> ids = new HashSet<>();
+    collectFieldIds(config.caseClass, "", ids);
+    config.events.values().forEach(event -> event.getFields().getExplicitFields()
+        .forEach(field -> ids.add(field.build().getId())));
+    return ids;
+  }
+
+  private static void collectFieldIds(Class<?> dataClass, String prefix, Set<String> ids) {
+    for (java.lang.reflect.Field field : FieldUtils.getCaseFields(dataClass)) {
+      var unwrapped = field.getAnnotation(JsonUnwrapped.class);
+      if (unwrapped == null) {
+        ids.add(FieldUtils.getFieldId(field, prefix));
+      } else {
+        collectFieldIds(field.getType(), prefix.isEmpty() ? unwrapped.prefix()
+            : prefix.concat(StringUtils.capitalize(unwrapped.prefix())), ids);
+      }
     }
   }
 

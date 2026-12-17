@@ -312,14 +312,14 @@ configBuilder.decentralisedEvent("makeClaim", this::submit, this::start)
 
 A section is Not available yet until the sections it requires have every question they show answered, Available until a question is answered, In progress until every question is answered and one of its `completedBy` pages has been saved, then Done. The submit section waits for every other section that applies to be Done, and the event cannot be submitted until they are.
 
-The declaration is checked when the definition is generated: sections must be contiguous, and every page belongs to exactly one section; entry and completing pages, and the sections `requires` names, must exist and come from the section or before it; and every page and field show condition must be one the SDK's `ShowConditionEvaluator`, which follows Manage Case's parser, can read.
+The declaration is checked when the definition is generated: sections must be contiguous, and every page belongs to exactly one section; entry and completing pages, and the sections `requires` names, must exist and come from the section or before it; every page and field show condition must be one the SDK's `ShowConditionEvaluator`, which follows Manage Case's parser, can read; the event must be decentralised; and no page may use a mid-event callback URL, which bypasses the SDK so the page could never save progress. A condition on case metadata such as `[STATE]` is evaluated against the case's state, reference, case type and jurisdiction; a condition on metadata the runtime does not hold, such as a date, is treated as true.
 
 ### Generated definition
 
 For each task list event the generator adds, on the tab named in `taskList(...)` (created when the service has not declared it):
 
 - a label for each status of each section, shown by a show condition on the section's status field, so Manage Case can translate the fixed text. The link is `/cases/case-details/<jurisdiction>/<caseType>/${[CASE_REFERENCE]}/trigger/<event>/<event>${<section>EntryPage}`;
-- hidden case fields `<section>Status`, `<section>EntryPage` and `<event>TaskListShown`. A section ID such as `about-you` is written `aboutYou`. Section IDs name case fields, so they are unique across a case type's task list events.
+- hidden case fields `<section>Status`, `<section>EntryPage` and `<event>TaskListShown`. A section ID such as `about-you` is written `aboutYou`. Section IDs name case fields, so the generated IDs must be unique across a case type's task list events, after camel-casing, and must not clash with a case field.
 
 Every page of the event gets a mid-event callback, served by the SDK, that saves progress.
 

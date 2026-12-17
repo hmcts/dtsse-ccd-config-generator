@@ -198,9 +198,23 @@ public class ShowConditionEvaluatorTest {
 
   @Test
   public void shouldAcceptMetadataReferencesAndUnquotedValues() {
-    assertThat(evaluate("[STATE]=\"CASE_ISSUED\"")).isFalse();
     assertThat(evaluate("country=Wales")).isTrue();
     assertThat(evaluate("count=5")).isTrue();
+  }
+
+  @Test
+  public void shouldReadMetadataFromTheDataUnderItsKey() {
+    JsonNode data = read("{\"[STATE]\":\"CASE_ISSUED\"}");
+
+    assertThat(ShowConditionEvaluator.evaluate("[STATE]=\"CASE_ISSUED\"", data)).isTrue();
+    assertThat(ShowConditionEvaluator.evaluate("[STATE]=\"OTHER\"", data)).isFalse();
+    assertThat(ShowConditionEvaluator.evaluate("[STATE]!=\"OTHER\"", data)).isTrue();
+  }
+
+  @Test
+  public void shouldTreatMetadataTheCallerDoesNotHoldAsTrue() {
+    assertThat(evaluate("[STATE]=\"CASE_ISSUED\"")).isTrue();
+    assertThat(evaluate("[CREATED_DATE]=\"x\" AND country=\"England\"")).isFalse();
   }
 
   @Test

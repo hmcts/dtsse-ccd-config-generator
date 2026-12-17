@@ -1,5 +1,6 @@
 package uk.gov.hmcts.ccd.sdk.tasklist;
 
+import com.google.common.base.Suppliers;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,7 +32,7 @@ public final class TaskList<T> {
     this.submitSectionId = config.getSubmitSectionId();
     this.incompleteMessage = config.getIncompleteMessage();
     this.sections = List.copyOf(sections);
-    this.eventPages = eventPages;
+    this.eventPages = Suppliers.memoize(eventPages::get);
   }
 
   public String getEventId() {

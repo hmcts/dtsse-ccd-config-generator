@@ -26,6 +26,10 @@ import lombok.extern.slf4j.Slf4j;
  *   <li>{@code CONTAINS} searches a list field's comma-joined values with the expected value as a regex.</li>
  * </ul>
  *
+ * <p>A metadata reference such as {@code [STATE]} is read from the data under that key, where the caller puts the
+ * value Manage Case holds. When the caller has no value for it, the condition cannot be decided, so it is treated as
+ * true, and the field or page it guards stays visible rather than being hidden on a guess.
+ *
  * <p>The one deliberate difference is for a service's own yes/no enum, which may be saved as {@code YES} and
  * {@code NO} where Manage Case holds {@code Yes} and {@code No}. A field value of exactly {@code YES} or {@code NO} is
  * therefore compared as {@code Yes} or {@code No} when the expected value is exactly {@code Yes} or {@code No}.
@@ -120,7 +124,14 @@ public final class ShowConditionEvaluator {
     return accumulator;
   }
 
+  private static boolean isMetadata(String field) {
+    return field.startsWith("[");
+  }
+
   private static boolean evaluateComparison(Comparison comparison, JsonNode data) {
+    if (isMetadata(comparison.field()) && (data == null || !data.has(comparison.field()))) {
+      return true;
+    }
     List<String> path = Arrays.asList(comparison.field().split("\\."));
     JsonNode current = find(data, path.getFirst(), path.subList(1, path.size()));
     if (CONTAINS.equals(comparison.operator())) {

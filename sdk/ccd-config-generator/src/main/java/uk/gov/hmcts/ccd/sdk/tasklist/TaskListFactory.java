@@ -73,6 +73,10 @@ public final class TaskListFactory {
             + " event must be declared after a section(...)");
       }
     }
+    for (String page : fields.getPagesToMidEventUrl().keySet()) {
+      throw new IllegalStateException(problem + "page '" + page + "' has a mid-event callback URL, which bypasses"
+          + " the SDK so the page could never save progress; use a mid-event handler instead");
+    }
     for (String page : fields.getPagesToMidEvent().keySet()) {
       if (!sectionOfPage.containsKey(page)) {
         throw new IllegalStateException(problem + "page '" + page + "' is not in any section");

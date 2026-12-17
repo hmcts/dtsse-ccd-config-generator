@@ -224,6 +224,86 @@ public class TaskListDeclarationTest {
         .section("aboutYou", "About", s -> { }).page("p9").mandatory(TaskListCase::getNotes);
 
     assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("section ids name case fields");
+        .hasMessageContaining("Section 'aboutYou' of event 'other' is declared by another task list event");
+  }
+
+  @Test
+  public void refusesGeneratedFieldIdsThatClashAfterCamelCasing() {
+    var builder = TaskListFixtures.newBuilder();
+    TaskListFixtures.event(builder).taskList(t -> t.tab("nextSteps")).fields()
+        .section("about-you", "About", s -> { }).page("p1").mandatory(TaskListCase::getCountry);
+    builder.decentralisedEvent("other", event -> null, event -> event.caseData())
+        .forStates(State.Open).name("Other").grant(uk.gov.hmcts.ccd.sdk.api.Permission.CRU, UserRole.LOCAL_AUTHORITY)
+        .taskList(t -> t.tab("nextSteps")).fields()
+        .section("aboutYou", "About", s -> { }).page("p2").mandatory(TaskListCase::getNotes);
+
+    assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("Task list field 'aboutYouStatus'");
+  }
+
+  @Test
+  public void refusesGeneratedFieldIdsThatClashWithACaseField() {
+    var builder = TaskListFixtures.newBuilder();
+    builder.decentralisedEvent("other", event -> null, event -> event.caseData())
+        .forStates(State.Open).name("Other").grant(uk.gov.hmcts.ccd.sdk.api.Permission.CRU, UserRole.LOCAL_AUTHORITY)
+        .taskList(t -> t.tab("nextSteps")).fields()
+        .section("derived", "Derived", s -> { }).page("p2").mandatory(TaskListCase::getNotes)
+        .label("derivedStatus", "A field of the service's own");
+
+    assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("Task list field 'derivedStatus'")
+        .hasMessageContaining("clashes with a case field");
+  }
+
+  @Test
+  public void refusesAMidEventCallbackUrlOnAPageOfATaskListEvent() {
+    var builder = TaskListFixtures.newBuilder();
+    TaskListFixtures.event(builder).taskList(t -> t.tab("nextSteps")).fields()
+        .section("a", "A", s -> { })
+        .page("p1", "/service/mid-event").mandatory(TaskListCase::getCountry);
+
+    assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("page 'p1' has a mid-event callback URL");
+  }
+
+  @Test
+  public void refusesATaskListOnAnEventThatIsNotDecentralised() {
+    var builder = TaskListFixtures.newBuilder();
+    builder.event("classic").forStates(State.Open).name("Classic")
+        .grant(uk.gov.hmcts.ccd.sdk.api.Permission.CRU, UserRole.LOCAL_AUTHORITY)
+        .taskList(t -> t.tab("nextSteps")).fields()
+        .section("a", "A", s -> { }).page("p1").mandatory(TaskListCase::getCountry);
+
+    assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("Event 'classic' declares a taskList(...) but is not a decentralised event");
+  }
+
+  @Test
+  public void aTaskListEventWithoutAStartHandlerGetsOneThatReturnsTheCase() {
+    var builder = TaskListFixtures.newBuilder();
+    TaskListFixtures.threeSections(builder);
+
+    assertThat(builder.build().getEvents().get(TaskListFixtures.EVENT).hasStartHandler()).isTrue();
+  }
+
+  @Test
+  public void anExplicitStartHandlerIsKeptWhetherDeclaredBeforeOrAfterTheTaskList() {
+    var before = new TaskListCase();
+    var after = new TaskListCase();
+    var builder = TaskListFixtures.newBuilder();
+    builder.decentralisedEvent("declaredFirst", event -> null, event -> before)
+        .forStates(State.Open).name("First").grant(uk.gov.hmcts.ccd.sdk.api.Permission.CRU, UserRole.LOCAL_AUTHORITY)
+        .taskList(t -> t.tab("tabOne")).fields()
+        .section("one", "One", s -> { }).page("p1").mandatory(TaskListCase::getCountry);
+    builder.decentralisedEvent("declaredLater", event -> null)
+        .forStates(State.Open).name("Later").grant(uk.gov.hmcts.ccd.sdk.api.Permission.CRU, UserRole.LOCAL_AUTHORITY)
+        .taskList(t -> t.tab("tabTwo"))
+        .startHandler(event -> after).fields()
+        .section("two", "Two", s -> { }).page("p2").mandatory(TaskListCase::getNotes);
+
+    var events = builder.build().getEvents();
+
+    assertThat(events.get("declaredFirst").getStartHandler().start(null)).isSameAs(before);
+    assertThat(events.get("declaredLater").getStartHandler().start(null)).isSameAs(after);
   }
 }

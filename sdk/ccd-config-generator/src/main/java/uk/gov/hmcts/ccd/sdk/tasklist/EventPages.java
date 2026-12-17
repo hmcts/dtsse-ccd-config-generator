@@ -38,6 +38,8 @@ public final class EventPages {
   private final Map<String, List<AnswerField>> members;
   private final Set<String> keysUsedInConditions;
   private final Map<String, List<AnswerField>> pageFields;
+  private final Set<String> answerKeys;
+  private final Set<String> fieldKeys;
 
   /**
    * A question the user answers on a page.
@@ -70,11 +72,33 @@ public final class EventPages {
    */
   public EventPages(Map<String, Set<String>> ownedKeys, Map<String, String> showConditions,
                     Map<String, List<AnswerField>> members, Map<String, List<AnswerField>> pageFields) {
+    this(ownedKeys, showConditions, members, pageFields, ownedAndAskedKeys(ownedKeys, pageFields), null);
+  }
+
+  /**
+   * The pages of an event.
+   *
+   * @param answerKeys every key the user can answer on any page, including one shown on several pages
+   * @param fieldKeys every key on any page, answerable or not, or null for the answerable ones
+   */
+  public EventPages(Map<String, Set<String>> ownedKeys, Map<String, String> showConditions,
+                    Map<String, List<AnswerField>> members, Map<String, List<AnswerField>> pageFields,
+                    Set<String> answerKeys, Set<String> fieldKeys) {
     this.ownedKeys = ownedKeys;
     this.showConditions = showConditions;
     this.members = members;
     this.pageFields = pageFields;
     this.keysUsedInConditions = keysUsedIn(showConditions);
+    this.answerKeys = answerKeys;
+    this.fieldKeys = fieldKeys == null ? answerKeys : fieldKeys;
+  }
+
+  private static Set<String> ownedAndAskedKeys(Map<String, Set<String>> ownedKeys,
+                                               Map<String, List<AnswerField>> pageFields) {
+    Set<String> keys = new HashSet<>();
+    ownedKeys.values().forEach(keys::addAll);
+    pageFields.values().forEach(fields -> fields.forEach(field -> keys.add(field.id())));
+    return keys;
   }
 
   /**
@@ -113,7 +137,7 @@ public final class EventPages {
         owned.computeIfAbsent(pages.iterator().next(), page -> new HashSet<>()).add(key);
       }
     });
-    return new EventPages(owned, conditions, membersByRoot, answerFields);
+    return new EventPages(owned, conditions, membersByRoot, answerFields, editableKeys, pagesByKey.keySet());
   }
 
   @SuppressWarnings({"rawtypes", "unchecked"})
@@ -349,6 +373,21 @@ public final class EventPages {
           .anyMatch(entry -> hasValue(entry.getValue()));
     }
     return true;
+  }
+
+  /**
+   * Whether the key is on a page of the event, whether or not the user can answer it there.
+   */
+  public boolean isEventKey(String key) {
+    return fieldKeys.contains(key);
+  }
+
+  /**
+   * Whether the user can answer the key on a page of the event, which is not so of a key that is only displayed or
+   * worked out.
+   */
+  public boolean isAnswerKey(String key) {
+    return answerKeys.contains(key);
   }
 
   public Set<String> ownedKeys(String pageId) {

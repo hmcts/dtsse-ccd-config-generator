@@ -117,7 +117,8 @@ public class CcdCallbackExecutor {
     }
     TaskListRuntime runtime = taskLists.getIfAvailable();
     return runtime == null ? Optional.empty()
-        : runtime.open(request.getCaseDetails().getCaseTypeId(), request.getEventId(), caseReference);
+        : runtime.open(request.getCaseDetails().getCaseTypeId(), request.getEventId(), caseReference,
+            request.getCaseDetails().getState());
   }
 
   /** The case's state as CCD sent it, null when the event is creating the case. */
@@ -215,7 +216,16 @@ public class CcdCallbackExecutor {
   }
 
   @SneakyThrows
+  public AboutToStartOrSubmitResponse midEvent(JsonNode body, String page) {
+    return midEvent(mapper.treeToValue(body, CallbackRequest.class), page, body.path("ignore_warning").asBoolean());
+  }
+
   public AboutToStartOrSubmitResponse midEvent(CallbackRequest request, String page) {
+    return midEvent(request, page, false);
+  }
+
+  @SneakyThrows
+  private AboutToStartOrSubmitResponse midEvent(CallbackRequest request, String page, boolean ignoreWarning) {
     log.info("Mid event callback: {} for page {}", request.getEventId(), page);
     Event<?, ?, ?> event = findCaseEvent(request);
     MidEvent<?, ?> callback = event.getFields().getPagesToMidEvent().get(page);
@@ -229,9 +239,13 @@ public class CcdCallbackExecutor {
         request.getCaseDetails().getCaseTypeId());
     var session = taskList(request);
     if (session.isPresent()) {
-      return session.get().midEvent(page, details, detailsBefore, callback);
+      return session.get().midEvent(page, details, detailsBefore, callback, ignoreWarning);
     }
-    return callback.handle(details, detailsBefore);
+    if (callback == null) {
+      // A task list page with no handler of its own, outside a task list session, has nothing to do.
+      return AboutToStartOrSubmitResponse.builder().data(details.getData()).build();
+    }
+    return callback.handle(details, detailsBefore, ignoreWarning);
   }
 
   private <T> T findCallback(CallbackRequest request, TypedPropertyGetter<Event<?, ?, ?>, T> getter) {

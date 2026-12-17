@@ -44,6 +44,7 @@ public final class TaskListFixtures {
         .page("aboutPage")
         .mandatory(TaskListCase::getCountry)
         .optional(TaskListCase::getClaimsRent)
+        .optional(TaskListCase::getTags)
         .page("defendantPage")
         .complex(TaskListCase::getDefendant)
           .mandatory(TaskListCase.Person::getFirstName)

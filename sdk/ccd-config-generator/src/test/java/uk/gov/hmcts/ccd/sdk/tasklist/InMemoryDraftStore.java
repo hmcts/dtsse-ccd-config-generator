@@ -14,9 +14,11 @@ public class InMemoryDraftStore implements TaskListDraftStore {
 
   private final Map<String, String> drafts = new HashMap<>();
   public int patches;
+  public int loads;
 
   @Override
   public Optional<String> load(long caseReference, String eventId) {
+    loads++;
     return Optional.ofNullable(drafts.get(caseReference + "/" + eventId));
   }
 

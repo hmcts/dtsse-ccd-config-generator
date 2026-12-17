@@ -3,6 +3,7 @@ package uk.gov.hmcts.ccd.sdk.runtime;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -52,10 +53,13 @@ public final class TaskListSession {
   private final Class<?> caseClass;
   private final ObjectMapper mapper;
   private final ObjectMapper snapshotMapper;
+  private final Map<String, String> metadata;
   private JsonNode draftAtRead;
+  private Optional<String> loadedDraft;
+  private JsonNode defaults;
 
   TaskListSession(long caseReference, String eventId, TaskList<?> taskList, TaskListHooks<?> hooks,
-                  TaskListDraftStore store, Class<?> caseClass, ObjectMapper mapper) {
+                  TaskListDraftStore store, Class<?> caseClass, ObjectMapper mapper, Map<String, String> metadata) {
     this.caseReference = caseReference;
     this.eventId = eventId;
     this.taskList = (TaskList<Object>) taskList;
@@ -64,6 +68,7 @@ public final class TaskListSession {
     this.store = store;
     this.caseClass = caseClass;
     this.mapper = mapper;
+    this.metadata = metadata;
     this.snapshotMapper = mapper.copy().setSerializationInclusion(com.fasterxml.jackson.annotation.JsonInclude.Include
         .NON_NULL);
   }
@@ -74,7 +79,9 @@ public final class TaskListSession {
 
   /**
    * The case data with the saved draft underneath it, where the payload has no value of its own. Values in the
-   * payload always win. Without a draft the payload is returned as it is.
+   * payload win, except that outside the current page's own answers an empty list, an empty object and a value the
+   * case data type defaults to are not values of the payload's own: the payload is built from the typed case, which
+   * fills them in for whatever it was not sent. Without a draft the payload is returned as it is.
    *
    * @param currentPageId the page being continued, or null
    */
@@ -92,7 +99,8 @@ public final class TaskListSession {
 
   private Object merge(Object caseData, String currentPageId, boolean forSubmit) {
     draftAtRead = null;
-    Optional<String> savedJson = store.load(caseReference, eventId);
+    loadedDraft = null;
+    Optional<String> savedJson = loadDraft();
     if (savedJson.isEmpty()) {
       return caseData;
     }
@@ -100,9 +108,10 @@ public final class TaskListSession {
     ObjectNode draft = answersOf(saved);
     pages.removeAnswers(draft, pages.ownedKeys(currentPageId));
 
-    ObjectNode payload = (ObjectNode) snapshot(caseData);
+    ObjectNode payload = withoutUnansweredDefaults((ObjectNode) snapshot(caseData), pages.ownedKeys(currentPageId));
     ObjectNode merged = mergeWithDerivedRouting(draft, payload);
-    Set<String> hiddenPages = pages.hiddenPages(merged, currentPageId == null ? Set.of() : Set.of(currentPageId));
+    Set<String> hiddenPages = pages.hiddenPages(withMetadata(merged),
+        currentPageId == null ? Set.of() : Set.of(currentPageId));
     Set<String> hiddenKeys = forSubmit ? pages.ownedKeysOf(hiddenPages) : pages.answerKeysOf(hiddenPages);
     if (!hiddenKeys.isEmpty()) {
       pages.removeAnswers(draft, hiddenKeys);
@@ -118,14 +127,15 @@ public final class TaskListSession {
 
    */
   public AboutToStartOrSubmitResponse midEvent(String pageId, CaseDetails details, CaseDetails detailsBefore,
-                                               MidEvent handler) {
+                                               MidEvent handler, boolean ignoreWarning) {
     details.setData(mergeSavedAnswers(details.getData(), pageId));
     JsonNode answersBeforeCallback = snapshot(details.getData());
 
-    AboutToStartOrSubmitResponse response = handler == null ? null : handler.handle(details, detailsBefore);
+    AboutToStartOrSubmitResponse response = handler == null ? null
+        : handler.handle(details, detailsBefore, ignoreWarning);
     Object data = response != null && response.getData() != null ? response.getData() : details.getData();
 
-    saveAnswers(pageId, isAccepted(response), data, answersBeforeCallback);
+    saveAnswers(pageId, isAccepted(response, ignoreWarning), data, answersBeforeCallback);
 
     if (response == null) {
       return AboutToStartOrSubmitResponse.builder().data(data).build();
@@ -137,13 +147,15 @@ public final class TaskListSession {
   }
 
   /**
-   * Manage Case refuses to move on when a response has errors or an error message override. Warnings can be
-   * dismissed by the user, so they do not reject the page.
+   * Manage Case refuses to move on when a response has errors or an error message override. It also holds the user
+   * on the page while there are warnings, until they acknowledge them and the request comes back with
+   * {@code ignore_warning}; only then is the page accepted.
    */
-  private static boolean isAccepted(AboutToStartOrSubmitResponse response) {
+  private static boolean isAccepted(AboutToStartOrSubmitResponse response, boolean ignoreWarning) {
     return response == null
         || (response.getErrors() == null || response.getErrors().isEmpty())
-        && (response.getErrorMessageOverride() == null || response.getErrorMessageOverride().isBlank());
+        && (response.getErrorMessageOverride() == null || response.getErrorMessageOverride().isBlank())
+        && (ignoreWarning || response.getWarnings() == null || response.getWarnings().isEmpty());
   }
 
   /**
@@ -157,8 +169,11 @@ public final class TaskListSession {
    * is no longer recorded as saved. When the page changes the value of one of its keys, its own section is no
    * longer confirmed unless the page completes it. No other section is touched.
    *
-   * <p>Only the keys whose values differ from the draft as it was read, and the keys the page owns, are written,
-   * so a value merged in from the draft and left alone cannot overwrite what a colleague saved since.
+   * <p>Only keys of the event's pages are written: the keys the page owns, and the other answers that differ from
+   * the draft as it was read, so a value merged in from the draft and left alone cannot overwrite what a colleague
+   * saved since. A key the page does not own is never written as an empty list, an empty object or the type's
+   * default, and a key the user cannot answer only when a callback changed it. Case fields outside the event never
+   * enter the draft.
    */
   void saveAnswers(String pageId, boolean pageAccepted, Object caseData, JsonNode before) {
     JsonNode after = snapshot(caseData);
@@ -171,7 +186,7 @@ public final class TaskListSession {
       }
       Set<String> seeded = legacyPagesWithAnswers(saved, caseData);
       seeded.removeAll(unsaved);
-      patch(after, Set.of(), Set.of(), seeded, unsaved);
+      patch(after, before, pages.ownedKeys(pageId), Set.of(), Set.of(), seeded, unsaved);
       return;
     }
 
@@ -185,6 +200,7 @@ public final class TaskListSession {
         }
       });
     }
+    clearedByCallback.removeIf(key -> !pages.isEventKey(key));
     Set<String> removed = new HashSet<>(clearedByCallback);
     ownedKeys.stream().filter(key -> AnswerValues.isEmpty(after.get(key))).forEach(removed::add);
     Set<String> replaced = new HashSet<>(ownedKeys);
@@ -200,23 +216,35 @@ public final class TaskListSession {
     if (pageId != null) {
       savedPages.add(pageId);
     }
-    patch(after, replaced, removed, savedPages, unsaved);
+    patch(after, before, ownedKeys, replaced, removed, savedPages, unsaved);
   }
 
-  private void patch(JsonNode after, Set<String> alwaysWritten, Set<String> removed, Set<String> savedPages,
-                     Set<String> unsavedPages) {
+  private void patch(JsonNode after, JsonNode before, Set<String> ownedKeys, Set<String> alwaysWritten,
+                     Set<String> removed, Set<String> savedPages, Set<String> unsavedPages) {
     Map<String, JsonNode> values = new HashMap<>();
     after.properties().forEach(entry -> {
       String key = entry.getKey();
-      if (!removed.contains(key)
-          && (alwaysWritten.contains(key) || draftAtRead == null || !entry.getValue().equals(draftAtRead.get(key)))) {
-        values.put(key, entry.getValue());
+      JsonNode value = entry.getValue();
+      if (removed.contains(key) || !pages.isEventKey(key)) {
+        return;
+      }
+      boolean written = alwaysWritten.contains(key)
+          || (ownedKeys.contains(key) || !isUnansweredDefault(key, value))
+          && (draftAtRead == null || !value.equals(draftAtRead.get(key)))
+          && (pages.isAnswerKey(key) || before == null || !value.equals(before.get(key)));
+      if (written) {
+        values.put(key, value);
       }
     });
     TaskListDraftChanges changes = new TaskListDraftChanges(values, removed, savedPages, unsavedPages);
     if (!changes.isEmpty()) {
+      forgetLoadedDraft();
       store.patch(caseReference, eventId, changes);
     }
+  }
+
+  private void forgetLoadedDraft() {
+    loadedDraft = null;
   }
 
   /**
@@ -326,9 +354,10 @@ public final class TaskListSession {
     taskList.getSections().forEach(section -> section.getPageIds().stream()
         .filter(page -> pages.ownedKeys(page).stream().anyMatch(key -> EventPages.hasValue(answers.get(key))))
         .forEach(found::add));
-    Set<String> hidden = pages.hiddenPages(answers, Set.of());
+    JsonNode evaluated = withMetadata(answers);
+    Set<String> hidden = pages.hiddenPages(evaluated, Set.of());
     taskList.getSections().forEach(section -> {
-      TaskList.QuestionProgress progress = progressOf(section, hidden, found, answers);
+      TaskList.QuestionProgress progress = progressOf(section, hidden, found, evaluated);
       if (progress.answered() > 0 && progress.allAnswered()) {
         found.addAll(section.completedByFor(caseData));
       }
@@ -342,9 +371,9 @@ public final class TaskListSession {
    * worked out again from the answers. Without a draft nothing is answered.
    */
   public List<SectionStatus<Object>> sectionStatuses(JsonNode answers) {
-    Optional<String> draft = store.load(caseReference, eventId);
+    Optional<String> draft = loadDraft();
     Object evaluated = withDerivedRouting(answers);
-    JsonNode data = snapshot(evaluated);
+    JsonNode data = withMetadata(snapshot(evaluated));
     Set<String> hidden = pages.hiddenPages(data, Set.of());
     if (draft.isEmpty()) {
       return taskList.statuses(evaluated, Set.of(), section -> new TaskList.QuestionProgress(
@@ -378,7 +407,7 @@ public final class TaskListSession {
    * none. Nor is a draft with answers but no saved pages.
    */
   public List<String> incompleteErrors(Object answers) {
-    Optional<String> draft = store.load(caseReference, eventId);
+    Optional<String> draft = loadDraft();
     if (draft.isEmpty() || isLegacyDraft(readTree(draft.get()))) {
       return List.of();
     }
@@ -398,6 +427,7 @@ public final class TaskListSession {
   }
 
   public void discardDraft() {
+    forgetLoadedDraft();
     store.reset(caseReference, eventId);
   }
 
@@ -408,7 +438,7 @@ public final class TaskListSession {
    */
   public Map<String, String> viewValues(JsonNode projectedCase) {
     ObjectNode answers = projectedCase.deepCopy();
-    store.load(caseReference, eventId).map(this::readTree).ifPresent(draft -> {
+    loadDraft().map(this::readTree).ifPresent(draft -> {
       Set<String> allPages = new LinkedHashSet<>();
       taskList.getSections().forEach(section -> allPages.addAll(section.getPageIds()));
       pages.ownedKeysOf(allPages).forEach(key -> {
@@ -491,7 +521,75 @@ public final class TaskListSession {
   }
 
   private JsonNode readDraft() {
-    return store.load(caseReference, eventId).map(this::readTree).orElse(null);
+    return loadDraft().map(this::readTree).orElse(null);
+  }
+
+  private Optional<String> loadDraft() {
+    if (loadedDraft == null) {
+      loadedDraft = store.load(caseReference, eventId);
+    }
+    return loadedDraft;
+  }
+
+  /**
+   * The data with the case metadata that show conditions can refer to, as Manage Case holds it. For evaluation
+   * only: the metadata never belongs in the case data or the draft.
+   */
+  private JsonNode withMetadata(JsonNode data) {
+    ObjectNode evaluated = data instanceof ObjectNode object ? object.deepCopy() : mapper.createObjectNode();
+    metadata.forEach(evaluated::put);
+    return evaluated;
+  }
+
+  /**
+   * The payload without what the typed case fills in for the answers it was not sent, except under
+   * {@code authoritativeKeys}, which the payload alone answers.
+   */
+  private ObjectNode withoutUnansweredDefaults(ObjectNode payload, Set<String> authoritativeKeys) {
+    ObjectNode kept = mapper.createObjectNode();
+    payload.properties().forEach(entry -> {
+      JsonNode value = authoritativeKeys.contains(entry.getKey()) ? entry.getValue()
+          : answered(entry.getValue(), defaults().get(entry.getKey()));
+      if (value != null) {
+        kept.set(entry.getKey(), value);
+      }
+    });
+    return kept;
+  }
+
+  private boolean isUnansweredDefault(String key, JsonNode value) {
+    return answered(value, defaults().get(key)) == null;
+  }
+
+  /**
+   * The part of the value that is more than an empty list, an empty object or what a case with no answers holds, or
+   * null when there is none.
+   */
+  private static JsonNode answered(JsonNode value, JsonNode defaultValue) {
+    if (value == null || value.isNull() || value.equals(defaultValue)) {
+      return null;
+    }
+    if (value.isArray()) {
+      return value.isEmpty() ? null : value;
+    }
+    if (value instanceof ObjectNode object) {
+      ObjectNode kept = JsonNodeFactory.instance.objectNode();
+      object.properties().forEach(entry -> {
+        JsonNode member = answered(entry.getValue(), defaultValue == null ? null : defaultValue.get(entry.getKey()));
+        if (member != null) {
+          kept.set(entry.getKey(), member);
+        }
+      });
+      return kept.isEmpty() ? null : kept;
+    }
+    return value;
+  }
+
+  private JsonNode defaults() {
+    if (defaults == null) {
+      defaults = snapshot(toCase(mapper.createObjectNode()));
+    }
+    return defaults;
   }
 
   private JsonNode readTree(String json) {

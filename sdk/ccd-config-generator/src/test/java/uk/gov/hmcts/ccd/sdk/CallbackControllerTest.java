@@ -131,6 +131,19 @@ public class CallbackControllerTest {
 
   @SneakyThrows
   @Test
+  public void aTaskListPageWithNoHandlerReturnsTheDataOutsideATaskListSession() {
+    Map<String, Object> data = Maps.newHashMap();
+    data.put("country", "England");
+
+    MvcResult result = this.makeRequest("mid-event?page=contactPage", "TaskListGolden", "makeClaim", data)
+        .andExpect(status().isOk())
+        .andReturn();
+
+    assertThat(getCallbackResponse(result).getData()).containsEntry("country", "England");
+  }
+
+  @SneakyThrows
+  @Test
   public void testMidEventCallbackUndefined() {
     this.makeRequest("mid-event?page=DoesntExist", "addFamilyManCaseNumber")
         .andExpect(status().is4xxClientError());

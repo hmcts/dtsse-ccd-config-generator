@@ -78,7 +78,8 @@ class DecentralisedSubmissionHandler implements CaseSubmissionHandler {
     // TODO: revisit when CCD resumes sending query params; referer header is absent at the moment.
     var urlParams = new LinkedMultiValueMap<String, String>();
     // Read under the case lock the submission already holds, so it is the state this event changes.
-    Object state = caseDataRepository.findState(caseRef)
+    Optional<String> storedState = caseDataRepository.findState(caseRef);
+    Object state = storedState
         .map(stored -> mapper.convertValue(stored, registry.getRequired(caseType).getStateClass()))
         .orElse(null);
 
@@ -93,7 +94,7 @@ class DecentralisedSubmissionHandler implements CaseSubmissionHandler {
     Object domainCaseData = mapper.convertValue(data, registry.getRequired(caseType).getCaseClass());
     TaskListRuntime runtime = taskLists.getIfAvailable();
     Optional<TaskListSession> taskList = runtime == null ? Optional.empty()
-        : runtime.open(caseType, eventId, caseRef);
+        : runtime.open(caseType, eventId, caseRef, storedState.orElse(null));
     boolean completes = false;
     if (taskList.isPresent()) {
       domainCaseData = taskList.get().mergeForSubmit(domainCaseData);

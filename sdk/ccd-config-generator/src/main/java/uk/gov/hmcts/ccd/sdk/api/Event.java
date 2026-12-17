@@ -189,15 +189,22 @@ public class Event<T, R extends HasRole, S> {
       // Complete the building of the nested builder.
       result.fields = fieldsBuilder.build();
       if (taskListConfig != null) {
+        if (!result.hasSubmitHandler()) {
+          throw new IllegalStateException(
+              "Event '%s' declares a taskList(...) but is not a decentralised event".formatted(id));
+        }
         result.taskList = TaskListFactory.create(id, taskListConfig, result.fields);
         // Every page saves the user's progress, so every page needs a mid-event callback to do it.
         for (var section : result.taskList.getSections()) {
           for (String page : section.getPageIds()) {
-            if (!result.fields.getPagesToMidEvent().containsKey(page)
-                && !result.fields.getPagesToMidEventUrl().containsKey(page)) {
+            if (!result.fields.getPagesToMidEvent().containsKey(page)) {
               result.fields.getPagesToMidEvent().put(page, null);
             }
           }
+        }
+        if (result.onStart == null && !result.callbackUrls.containsKey(Webhook.AboutToStart)) {
+          // The saved answers are brought back at start, so a task list event always has a start phase.
+          result.onStart = (event, user, clientContext) -> event.caseData();
         }
       } else if (!result.fields.getSections().isEmpty()) {
         throw new IllegalStateException("Event '%s' declares sections but no taskList(...)".formatted(id));
@@ -516,10 +523,6 @@ public class Event<T, R extends HasRole, S> {
       TaskListBuilder builder = new TaskListBuilder();
       config.accept(builder);
       this.taskListConfig = builder;
-      if (onStart == null) {
-        // The saved answers are brought back at start, so a task list event always has a start phase.
-        this.onStart = (event, user, clientContext) -> event.caseData();
-      }
       return this;
     }
 

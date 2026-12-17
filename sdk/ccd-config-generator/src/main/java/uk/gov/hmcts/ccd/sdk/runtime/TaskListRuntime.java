@@ -4,8 +4,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.ResolvableType;
@@ -40,16 +42,17 @@ public class TaskListRuntime {
   }
 
   /**
-
    * The session for the event, empty when it has no task list or the service says not to use it for this case.
-
+   *
+   * @param state the case's state, or null when the event is creating it
    */
-  public Optional<TaskListSession> open(String caseType, String eventId, long caseReference) {
-    return registry.find(caseType).flatMap(config -> open(config, config.getEvents().get(eventId), caseReference));
+  public Optional<TaskListSession> open(String caseType, String eventId, long caseReference, String state) {
+    return registry.find(caseType)
+        .flatMap(config -> open(config, config.getEvents().get(eventId), caseReference, state));
   }
 
   private Optional<TaskListSession> open(ResolvedCCDConfig<?, ?, ?> config, Event<?, ?, ?> event,
-                                         long caseReference) {
+                                         long caseReference, String state) {
     if (event == null || event.getTaskList() == null) {
       return Optional.empty();
     }
@@ -63,7 +66,23 @@ public class TaskListRuntime {
           .formatted(event.getId()));
     }
     return Optional.of(new TaskListSession(caseReference, event.getId(), event.getTaskList(), eventHooks, store,
-        config.getCaseClass(), mapper));
+        config.getCaseClass(), mapper, metadata(config, caseReference, state)));
+  }
+
+  /**
+   * The case metadata that show conditions can refer to, as Manage Case holds it. The dates, security
+   * classification and access flags are not known here, so conditions on them are treated as true.
+   */
+  private static Map<String, String> metadata(ResolvedCCDConfig<?, ?, ?> config, long caseReference, String state) {
+    Map<String, String> metadata = new HashMap<>();
+    metadata.put("[CASE_REFERENCE]", String.valueOf(caseReference));
+    metadata.put("[CASE_TYPE]", config.getCaseType());
+    metadata.put("[JURISDICTION]", config.getJurId());
+    if (state != null) {
+      metadata.put("[STATE]", state);
+    }
+    metadata.values().removeIf(Objects::isNull);
+    return metadata;
   }
 
   /**
@@ -80,7 +99,7 @@ public class TaskListRuntime {
       if (event.getTaskList() == null || event.getPreState().stream().noneMatch(s -> state.equals(s.toString()))) {
         continue;
       }
-      open(config, event, caseReference).ifPresent(session -> {
+      open(config, event, caseReference, state).ifPresent(session -> {
         ObjectNode view = mapper.createObjectNode();
         projected.forEach(view::set);
         session.viewValues(view).forEach((field, value) -> projected.put(field, TextNode.valueOf(value)));

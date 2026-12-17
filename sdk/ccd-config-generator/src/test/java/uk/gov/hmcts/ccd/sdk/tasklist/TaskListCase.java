@@ -1,5 +1,7 @@
 package uk.gov.hmcts.ccd.sdk.tasklist;
 
+import java.util.ArrayList;
+import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -36,6 +38,10 @@ public class TaskListCase {
 
   @CCD(label = "Statement of truth")
   private String statementOfTruth;
+
+  @CCD(label = "Tags")
+  @Builder.Default
+  private List<String> tags = new ArrayList<>();
 
   @CCD(label = "Derived flag")
   private String derivedFlag;

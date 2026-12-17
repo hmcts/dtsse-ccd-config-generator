@@ -73,17 +73,23 @@ class CaseProjectionService {
   @Transactional(readOnly = true)
   DecentralisedCaseDetails load(long caseRef) {
     DecentralisedCaseDetails raw = caseDataRepository.getCase(caseRef);
-    return applyProjection(raw);
+    return applyProjection(raw, true);
   }
 
   @Transactional(readOnly = true)
   List<DecentralisedCaseDetails> load(List<Long> caseRefs) {
     return caseDataRepository.getCases(caseRefs).stream()
-        .map(this::applyProjection)
+        .map(raw -> applyProjection(raw, false))
         .collect(Collectors.toList());
   }
 
-  private DecentralisedCaseDetails applyProjection(DecentralisedCaseDetails raw) {
+  /**
+   * Projects the case through its case view.
+   *
+   * @param withTaskLists whether to add the task list fields, which cost a read of each task list draft, so only a
+   *     single case, as it is viewed, gets them
+   */
+  private DecentralisedCaseDetails applyProjection(DecentralisedCaseDetails raw, boolean withTaskLists) {
     var caseDetails = raw.getCaseDetails();
     long reference = caseDetails.getReference();
     String caseTypeId = caseDetails.getCaseTypeId();
@@ -104,7 +110,7 @@ class CaseProjectionService {
     Object projected = ((CaseView) binding.caseView()).getCase(request, blobCase);
     Map<String, JsonNode> projectedData = mapper.convertValue(projected, JSON_NODE_MAP);
     TaskListRuntime taskListRuntime = taskLists.getIfAvailable();
-    if (taskListRuntime != null) {
+    if (withTaskLists && taskListRuntime != null) {
       projectedData = new HashMap<>(projectedData);
       taskListRuntime.addViewFields(caseTypeId, reference, state, projectedData);
     }
