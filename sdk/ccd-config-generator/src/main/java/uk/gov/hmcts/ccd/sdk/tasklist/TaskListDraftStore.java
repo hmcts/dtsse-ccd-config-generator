@@ -14,22 +14,19 @@ import java.util.Optional;
 public interface TaskListDraftStore {
 
   /**
-
    * The draft as JSON, or empty when none has been saved.
-
    */
   Optional<String> load(long caseReference, String eventId);
 
   /**
-
    * Applies the changes to the draft, creating it when there is none.
-
    */
   void patch(long caseReference, String eventId, TaskListDraftChanges changes);
 
   /**
 
-   * Empties the draft, keeping it in place so a submit made from a stale page is refused as having no progress.
+   * Empties the draft, by deleting it or leaving it empty. Either way a completing submit made from a stale page
+   * finds no progress and is refused, unless the service's {@link TaskListHooks#submitWithoutDraftAllowed} allows it.
 
    */
   void reset(long caseReference, String eventId);

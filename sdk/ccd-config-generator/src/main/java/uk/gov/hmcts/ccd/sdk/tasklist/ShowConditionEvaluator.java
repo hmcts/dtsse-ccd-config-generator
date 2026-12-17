@@ -141,9 +141,7 @@ public final class ShowConditionEvaluator {
   }
 
   /**
-
    * Mirrors findValueForComplexCondition, which skips a missing or empty parent rather than failing.
-
    */
   private static JsonNode find(JsonNode fields, String head, List<String> tail) {
     if (fields == null || fields.isMissingNode() || fields.isNull()) {
@@ -275,9 +273,7 @@ public final class ShowConditionEvaluator {
   }
 
   /**
-
    * JavaScript truthiness: missing, null, "", 0 and false are false; lists and objects are always true.
-
    */
   private static boolean isTruthy(JsonNode node) {
     if (node == null || node.isNull() || node.isMissingNode()) {
@@ -296,9 +292,7 @@ public final class ShowConditionEvaluator {
   }
 
   /**
-
    * JavaScript's toString: a list is its elements joined by commas, an object is "[object Object]".
-
    */
   private static String asText(JsonNode node) {
     if (node == null || node.isNull()) {
@@ -319,9 +313,7 @@ public final class ShowConditionEvaluator {
   }
 
   /**
-
    * Recursive descent over condition.peggy: Formula = term (("AND" / "OR") term)*.
-
    */
   private static final class Parser {
 

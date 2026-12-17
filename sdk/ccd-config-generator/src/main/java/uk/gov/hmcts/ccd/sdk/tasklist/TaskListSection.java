@@ -50,9 +50,7 @@ public final class TaskListSection<T> {
   }
 
   /**
-
    * The heading shared by consecutive sections with the same group, or null for none.
-
    */
   public String getGroup() {
     return group;
@@ -71,9 +69,7 @@ public final class TaskListSection<T> {
   }
 
   /**
-
    * Called as the event's pages are declared.
-
    */
   public void addPage(String pageId) {
     if (!pageIds.contains(pageId)) {
@@ -86,9 +82,7 @@ public final class TaskListSection<T> {
   }
 
   /**
-
    * The pages declared as the section's entry, when it has a rule for them; the first page otherwise.
-
    */
   public String entryPageFor(T data) {
     if (entryPage != null) {
@@ -101,9 +95,7 @@ public final class TaskListSection<T> {
   }
 
   /**
-
    * The pages that complete the section for the data; the section's last page when none were declared.
-
    */
   public Set<String> completedByFor(T data) {
     if (completedBy != null) {
@@ -113,9 +105,7 @@ public final class TaskListSection<T> {
   }
 
   /**
-
    * Every page that completes the section for some data, together with the ones for {@code data}.
-
    */
   public Set<String> allCompletedByFor(T data) {
     Set<String> pages = new HashSet<>(possibleCompletedBy);
@@ -124,18 +114,14 @@ public final class TaskListSection<T> {
   }
 
   /**
-
    * Whether the user has confirmed the section: one of its completing pages for {@code data} is saved.
-
    */
   public boolean isConfirmed(T data, Set<String> savedPageIds) {
     return completedByFor(data).stream().anyMatch(savedPageIds::contains);
   }
 
   /**
-
    * The pages that can complete the section whatever the data, as declared.
-
    */
   Set<String> declaredCompletedBy() {
     return possibleCompletedBy;
@@ -146,9 +132,7 @@ public final class TaskListSection<T> {
   }
 
   /**
-
    * What a service declares of a section in {@code FieldCollectionBuilder.section}.
-
    */
   public static final class Builder<T> {
 
@@ -167,9 +151,7 @@ public final class TaskListSection<T> {
     }
 
     /**
-
      * Heading over this section and the sections after it, until another group is named.
-
      */
     public Builder<T> group(String group) {
       this.group = group;
@@ -177,9 +159,7 @@ public final class TaskListSection<T> {
     }
 
     /**
-
      * The page the task list sends the user to, which may depend on the data. Defaults to the first page.
-
      */
     public Builder<T> entryPage(Function<T, String> entryPage) {
       this.entryPage = entryPage;
@@ -187,9 +167,7 @@ public final class TaskListSection<T> {
     }
 
     /**
-
      * Only applies to a case when the predicate holds. Defaults to always.
-
      */
     public Builder<T> appliesWhen(Predicate<T> appliesWhen) {
       this.appliesWhen = appliesWhen;
@@ -197,9 +175,7 @@ public final class TaskListSection<T> {
     }
 
     /**
-
      * The pages that, once saved, confirm the section. Defaults to the section's last page.
-
      */
     public Builder<T> completedBy(String... pageIds) {
       Set<String> pages = Set.of(pageIds);
@@ -218,9 +194,7 @@ public final class TaskListSection<T> {
     }
 
     /**
-
      * Every page a data-dependent {@code completedBy} rule can return.
-
      */
     public Builder<T> possibleCompletedBy(String... pageIds) {
       possibleCompletedBy.addAll(Set.of(pageIds));

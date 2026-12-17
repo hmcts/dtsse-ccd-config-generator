@@ -3888,6 +3888,7 @@ public class TestWithCCD extends CftlibTest {
         withCcdAccept(validate, ACCEPT_CASE_DATA_VALIDATE);
         validate.setEntity(new StringEntity(mapper.writeValueAsString(Map.of(
             "data", data,
+            "event_data", data,
             "event", Map.of("id", eventId),
             "event_token", startEvent.getToken(),
             "case_reference", String.valueOf(simpleCaseRef),
@@ -3999,7 +4000,7 @@ public class TestWithCCD extends CftlibTest {
         var tabIds = ((List<Map<String, Object>>) caseView.get("tabs")).stream()
             .map(tab -> tab.get("id"))
             .toList();
-        assertThat(tabIds, contains(SimpleCaseConfiguration.HISTORY_TAB));
+        assertThat(tabIds, containsInAnyOrder(SimpleCaseConfiguration.HISTORY_TAB, SimpleCaseConfiguration.CLAIM_TAB));
 
         var banners = getAsCaseworker(
             BASE_URL + "/internal/banners?ids=" + SimpleCaseConfiguration.JURISDICTION, ACCEPT_UI_BANNERS);

@@ -327,4 +327,26 @@ public class TaskListDeclarationTest {
     assertThat(event.hasStartHandler()).isFalse();
     assertThat(event.getAboutToStartCallback()).isNotNull();
   }
+  @Test
+  public void refusesAnAboutToStartCallbackUrl() {
+    var builder = TaskListFixtures.newBuilder();
+    builder.decentralisedEvent(TaskListFixtures.EVENT, event -> SubmitResponse.<State>defaultResponse())
+        .forStates(State.Open).name("Make a claim").aboutToStartCallback("http://service/start")
+        .taskList(t -> t.tab("nextSteps")).fields().section("a", "A", s -> { }).page("p1").mandatory(TaskListCase::getCountry);
+
+    assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("about-to-start callback URL");
+  }
+
+  @Test
+  public void refusesATaskListOnAnEventThatCreatesTheCase() {
+    var builder = TaskListFixtures.newBuilder();
+    builder.decentralisedEvent("create", event -> SubmitResponse.<State>defaultResponse())
+        .forStateTransition(java.util.EnumSet.noneOf(State.class), State.Open).name("Create")
+        .taskList(t -> t.tab("nextSteps")).fields()
+        .section("a", "A", s -> { }).page("p1").mandatory(TaskListCase::getCountry);
+
+    assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("creates the case");
+  }
 }

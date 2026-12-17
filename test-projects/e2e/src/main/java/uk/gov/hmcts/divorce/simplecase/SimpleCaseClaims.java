@@ -6,7 +6,9 @@ import uk.gov.hmcts.divorce.simplecase.model.SimpleCaseData;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** What the claim task list event was submitted with, for the tests to read back. */
+/**
+ * What the claim task list event was submitted with, for the tests to read back.
+ */
 @Component
 public class SimpleCaseClaims {
 

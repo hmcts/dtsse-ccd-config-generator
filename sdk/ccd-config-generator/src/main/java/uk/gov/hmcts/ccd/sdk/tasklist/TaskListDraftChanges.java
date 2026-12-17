@@ -35,9 +35,7 @@ public record TaskListDraftChanges(Map<String, JsonNode> values, Set<String> rem
   }
 
   /**
-
    * The draft with these changes made to it; {@code draft} is left as it was.
-
    */
   public ObjectNode applyTo(JsonNode draft) {
     ObjectNode result = draft instanceof ObjectNode object ? object.deepCopy() : JsonNodeFactory.instance.objectNode();

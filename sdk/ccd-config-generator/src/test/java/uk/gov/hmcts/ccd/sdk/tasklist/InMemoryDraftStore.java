@@ -40,6 +40,10 @@ public class InMemoryDraftStore implements TaskListDraftStore {
     return MAPPER.readTree(drafts.getOrDefault(caseReference + "/" + eventId, "{}"));
   }
 
+  public void putRaw(long caseReference, String eventId, String text) {
+    drafts.put(caseReference + "/" + eventId, text);
+  }
+
   @SneakyThrows
   public void put(long caseReference, String eventId, String json) {
     drafts.put(caseReference + "/" + eventId, MAPPER.writeValueAsString(MAPPER.readTree(json)));

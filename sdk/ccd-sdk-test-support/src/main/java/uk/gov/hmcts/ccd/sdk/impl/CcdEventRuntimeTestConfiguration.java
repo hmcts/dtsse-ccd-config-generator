@@ -6,7 +6,9 @@ import uk.gov.hmcts.ccd.sdk.runtime.CallbackController;
 import uk.gov.hmcts.ccd.sdk.runtime.CcdCallbackExecutor;
 import uk.gov.hmcts.ccd.sdk.runtime.TaskListRuntime;
 
-/** Runtime services and endpoints needed to submit events in a focused application test context. */
+/**
+ * Runtime services and endpoints needed to submit events in a focused application test context.
+ */
 @TestConfiguration(proxyBeanMethods = false)
 @Import({
     CaseSubmissionService.class,

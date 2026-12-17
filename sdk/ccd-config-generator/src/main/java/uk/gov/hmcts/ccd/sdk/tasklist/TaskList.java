@@ -48,9 +48,7 @@ public final class TaskList<T> {
   }
 
   /**
-
    * The section that submits the event, or null when the event declares none.
-
    */
   public String getSubmitSectionId() {
     return submitSectionId;
@@ -65,9 +63,7 @@ public final class TaskList<T> {
   }
 
   /**
-
    * What the event's pages ask for and when they are shown.
-
    */
   public EventPages getEventPages() {
     return eventPages.get();
@@ -78,13 +74,9 @@ public final class TaskList<T> {
   }
 
   /**
-
    * How many of a section's question pages are shown, and how many of those are answered.
-
    */
   public record QuestionProgress(int shown, int answered) {
-
-    public static final QuestionProgress NONE = new QuestionProgress(0, 0);
 
     public boolean allAnswered() {
       return answered == shown;

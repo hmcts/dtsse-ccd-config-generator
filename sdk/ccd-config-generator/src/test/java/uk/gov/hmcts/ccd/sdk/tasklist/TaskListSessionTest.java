@@ -34,6 +34,7 @@ public class TaskListSessionTest {
   static class ConditionalHooks implements TaskListHooks<TaskListCase> {
     boolean use = true;
     boolean completes = true;
+    boolean submitWithoutDraft = false;
 
     @Override
     public boolean usesTaskList(long caseReference, String eventId) {
@@ -53,6 +54,11 @@ public class TaskListSessionTest {
     @Override
     public boolean completesEvent(TaskListCase data) {
       return completes;
+    }
+
+    @Override
+    public boolean submitWithoutDraftAllowed(TaskListCase data) {
+      return submitWithoutDraft;
     }
   }
 
@@ -164,6 +170,22 @@ public class TaskListSessionTest {
     assertThat(response.getErrors()).containsExactly("Not right");
     assertThat(store.draft(CASE, TaskListFixtures.EVENT).get("country").asText()).isEqualTo("England");
     assertThat(savedPages()).isEmpty();
+  }
+
+
+  @Test
+  public void aRejectedPageStillRemovesTheAnswersTheUserClearedOnIt() {
+    save("aboutPage", data("England", null));
+    save("rentPage", TaskListCase.builder().rentDue("100").build());
+
+    midEvent("aboutPage", data(null, null), (details, before) ->
+        AboutToStartOrSubmitResponse.<TaskListCase, State>builder().data(details.getData())
+            .errors(List.of("No")).build());
+
+    JsonNode draft = store.draft(CASE, TaskListFixtures.EVENT);
+    assertThat(draft.has("country")).isFalse();
+    assertThat(draft.get("rentDue").asText()).isEqualTo("100");
+    assertThat(savedPages()).doesNotContain("aboutPage").contains("rentPage");
   }
 
   private AboutToStartOrSubmitResponse<TaskListCase, State> saveWithWarning(boolean ignoreWarning) {
@@ -329,7 +351,24 @@ public class TaskListSessionTest {
   }
 
   @Test
-  public void aSubmissionWithNoDraftIsNotHeldToTheTaskList() {
+  public void aSubmissionWithNoDraftIsHeldToTheTaskList() {
+    assertThat(session.incompleteErrors(new TaskListCase()))
+        .containsExactly(TaskListBuilder.DEFAULT_INCOMPLETE_MESSAGE);
+  }
+
+  @Test
+  public void aSubmissionAfterTheDraftWasResetIsHeldToTheTaskList() {
+    save("aboutPage", data("England", null));
+    session.discardDraft();
+
+    assertThat(runtime.open("TL_CASE", TaskListFixtures.EVENT, CASE, "Open").orElseThrow()
+        .incompleteErrors(new TaskListCase())).containsExactly(TaskListBuilder.DEFAULT_INCOMPLETE_MESSAGE);
+  }
+
+  @Test
+  public void aSubmissionWithNoDraftIsLetThroughWhenTheServiceAllowsIt() {
+    hooks.submitWithoutDraft = true;
+
     assertThat(session.incompleteErrors(new TaskListCase())).isEmpty();
   }
 
@@ -375,21 +414,14 @@ public class TaskListSessionTest {
   }
 
   @Test
-  public void aLegacyDraftWithAnswersIsSeededWithItsPagesWhenFirstSaved() {
+  public void aDraftWithAnswersButNoSavedPagesIsADraftWithNoProgress() {
     store.put(CASE, TaskListFixtures.EVENT, """
         {"country":"England","claimsRent":"No","yourName":"Ada"}""");
 
     save("sotPage", TaskListCase.builder().statementOfTruth("Yes").build());
 
-    assertThat(savedPages()).contains("sotPage", "aboutPage", "contactDetails");
-  }
-
-  @Test
-  public void aLegacyDraftIsNotHeldToTheTaskList() {
-    store.put(CASE, TaskListFixtures.EVENT, """
-        {"country":"England"}""");
-
-    assertThat(session.incompleteErrors(new TaskListCase())).isEmpty();
+    assertThat(savedPages()).containsExactly("sotPage");
+    assertThat(session.incompleteErrors(new TaskListCase())).isNotEmpty();
   }
 
   @Test
@@ -567,5 +599,15 @@ public class TaskListSessionTest {
         {"country":"England","claimsRent":"No","savedPageIds":["aboutPage","defendantPage","contactDetails"]}""");
     Map<String, String> noRent = runtime.open("TL_CASE", TaskListFixtures.EVENT, CASE, "Open").orElseThrow().viewValues(MAPPER.createObjectNode().put("claimsRent", "Yes"));
     assertThat(noRent).doesNotContainKey("rentStatus");
+  }
+  @Test
+  public void aDraftThatCannotBeReadLeavesTheCaseViewAsItWas() {
+    store.put(CASE, TaskListFixtures.EVENT, "{}");
+    store.putRaw(CASE, TaskListFixtures.EVENT, "{not json");
+    Map<String, JsonNode> projected = new java.util.HashMap<>();
+
+    runtime.addViewFields("TL_CASE", CASE, "Open", projected);
+
+    assertThat(projected).isEmpty();
   }
 }

@@ -27,9 +27,7 @@ import uk.gov.hmcts.ccd.sdk.api.FieldCollection;
 public final class EventPages {
 
   /**
-
    * The options of a list field, which are on offer, and the same for every user, rather than chosen.
-
    */
   public static final Set<String> LIST_OPTION_KEYS = Set.of("listItems", "list_items");
 
@@ -58,22 +56,6 @@ public final class EventPages {
     public AnswerField(String id, String label, String showCondition, List<AnswerField> members) {
       this(id, label, showCondition, members, false);
     }
-  }
-
-  public EventPages(Map<String, Set<String>> ownedKeys, Map<String, String> showConditions) {
-    this(ownedKeys, showConditions, Map.of(), Map.of());
-  }
-
-  /**
-   * The pages of an event.
-   *
-   * @param members for each complex key opened as a scope, the members of it the user can answer; the others are
-   *     read-only or never shown, and are worked out by the service
-   * @param pageFields the questions of each page, in the order the page shows them
-   */
-  public EventPages(Map<String, Set<String>> ownedKeys, Map<String, String> showConditions,
-                    Map<String, List<AnswerField>> members, Map<String, List<AnswerField>> pageFields) {
-    this(ownedKeys, showConditions, members, pageFields, ownedAndAskedKeys(ownedKeys, pageFields), null);
   }
 
   /**
@@ -105,14 +87,6 @@ public final class EventPages {
       sole.put(page, only);
     });
     return sole;
-  }
-
-  private static Set<String> ownedAndAskedKeys(Map<String, Set<String>> ownedKeys,
-                                               Map<String, List<AnswerField>> pageFields) {
-    Set<String> keys = new HashSet<>();
-    ownedKeys.values().forEach(keys::addAll);
-    pageFields.values().forEach(fields -> fields.forEach(field -> keys.add(field.id())));
-    return keys;
   }
 
   /**
@@ -228,9 +202,7 @@ public final class EventPages {
   }
 
   /**
-
    * The questions a page asks the user, in the order the page shows them.
-
    */
   public List<AnswerField> fieldsOf(String pageId) {
     return pageFields.getOrDefault(pageId, List.of());
@@ -311,9 +283,7 @@ public final class EventPages {
   }
 
   /**
-
    * Whether the page asks the user a question: it owns at least one editable key.
-
    */
   public boolean isQuestionPage(String pageId) {
     return !soleOwnedKeys(pageId).isEmpty();
@@ -364,9 +334,7 @@ public final class EventPages {
   }
 
   /**
-
    * Whether the answer holds anything the user chose. The options of a list are offered, not chosen.
-
    */
   public static boolean hasValue(JsonNode value) {
     if (value == null || value.isNull()) {
@@ -443,9 +411,7 @@ public final class EventPages {
   }
 
   /**
-
    * Every key the given pages own, whatever other conditions refer to it.
-
    */
   public Set<String> ownedKeysOf(Set<String> pages) {
     Set<String> keys = new HashSet<>();
@@ -454,9 +420,7 @@ public final class EventPages {
   }
 
   /**
-
    * Pages that own at least one of {@code keys}, other than {@code exceptPage}.
-
    */
   public Set<String> pagesOwning(Set<String> keys, String exceptPage) {
     Set<String> pages = new HashSet<>();

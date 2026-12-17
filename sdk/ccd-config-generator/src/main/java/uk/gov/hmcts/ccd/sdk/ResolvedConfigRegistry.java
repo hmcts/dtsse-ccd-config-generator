@@ -75,14 +75,26 @@ public class ResolvedConfigRegistry {
     if (data == null || caseType == null) {
       return data;
     }
-    Set<String> generated = taskListFieldIds.computeIfAbsent(caseType,
-        id -> find(id).map(config -> TaskListTab.generatedFieldIds(config.getEvents().values())).orElse(Set.of()));
+    Set<String> generated = taskListFieldIds(caseType);
     if (generated.isEmpty() || data.keySet().stream().noneMatch(generated::contains)) {
       return data;
     }
     Map<String, V> kept = new java.util.LinkedHashMap<>(data);
     kept.keySet().removeAll(generated);
     return kept;
+  }
+
+  /**
+   * Whether the property is a field a task list generates for a case type whose case data is the given class.
+   */
+  public boolean isTaskListField(Class<?> caseClass, String property) {
+    return getAll().stream().anyMatch(config -> config.getCaseClass().equals(caseClass)
+        && taskListFieldIds(config.getCaseType()).contains(property));
+  }
+
+  private Set<String> taskListFieldIds(String caseType) {
+    return taskListFieldIds.computeIfAbsent(caseType,
+        id -> find(id).map(config -> TaskListTab.generatedFieldIds(config.getEvents().values())).orElse(Set.of()));
   }
 
   public Map<String, Object> applyPreEventHooks(String caseType, Map<String, Object> data) {

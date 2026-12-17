@@ -11,9 +11,7 @@ import uk.gov.hmcts.ccd.sdk.api.Field;
 import uk.gov.hmcts.ccd.sdk.api.FieldCollection;
 
 /**
-
  * Builds an event's task list from its declared sections, refusing a declaration that cannot work.
-
  */
 public final class TaskListFactory {
 
@@ -73,9 +71,10 @@ public final class TaskListFactory {
             + " event must be declared after a section(...)");
       }
     }
-    for (String page : fields.getPagesToMidEventUrl().keySet()) {
-      throw new IllegalStateException(problem + "page '" + page + "' has a mid-event callback URL, which bypasses"
-          + " the SDK so the page could never save progress; use a mid-event handler instead");
+    if (!fields.getPagesToMidEventUrl().isEmpty()) {
+      throw new IllegalStateException(problem + "page '" + fields.getPagesToMidEventUrl().keySet().iterator().next()
+          + "' has a mid-event callback URL, which bypasses the SDK so the page could never save progress; use a"
+          + " mid-event handler instead");
     }
     for (String page : fields.getPagesToMidEvent().keySet()) {
       if (!sectionOfPage.containsKey(page)) {

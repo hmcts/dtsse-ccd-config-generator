@@ -750,7 +750,9 @@ public class FieldCollection {
       return this.page(id);
     }
 
-    /** Starts a page with a mid-event handler and its retry timeouts. */
+    /**
+     * Starts a page with a mid-event handler and its retry timeouts.
+     */
     public FieldCollectionBuilder<Type, StateType, Parent> page(
         String id, MidEvent<Type, StateType> callback, int... retries) {
       page(id, callback);

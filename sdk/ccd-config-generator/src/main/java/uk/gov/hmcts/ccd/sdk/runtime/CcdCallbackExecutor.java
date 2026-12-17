@@ -124,7 +124,9 @@ public class CcdCallbackExecutor {
             request.getCaseDetails().getState());
   }
 
-  /** The case's state as CCD sent it, null when the event is creating the case. */
+  /**
+   * The case's state as CCD sent it, null when the event is creating the case.
+   */
   private Object state(uk.gov.hmcts.reform.ccd.client.model.CaseDetails details) {
     String state = details.getState();
     return state == null || state.isBlank() ? null

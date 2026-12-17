@@ -12,9 +12,7 @@ import java.util.Set;
 public interface TaskListHooks<T> {
 
   /**
-
    * Case types this applies to; empty means every case type with this case data class.
-
    */
   default Set<String> caseTypeIds() {
     return Set.of();
@@ -37,9 +35,7 @@ public interface TaskListHooks<T> {
   }
 
   /**
-
    * Keys of a saved draft that are not answers to bring back, such as routing read live.
-
    */
   default Set<String> ignoredDraftKeys(JsonNode draft) {
     return Set.of();
@@ -51,5 +47,15 @@ public interface TaskListHooks<T> {
    */
   default boolean completesEvent(T data) {
     return true;
+  }
+
+  /**
+   * Whether a completing submission with no saved draft for the event, or one with nothing in it, may go through
+   * without every section being done. By default it may not: a user who has not worked through the task list, or
+   * a stale page of one already submitted, is refused. A service that submits the event from an API with the full
+   * payload, not through the pages, says so here.
+   */
+  default boolean submitWithoutDraftAllowed(T caseData) {
+    return false;
   }
 }

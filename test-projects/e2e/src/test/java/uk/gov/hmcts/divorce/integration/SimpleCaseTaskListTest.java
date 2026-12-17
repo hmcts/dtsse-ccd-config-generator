@@ -11,8 +11,10 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import uk.gov.hmcts.ccd.sdk.CCDDefinitionGenerator;
+import uk.gov.hmcts.ccd.sdk.runtime.TaskListRuntime;
 import uk.gov.hmcts.divorce.simplecase.InMemoryTaskListDraftStore;
 import uk.gov.hmcts.divorce.simplecase.SimpleCaseConfiguration;
+import uk.gov.hmcts.divorce.simplecase.model.SimpleCaseData;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -48,6 +50,9 @@ class SimpleCaseTaskListTest {
 
     @Autowired
     private CCDDefinitionGenerator generator;
+
+    @Autowired
+    private TaskListRuntime runtime;
 
     @Test
     void theDefinitionDeclaresTheTaskListTabItsFieldsAndAMidEventOnEveryPage(@TempDir File out) throws Exception {
@@ -85,6 +90,31 @@ class SimpleCaseTaskListTest {
         assertThat(draft.get("claimantName").asText()).isEqualTo("Ada");
         assertThat(draft.get("claimantEmail").asText()).isEqualTo("ada@example.com");
         assertThat(draft.get("savedPageIds")).extracting(JsonNode::asText).containsExactly("aboutPage", "contactPage");
+    }
+
+    @Test
+    void aSectionIsDoneOnTheTabOnceItsPagesAreSavedAsCcdSendsThem() throws Exception {
+        long reference = CASE + 2;
+        drafts.reset(reference, EVENT);
+        midEvent(reference, "aboutPage", Map.of("claimantName", "Ada"));
+        midEvent(reference, "contactPage", Map.of("claimantEmail", "ada@example.com"));
+
+        var view = runtime.open(SimpleCaseConfiguration.CASE_TYPE, EVENT, reference, "CREATED").orElseThrow()
+            .viewValues(mapper.createObjectNode());
+
+        assertThat(view).containsEntry("aboutYouStatus", "DONE").containsEntry("tenancyStatus", "AVAILABLE");
+    }
+
+    @Test
+    void caseDataThatCarriesTheGeneratedFieldsReadsIntoTheCaseType() {
+        var data = Map.of("claimantName", "Ada", "aboutYouStatus", "DONE", "aboutYouEntryPage", "aboutPage",
+            "simpleCaseClaimTaskListShown", "Yes");
+
+        var strict = mapper.copy().enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+
+        var read = strict.convertValue(data, SimpleCaseData.class);
+
+        assertThat(read.getClaimantName()).isEqualTo("Ada");
     }
 
     @Test

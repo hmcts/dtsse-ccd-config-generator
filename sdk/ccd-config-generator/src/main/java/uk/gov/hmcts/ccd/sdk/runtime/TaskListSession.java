@@ -52,13 +52,14 @@ public final class TaskListSession {
   private final Class<?> caseClass;
   private final ObjectMapper mapper;
   private final ObjectMapper snapshotMapper;
+  private final JsonNode defaults;
   private final Map<String, String> metadata;
   private JsonNode draftAtRead;
   private Optional<String> loadedDraft;
-  private JsonNode defaults;
 
   TaskListSession(long caseReference, String eventId, TaskList<?> taskList, TaskListHooks<?> hooks,
-                  TaskListDraftStore store, Class<?> caseClass, ObjectMapper mapper, Map<String, String> metadata) {
+                  TaskListDraftStore store, Class<?> caseClass, ObjectMapper mapper, ObjectMapper snapshotMapper,
+                  JsonNode defaults, Map<String, String> metadata) {
     this.caseReference = caseReference;
     this.eventId = eventId;
     this.taskList = (TaskList<Object>) taskList;
@@ -67,9 +68,9 @@ public final class TaskListSession {
     this.store = store;
     this.caseClass = caseClass;
     this.mapper = mapper;
+    this.snapshotMapper = snapshotMapper;
+    this.defaults = defaults;
     this.metadata = metadata;
-    this.snapshotMapper = mapper.copy().setSerializationInclusion(com.fasterxml.jackson.annotation.JsonInclude.Include
-        .NON_NULL);
   }
 
   public TaskList<?> taskList() {
@@ -122,9 +123,7 @@ public final class TaskListSession {
   }
 
   /**
-
    * Runs the page's handler between merging and saving, as every page of a task list event does.
-
    */
   public AboutToStartOrSubmitResponse midEvent(String pageId, CaseDetails details, CaseDetails detailsBefore,
                                                MidEvent handler, boolean ignoreWarning) {
@@ -177,20 +176,20 @@ public final class TaskListSession {
    */
   void saveAnswers(String pageId, boolean pageAccepted, Object caseData, JsonNode before) {
     JsonNode after = snapshot(caseData);
-    JsonNode saved = draftAtRead != null ? draftAtRead : readDraft();
+
+    Set<String> ownedKeys = pages.ownedKeys(pageId);
+    Set<String> clearedByUser = new HashSet<>();
+    ownedKeys.stream().filter(key -> AnswerValues.isEmpty(after.get(key))).forEach(clearedByUser::add);
 
     if (!pageAccepted) {
-      Set<String> unsaved = new HashSet<>(completingPagesOfOwnSection(pageId, caseData));
+      Set<String> unsaved = new HashSet<>(completingPagesOfOwnSection(pageId, caseData, false));
       if (pageId != null) {
         unsaved.add(pageId);
       }
-      Set<String> seeded = legacyPagesWithAnswers(saved, caseData);
-      seeded.removeAll(unsaved);
-      patch(after, before, pages.ownedKeys(pageId), Set.of(), Set.of(), seeded, unsaved);
+      patch(after, before, ownedKeys, Set.of(), clearedByUser, Set.of(), unsaved);
       return;
     }
 
-    Set<String> ownedKeys = pages.ownedKeys(pageId);
     Set<String> clearedByCallback = new HashSet<>();
     if (before != null && before.isObject()) {
       before.properties().forEach(entry -> {
@@ -202,20 +201,21 @@ public final class TaskListSession {
     }
     clearedByCallback.removeIf(key -> !pages.isEventKey(key));
     Set<String> removed = new HashSet<>(clearedByCallback);
-    ownedKeys.stream().filter(key -> AnswerValues.isEmpty(after.get(key))).forEach(removed::add);
+    removed.addAll(clearedByUser);
     Set<String> replaced = new HashSet<>(ownedKeys);
     replaced.removeAll(removed);
 
+    JsonNode saved = draftAtRead != null ? draftAtRead : readDraft();
     Set<String> unsaved = pages.pagesOwning(clearedByCallback, pageId);
     if (changesAnAnswer(ownedKeys, saved, after)) {
-      unsaved.addAll(completingPagesToWithdraw(pageId, caseData));
+      unsaved.addAll(completingPagesOfOwnSection(pageId, caseData, true));
     }
 
-    Set<String> savedPages = legacyPagesWithAnswers(saved, caseData);
-    savedPages.removeAll(unsaved);
+    Set<String> savedPages = new HashSet<>();
     if (pageId != null) {
       savedPages.add(pageId);
     }
+    savedPages.removeAll(unsaved);
     patch(after, before, ownedKeys, replaced, removed, savedPages, unsaved);
   }
 
@@ -248,9 +248,7 @@ public final class TaskListSession {
   }
 
   /**
-
    * Whether the user's answer for any of the keys replaces or clears one the draft held.
-
    */
   private boolean changesAnAnswer(Set<String> keys, JsonNode saved, JsonNode after) {
     return keys.stream().anyMatch(key -> replacesAnAnswer(
@@ -259,18 +257,14 @@ public final class TaskListSession {
   }
 
   /**
-
    * A change is an answer the draft held being replaced or cleared; a first answer is not one.
-
    */
   private static boolean replacesAnAnswer(JsonNode saved, JsonNode now) {
     return !AnswerValues.isEmpty(saved) && (AnswerValues.isEmpty(now) || !sameAnswer(saved, now));
   }
 
   /**
-
    * Equal as JSON, except that an array of scalars is a set, whose order does not matter.
-
    */
   private static boolean sameAnswer(JsonNode saved, JsonNode now) {
     if (saved.isArray() && now.isArray() && isScalarArray(saved) && isScalarArray(now)) {
@@ -306,63 +300,17 @@ public final class TaskListSession {
     return elements;
   }
 
-  private Set<String> completingPagesOfOwnSection(String pageId, Object caseData) {
+  /**
+   * Every page that completes the page's own section, leaving out the section of a page that is itself one of them
+   * when {@code exceptWhenPageCompletes}.
+   */
+  private Set<String> completingPagesOfOwnSection(String pageId, Object caseData, boolean exceptWhenPageCompletes) {
     Set<String> completing = new HashSet<>();
     taskList.getSections().stream()
         .filter(section -> section.containsPage(pageId))
+        .filter(section -> !exceptWhenPageCompletes || !section.completedByFor(caseData).contains(pageId))
         .forEach(section -> completing.addAll(section.allCompletedByFor(caseData)));
     return completing;
-  }
-
-  /**
-
-   * The completing pages of the saved page's own section, unless the page is one of them.
-
-   */
-  private Set<String> completingPagesToWithdraw(String pageId, Object caseData) {
-    Set<String> completing = new HashSet<>();
-    taskList.getSections().stream()
-        .filter(section -> section.containsPage(pageId))
-        .filter(section -> !section.completedByFor(caseData).contains(pageId))
-        .forEach(section -> completing.addAll(section.allCompletedByFor(caseData)));
-    return completing;
-  }
-
-  /**
-   * Whether the draft has answers but no saved pages key, as one saved before progress was recorded. A draft with
-   * no answers is not one.
-   */
-  private boolean isLegacyDraft(JsonNode draft) {
-    return draft instanceof ObjectNode && !draft.has(TaskListDraftChanges.SAVED_PAGE_IDS_KEY)
-        && answersOf(draft).properties().stream().anyMatch(entry -> !AnswerValues.isEmpty(entry.getValue()));
-  }
-
-  /**
-   * For a legacy draft, every task list page that has answers in it, and the completing pages of each section whose
-   * shown questions are all answered, so that recording the first page does not lose what the draft already shows
-   * is done. Empty for any other draft.
-   */
-  private Set<String> legacyPagesWithAnswers(JsonNode draft, Object caseData) {
-    if (!isLegacyDraft(draft)) {
-      return new HashSet<>();
-    }
-    return legacyPages(draft, caseData);
-  }
-
-  private Set<String> legacyPages(JsonNode answers, Object caseData) {
-    Set<String> found = new HashSet<>();
-    taskList.getSections().forEach(section -> section.getPageIds().stream()
-        .filter(page -> pages.soleOwnedKeys(page).stream().anyMatch(key -> EventPages.hasValue(answers.get(key))))
-        .forEach(found::add));
-    JsonNode evaluated = withMetadata(answers);
-    Set<String> hidden = pages.hiddenPages(evaluated, Set.of());
-    taskList.getSections().forEach(section -> {
-      TaskList.QuestionProgress progress = progressOf(section, hidden, found, evaluated);
-      if (progress.answered() > 0 && progress.allAnswered()) {
-        found.addAll(section.completedByFor(caseData));
-      }
-    });
-    return found;
   }
 
   /**
@@ -379,10 +327,7 @@ public final class TaskListSession {
       return taskList.statuses(evaluated, Set.of(), section -> new TaskList.QuestionProgress(
           shownQuestionPages(section, hidden).size(), 0));
     }
-    JsonNode savedDraft = readTree(draft.get());
-    Set<String> saved = isLegacyDraft(savedDraft)
-        ? legacyPages(data, evaluated)
-        : savedPageIds(savedDraft);
+    Set<String> saved = savedPageIds(readTree(draft.get()));
     saved.removeAll(hidden);
     return taskList.statuses(evaluated, saved, section -> progressOf(section, hidden, saved, data));
   }
@@ -402,13 +347,12 @@ public final class TaskListSession {
 
   /**
    * The errors that stop the submission: empty when every section other than the submit section, where it applies,
-   * is Done for the merged {@code answers}. A submission with no draft for this event is not held to the task
-   * list, as every page of the event saves one; only direct API callers, such as functional tests, submit with
-   * none. Nor is a draft with answers but no saved pages.
+   * is Done for the merged {@code answers}. A submission with no draft for this event, or an empty one, is held to
+   * the task list too, unless the service's hooks allow submitting without a draft.
    */
   public List<String> incompleteErrors(Object answers) {
     Optional<String> draft = loadDraft();
-    if (draft.isEmpty() || isLegacyDraft(readTree(draft.get()))) {
+    if ((draft.isEmpty() || readTree(draft.get()).isEmpty()) && hooks.submitWithoutDraftAllowed(answers)) {
       return List.of();
     }
     boolean ready = sectionStatuses(snapshot(answers)).stream()
@@ -418,9 +362,7 @@ public final class TaskListSession {
   }
 
   /**
-
    * Whether a submission of this data completes the event, to be held to the task list and to discard the draft.
-
    */
   public boolean completesEvent(Object answers) {
     return hooks.completesEvent(answers);
@@ -432,9 +374,7 @@ public final class TaskListSession {
   }
 
   /**
-
    * The values of the fields the task list tab shows, for the case as it is viewed.
-
    */
   public Map<String, String> viewValues(JsonNode projectedCase) {
     JsonNode answers = loadDraft().map(this::readTree)
@@ -472,9 +412,7 @@ public final class TaskListSession {
   }
 
   /**
-
    * {@code patch} over {@code base}: objects merge, anything else, lists included, is the patch's.
-
    */
   private static ObjectNode deepMerge(ObjectNode base, ObjectNode patch) {
     ObjectNode result = base.deepCopy();
@@ -490,9 +428,7 @@ public final class TaskListSession {
   }
 
   /**
-
    * The draft's answers: everything but the progress it records, and the keys the service ignores.
-
    */
   private ObjectNode answersOf(JsonNode draft) {
     ObjectNode answers = draft instanceof ObjectNode object ? object.deepCopy() : mapper.createObjectNode();
@@ -542,7 +478,7 @@ public final class TaskListSession {
     ObjectNode kept = mapper.createObjectNode();
     payload.properties().forEach(entry -> {
       JsonNode value = authoritativeKeys.contains(entry.getKey()) ? entry.getValue()
-          : answered(entry.getValue(), defaults().get(entry.getKey()));
+          : answered(entry.getValue(), defaults.get(entry.getKey()));
       if (value != null) {
         kept.set(entry.getKey(), value);
       }
@@ -551,7 +487,7 @@ public final class TaskListSession {
   }
 
   private boolean isUnansweredDefault(String key, JsonNode value) {
-    return answered(value, defaults().get(key)) == null;
+    return answered(value, defaults.get(key)) == null;
   }
 
   /**
@@ -576,13 +512,6 @@ public final class TaskListSession {
       return kept.isEmpty() ? null : kept;
     }
     return value;
-  }
-
-  private JsonNode defaults() {
-    if (defaults == null) {
-      defaults = snapshot(toCase(mapper.createObjectNode()));
-    }
-    return defaults;
   }
 
   private JsonNode readTree(String json) {

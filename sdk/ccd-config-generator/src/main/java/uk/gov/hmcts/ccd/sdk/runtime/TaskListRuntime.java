@@ -1,5 +1,7 @@
 package uk.gov.hmcts.ccd.sdk.runtime;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -9,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.ResolvableType;
 import org.springframework.stereotype.Component;
@@ -23,6 +27,7 @@ import uk.gov.hmcts.ccd.sdk.tasklist.TaskListHooks;
  * Opens the task list of an event for a request. The service supplies a {@link TaskListDraftStore} bean, and may
  * supply a {@link TaskListHooks} bean per case data type.
  */
+@Slf4j
 @Component
 public class TaskListRuntime {
 
@@ -32,6 +37,7 @@ public class TaskListRuntime {
   private final ObjectMapper mapper;
   private final ObjectProvider<TaskListDraftStore> stores;
   private final ObjectProvider<TaskListHooks<?>> hooks;
+  private final Map<String, CaseTypeJson> caseTypeJson = new ConcurrentHashMap<>();
 
   public TaskListRuntime(ResolvedConfigRegistry registry, ObjectMapper mapper,
                          ObjectProvider<TaskListDraftStore> stores, ObjectProvider<TaskListHooks<?>> hooks) {
@@ -65,8 +71,27 @@ public class TaskListRuntime {
       throw new IllegalStateException("Event '%s' has a task list, so the service must provide a TaskListDraftStore"
           .formatted(event.getId()));
     }
+    CaseTypeJson json = caseTypeJson.computeIfAbsent(config.getCaseType(), type -> caseTypeJson(config));
     return Optional.of(new TaskListSession(caseReference, event.getId(), event.getTaskList(), eventHooks, store,
-        config.getCaseClass(), mapper, metadata(config, caseReference, state)));
+        config.getCaseClass(), mapper, json.snapshotMapper(), json.defaults(),
+        metadata(config, caseReference, state)));
+  }
+
+  /**
+   * What every session of a case type shares: the mapper that leaves out nulls, and what a case with no answers
+   * holds, which is what the typed case fills in for whatever it is not sent.
+   */
+  private CaseTypeJson caseTypeJson(ResolvedCCDConfig<?, ?, ?> config) {
+    ObjectMapper snapshotMapper = mapper.copy().setSerializationInclusion(JsonInclude.Include.NON_NULL);
+    try {
+      Object empty = mapper.treeToValue(mapper.createObjectNode(), config.getCaseClass());
+      return new CaseTypeJson(snapshotMapper, snapshotMapper.valueToTree(empty));
+    } catch (JsonProcessingException e) {
+      throw new IllegalStateException("Failed to read an empty " + config.getCaseClass().getName(), e);
+    }
+  }
+
+  private record CaseTypeJson(ObjectMapper snapshotMapper, JsonNode defaults) {
   }
 
   /**
@@ -100,9 +125,14 @@ public class TaskListRuntime {
         continue;
       }
       open(config, event, caseReference, state).ifPresent(session -> {
-        ObjectNode view = mapper.createObjectNode();
-        projected.forEach(view::set);
-        session.viewValues(view).forEach((field, value) -> projected.put(field, TextNode.valueOf(value)));
+        try {
+          ObjectNode view = mapper.createObjectNode();
+          projected.forEach(view::set);
+          session.viewValues(view).forEach((field, value) -> projected.put(field, TextNode.valueOf(value)));
+        } catch (RuntimeException e) {
+          log.warn("The task list of event {} on case {} cannot be shown ({}), so its fields are left out of the case"
+              + " view", event.getId(), caseReference, e.getClass().getName());
+        }
       });
     }
   }

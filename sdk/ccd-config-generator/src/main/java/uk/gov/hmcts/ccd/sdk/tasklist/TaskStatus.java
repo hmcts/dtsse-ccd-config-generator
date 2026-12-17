@@ -4,9 +4,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 /**
-
  * What a task list shows beside a section.
-
  */
 @Getter
 @RequiredArgsConstructor
@@ -21,9 +19,7 @@ public enum TaskStatus {
   private final String tagColour;
 
   /**
-
    * Whether the section's row links to its entry page.
-
    */
   public boolean isLinked() {
     return this != NOT_AVAILABLE_YET;

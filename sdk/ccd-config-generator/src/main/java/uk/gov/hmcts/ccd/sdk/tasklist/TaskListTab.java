@@ -32,9 +32,7 @@ public final class TaskListTab {
   }
 
   /**
-
    * Adds the task list's labels, and the fields their show conditions read, to {@code tab}.
-
    */
   public static <T> void addTo(Tab<?, ?> tab, TaskList<T> taskList, String jurisdictionId, String caseTypeId) {
     List<TabField> fields = tab.getFields();
@@ -63,9 +61,7 @@ public final class TaskListTab {
   }
 
   /**
-
    * The case fields the task list needs the definition to declare, with the type of each.
-
    */
   public static <T> Map<String, String> fieldTypes(TaskList<T> taskList) {
     Map<String, String> types = new LinkedHashMap<>();
@@ -88,9 +84,7 @@ public final class TaskListTab {
   }
 
   /**
-
    * The values of the task list's fields for the sections that apply.
-
    */
   public static <T> Map<String, String> values(TaskList<T> taskList, List<SectionStatus<T>> statuses) {
     Map<String, String> values = new LinkedHashMap<>();
@@ -115,9 +109,7 @@ public final class TaskListTab {
   }
 
   /**
-
    * The link into the event at a page whose ID is given by {@code pageExpression}, which may be a field.
-
    */
   static String pagePath(String jurisdictionId, String caseTypeId, String eventId, String pageExpression) {
     return "/cases/case-details/" + jurisdictionId + "/" + caseTypeId + "/${[CASE_REFERENCE]}/trigger/" + eventId
@@ -158,9 +150,7 @@ public final class TaskListTab {
   }
 
   /**
-
    * CCD field IDs have no hyphens, so an ID such as {@code about-you} is {@code aboutYou}.
-
    */
   static String camelCase(String id) {
     List<String> words = new ArrayList<>(List.of(id.split("-")));

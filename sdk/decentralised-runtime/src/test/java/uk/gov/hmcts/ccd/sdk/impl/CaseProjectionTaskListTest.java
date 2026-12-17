@@ -1,13 +1,12 @@
 package uk.gov.hmcts.ccd.sdk.impl;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.collect.ImmutableSet;
 import java.util.HashMap;
@@ -17,6 +16,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import uk.gov.hmcts.ccd.decentralised.dto.DecentralisedCaseDetails;
 import uk.gov.hmcts.ccd.domain.model.definition.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.CaseView;
@@ -26,8 +26,16 @@ import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
 import uk.gov.hmcts.ccd.sdk.ResolvedConfigRegistry;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.api.HasRole;
+import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.ccd.sdk.runtime.TaskListRuntime;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskListDraftChanges;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskListDraftStore;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskListHooks;
 
+/**
+ * The case view is projected through the real task list runtime. Only the case table is stood in for, as reading it
+ * needs the database that the full-stack tests cover.
+ */
 class CaseProjectionTaskListTest {
 
   enum Phase {
@@ -68,25 +76,49 @@ class CaseProjectionTaskListTest {
     }
   }
 
+  static class NoDrafts implements TaskListDraftStore {
+    @Override
+    public Optional<String> load(long caseReference, String eventId) {
+      return Optional.empty();
+    }
+
+    @Override
+    public void patch(long caseReference, String eventId, TaskListDraftChanges changes) {
+    }
+
+    @Override
+    public void reset(long caseReference, String eventId) {
+    }
+  }
+
   private final CaseDataRepository repository = mock(CaseDataRepository.class);
-  private final TaskListRuntime taskLists = mock(TaskListRuntime.class);
   private CaseProjectionService service;
 
   @BeforeEach
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings({"unchecked", "rawtypes"})
   void setUp() {
     var config = new ResolvedCCDConfig<>(Claim.class, Phase.class, Role.class, Map.of(),
         ImmutableSet.of(Phase.Open));
     var builder = new ConfigBuilderImpl<>(config);
     builder.caseType("TL", "Task list", "Task list");
     builder.jurisdiction("TLJ", "Task list", "Jurisdiction");
+    builder.decentralisedEvent("makeClaim", event -> SubmitResponse.<Phase>defaultResponse())
+        .forStates(Phase.Open).name("Make a claim")
+        .taskList(list -> list.tab("nextSteps")).fields()
+        .section("about-you", "About you", section -> { })
+        .page("aboutPage").mandatory(Claim::getCountry);
     var registry = new ResolvedConfigRegistry(List.of(builder.build()));
+    var mapper = new ObjectMapper();
+    var beans = new DefaultListableBeanFactory();
+    beans.registerSingleton("store", new NoDrafts());
+    var runtime = new TaskListRuntime(registry, mapper, (ObjectProvider) beans.getBeanProvider(TaskListDraftStore.class),
+        (ObjectProvider) beans.getBeanProvider(TaskListHooks.class));
+    var runtimes = new DefaultListableBeanFactory();
+    runtimes.registerSingleton("runtime", runtime);
     var definitions = mock(DefinitionRegistry.class);
     when(definitions.find(any())).thenReturn(Optional.empty());
-    var provider = mock(ObjectProvider.class);
-    when(provider.getIfAvailable()).thenReturn(taskLists);
-    service = new CaseProjectionService(repository, new ObjectMapper(), List.of(new ClaimView()), registry,
-        definitions, provider);
+    service = new CaseProjectionService(repository, mapper, List.of(new ClaimView()), registry, definitions,
+        (ObjectProvider) runtimes.getBeanProvider(TaskListRuntime.class));
     when(repository.getCase(anyLong())).thenAnswer(call -> stored(call.getArgument(0)));
     when(repository.getCases(any())).thenAnswer(call -> ((List<Long>) call.getArgument(0)).stream()
         .map(CaseProjectionTaskListTest::stored).toList());
@@ -103,24 +135,27 @@ class CaseProjectionTaskListTest {
     return raw;
   }
 
+  private static Map<String, JsonNode> dataOf(DecentralisedCaseDetails projected) {
+    return projected.getCaseDetails().getData();
+  }
+
   @Test
   void aSingleCaseRequestIsACaseViewAndGetsTheTaskListFields() {
-    service.load(List.of(1L));
+    var cases = service.load(List.of(1L));
 
-    verify(taskLists).addViewFields(eq("TL"), eq(1L), eq("Open"), any());
+    assertThat(dataOf(cases.get(0))).containsEntry("aboutYouStatus", new ObjectMapper().getNodeFactory()
+        .textNode("AVAILABLE")).containsKey("aboutYouEntryPage");
   }
 
   @Test
   void aRequestForSeveralCasesDoesNotGetThem() {
-    service.load(List.of(1L, 2L));
+    var cases = service.load(List.of(1L, 2L));
 
-    verify(taskLists, never()).addViewFields(any(), anyLong(), any(), any());
+    assertThat(cases).allSatisfy(projected -> assertThat(dataOf(projected)).doesNotContainKey("aboutYouStatus"));
   }
 
   @Test
   void theSnapshotOfASubmittedEventDoesNotGetThem() {
-    service.load(1L);
-
-    verify(taskLists, never()).addViewFields(any(), anyLong(), any(), any());
+    assertThat(dataOf(service.load(1L))).doesNotContainKey("aboutYouStatus");
   }
 }

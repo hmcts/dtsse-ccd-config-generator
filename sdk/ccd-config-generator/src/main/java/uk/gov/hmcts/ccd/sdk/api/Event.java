@@ -107,7 +107,9 @@ public class Event<T, R extends HasRole, S> {
   private Class dataClass;
   private static int eventCount;
 
-  /** True for decentralised events, whose submit handler replaces the callback lifecycle. */
+  /**
+   * True for decentralised events, whose submit handler replaces the callback lifecycle.
+   */
   public boolean hasSubmitHandler() {
     return onSubmit != null;
   }
@@ -116,7 +118,9 @@ public class Event<T, R extends HasRole, S> {
     return onStart != null;
   }
 
-  /** True for external events, which a frontend drives with a payload instead of case data. */
+  /**
+   * True for external events, which a frontend drives with a payload instead of case data.
+   */
   public boolean isExternal() {
     return submitType != null;
   }
@@ -129,7 +133,9 @@ public class Event<T, R extends HasRole, S> {
     return onStart.apply(event, user, clientContext);
   }
 
-  /** The start phase's handler, taking what an external event's handler needs as well as the case. */
+  /**
+   * The start phase's handler, taking what an external event's handler needs as well as the case.
+   */
   @FunctionalInterface
   private interface StartSlot<T, S> {
     Object apply(EventPayload<T, S> event, ExternalUser user, ClientContext clientContext);
@@ -143,19 +149,25 @@ public class Event<T, R extends HasRole, S> {
     return onSubmit.apply(event, payload, user);
   }
 
-  /** The submit phase's handler, taking what an external event's handler needs as well as the case. */
+  /**
+   * The submit phase's handler, taking what an external event's handler needs as well as the case.
+   */
   @FunctionalInterface
   private interface SubmitSlot<T, S> {
     SubmitResponse<S> apply(EventPayload<T, S> event, Object payload, ExternalUser user);
   }
 
-  /** A decentralised event's start handler, for code that calls it directly; null for an external event. */
+  /**
+   * A decentralised event's start handler, for code that calls it directly; null for an external event.
+   */
   @SuppressWarnings("unchecked")
   public Start<T, S> getStartHandler() {
     return onStart == null || isExternal() ? null : event -> (T) onStart.apply(event, null, ClientContext.none());
   }
 
-  /** A decentralised event's submit handler, for code that calls it directly; null for an external event. */
+  /**
+   * A decentralised event's submit handler, for code that calls it directly; null for an external event.
+   */
   public Submit<T, S> getSubmitHandler() {
     return onSubmit == null || isExternal() ? null : event -> onSubmit.apply(event, null, null);
   }
@@ -197,6 +209,15 @@ public class Event<T, R extends HasRole, S> {
           throw new IllegalStateException(
               "Event '%s' declares a taskList(...) but is not a decentralised event".formatted(id));
         }
+        if (result.getPreState() == null || result.getPreState().isEmpty()) {
+          throw new IllegalStateException(("Event '%s' creates the case, so its pages have no case to save progress"
+              + " on and it cannot declare a taskList(...)").formatted(id));
+        }
+        if (result.callbackUrls.containsKey(Webhook.AboutToStart)) {
+          throw new IllegalStateException(("Event '%s' has an about-to-start callback URL, which bypasses the SDK so"
+              + " the saved answers are never brought back at start; use an about-to-start handler instead")
+              .formatted(id));
+        }
         result.taskList = TaskListFactory.create(id, taskListConfig, result.fields);
         // Every page saves the user's progress, so every page needs a mid-event callback to do it.
         for (var section : result.taskList.getSections()) {
@@ -206,8 +227,7 @@ public class Event<T, R extends HasRole, S> {
             }
           }
         }
-        if (result.onStart == null && result.aboutToStartCallback == null
-            && !result.callbackUrls.containsKey(Webhook.AboutToStart)) {
+        if (result.onStart == null && result.aboutToStartCallback == null) {
           // The saved answers are brought back at start, so a task list event always has a start phase, unless it
           // has an about-to-start callback, which the executor gives the saved answers.
           result.onStart = (event, user, clientContext) -> event.caseData();
@@ -238,7 +258,9 @@ public class Event<T, R extends HasRole, S> {
       return this;
     }
 
-    /** Sets an external event's start handler. Called by the SDK's external event builder. */
+    /**
+     * Sets an external event's start handler. Called by the SDK's external event builder.
+     */
     public EventBuilder<T, R, S> externalStartHandler(ExternalStartHandler<?> start) {
       rejectCallbackUrl(Webhook.AboutToStart, true);
       this.onStart = (event, user, clientContext) -> rejectingOnThrow(() ->
@@ -246,12 +268,16 @@ public class Event<T, R extends HasRole, S> {
       return this;
     }
 
-    /** The payload's state as the enum constant an external handler is given; a case's states are an enum. */
+    /**
+     * The payload's state as the enum constant an external handler is given; a case's states are an enum.
+     */
     private static Enum<?> enumState(EventPayload<?, ?> event) {
       return event.state() instanceof Enum<?> state ? state : null;
     }
 
-    /** A handler may throw its rejection from deeper code rather than return it; both mean the same. */
+    /**
+     * A handler may throw its rejection from deeper code rather than return it; both mean the same.
+     */
     @SuppressWarnings("unchecked")
     private static <R> R rejectingOnThrow(Supplier<R> handler) {
       try {
@@ -412,7 +438,9 @@ public class Event<T, R extends HasRole, S> {
       return this;
     }
 
-    /** Sets the about-to-start handler with its retry timeouts. */
+    /**
+     * Sets the about-to-start handler with its retry timeouts.
+     */
     public EventBuilder<T, R, S> aboutToStartCallback(AboutToStart<T, S> aboutToStartCallback, int... retries) {
       aboutToStartCallback(aboutToStartCallback);
       setRetries(Webhook.AboutToStart, retries);
@@ -437,7 +465,9 @@ public class Event<T, R extends HasRole, S> {
       return this;
     }
 
-    /** Sets the submitted handler with its retry timeouts. */
+    /**
+     * Sets the submitted handler with its retry timeouts.
+     */
     public EventBuilder<T, R, S> submittedCallback(Submitted<T, S> submittedCallback, int... retries) {
       submittedCallback(submittedCallback);
       setRetries(Webhook.Submitted, retries);
@@ -462,7 +492,9 @@ public class Event<T, R extends HasRole, S> {
       return this;
     }
 
-    /** Sets the about-to-submit handler with its retry timeouts. */
+    /**
+     * Sets the about-to-submit handler with its retry timeouts.
+     */
     public EventBuilder<T, R, S> aboutToSubmitCallback(AboutToSubmit<T, S> aboutToSubmitCallback, int... retries) {
       aboutToSubmitCallback(aboutToSubmitCallback);
       setRetries(Webhook.AboutToSubmit, retries);
@@ -540,7 +572,9 @@ public class Event<T, R extends HasRole, S> {
       this.callbackUrls = value;
     }
 
-    /** Sets a decentralised event's submit handler. */
+    /**
+     * Sets a decentralised event's submit handler.
+     */
     public EventBuilder<T, R, S> submitHandler(Submit<T, S> handler) {
       rejectCallbackUrl(Webhook.AboutToSubmit, handler != null);
       rejectCallbackUrl(Webhook.Submitted, handler != null);
@@ -548,7 +582,9 @@ public class Event<T, R extends HasRole, S> {
       return this;
     }
 
-    /** Sets a decentralised event's start handler, which returns the case. */
+    /**
+     * Sets a decentralised event's start handler, which returns the case.
+     */
     public EventBuilder<T, R, S> startHandler(Start<T, S> handler) {
       rejectCallbackUrl(Webhook.AboutToStart, handler != null);
       this.onStart = handler == null ? null : (event, user, clientContext) -> handler.start(event);

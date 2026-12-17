@@ -38,7 +38,7 @@ public class TaskListTest {
     TaskListSection<Claim> submit = TaskListSection.<Claim>builder("submit", "Submit").completedBy("sot").build();
     submit.addPage("sot");
     underTest = new TaskList<>("makeClaim", new TaskListBuilder().tab("tab").submitSection("submit"),
-        List.of(about, rent, submit), () -> new EventPages(Map.of(), Map.of()));
+        List.of(about, rent, submit), () -> new EventPages(Map.of(), Map.of(), Map.of(), Map.of(), Set.of(), null));
   }
 
   private List<SectionStatus<Claim>> statusesOf(Claim claim, Set<String> saved) {
