@@ -194,7 +194,22 @@ public final class TaskListTab {
   }
 
   public static String shownField(TaskList<?> taskList) {
-    return camelCase(taskList.getEventId()) + "TaskListShown";
+    return shownField(taskList.getEventId());
+  }
+
+  /**
+   * The hidden field the case view fills while the task list of the event is shown.
+   */
+  public static String shownField(String eventId) {
+    return camelCase(eventId) + "TaskListShown";
+  }
+
+  /**
+   * The condition under which the task list of the event is not shown, for hiding wording that stands in for it,
+   * such as an earlier next steps text.
+   */
+  public static String notShownCondition(String eventId) {
+    return shownField(eventId) + "!=" + YES;
   }
 
   /**

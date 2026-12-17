@@ -150,7 +150,7 @@ public final class TaskListSummaryRenderer {
 
     Optional<String> custom(String path, JsonNode value, Slot slot, boolean item) {
       Optional<String> text = formatter.apply(new SummaryField(path, slot == null ? null : slot.type(),
-          slot == null ? null : slot.member(), item), value);
+          slot == null ? null : slot.member(), item, slot != null && slot.money()), value);
       return text == null ? Optional.empty() : text;
     }
   }

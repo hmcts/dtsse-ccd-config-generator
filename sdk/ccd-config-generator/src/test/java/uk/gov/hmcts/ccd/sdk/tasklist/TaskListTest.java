@@ -114,4 +114,10 @@ public class TaskListTest {
         .containsEntry("submitStatus", "NOT_AVAILABLE_YET")
         .doesNotContainKey("rentStatus");
   }
+
+  @Test
+  public void theNotShownConditionNamesTheShownFieldOfTheEvent() {
+    assertThat(TaskListTab.notShownCondition("resume-claim")).isEqualTo("resumeClaimTaskListShown!=\"Yes\"");
+    assertThat(TaskListTab.shownField("makeClaim")).isEqualTo("makeClaimTaskListShown");
+  }
 }

@@ -152,9 +152,26 @@ public class TaskListSummaryRendererTest {
     render();
 
     assertThat(asked).hasSize(1);
+    assertThat(asked.get(0).money()).isTrue();
     assertThat(asked.get(0).type().getRawClass()).isEqualTo(String.class);
     assertThat(asked.get(0).member().getAnnotation(uk.gov.hmcts.ccd.sdk.api.CCD.class).typeOverride())
         .isEqualTo(uk.gov.hmcts.ccd.sdk.type.FieldType.MoneyGBP);
+  }
+
+  @Test
+  public void onlyAMoneyMemberIsFlaggedAsMoney() {
+    section("one", "Section", "page");
+    field("page", "text", "Text");
+    answers.put("text", "raw");
+    List<SummaryField> asked = new ArrayList<>();
+    formatter = (field, value) -> {
+      asked.add(field);
+      return Optional.empty();
+    };
+
+    render();
+
+    assertThat(asked).extracting(SummaryField::money).containsExactly(false);
   }
 
   @Test
