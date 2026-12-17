@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ResolvableType;
 import org.springframework.stereotype.Service;
@@ -25,6 +26,7 @@ import uk.gov.hmcts.ccd.sdk.CaseViewRequest;
 import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
 import uk.gov.hmcts.ccd.sdk.ResolvedConfigRegistry;
 import uk.gov.hmcts.ccd.sdk.config.CcdCaseDataMapperConfiguration;
+import uk.gov.hmcts.ccd.sdk.runtime.TaskListRuntime;
 
 /**
  * Central place for loading {@link DecentralisedCaseDetails} with the
@@ -45,16 +47,19 @@ class CaseProjectionService {
   private final SingletonSupplier<Map<String, CaseViewBinding>> bindings;
   private final DefinitionRegistry definitionRegistry;
   private final GlobalSearchProcessorService globalSearchProcessorService;
+  private final ObjectProvider<TaskListRuntime> taskLists;
 
   CaseProjectionService(CaseDataRepository caseDataRepository,
                         @Qualifier(CcdCaseDataMapperConfiguration.CCD_CASE_DATA_OBJECT_MAPPER)
                         ObjectMapper mapper,
                         List<CaseView<?, ?>> caseViews,
                         ResolvedConfigRegistry configRegistry,
-                        DefinitionRegistry definitionRegistry) {
+                        DefinitionRegistry definitionRegistry,
+                        ObjectProvider<TaskListRuntime> taskLists) {
     this.caseDataRepository = caseDataRepository;
     this.mapper = mapper;
     this.definitionRegistry = definitionRegistry;
+    this.taskLists = taskLists;
     this.globalSearchProcessorService = new GlobalSearchProcessorService(new DefaultObjectMapperService(mapper));
     this.bindings = SingletonSupplier.of(() -> buildBindings(caseViews, configRegistry.asMap()));
   }
@@ -98,11 +103,17 @@ class CaseProjectionService {
     @SuppressWarnings({"rawtypes", "unchecked"})
     Object projected = ((CaseView) binding.caseView()).getCase(request, blobCase);
     Map<String, JsonNode> projectedData = mapper.convertValue(projected, JSON_NODE_MAP);
+    TaskListRuntime taskListRuntime = taskLists.getIfAvailable();
+    if (taskListRuntime != null) {
+      projectedData = new HashMap<>(projectedData);
+      taskListRuntime.addViewFields(caseTypeId, reference, state, projectedData);
+    }
+    Map<String, JsonNode> viewed = projectedData;
     Map<String, JsonNode> serialised = definitionRegistry.find(caseTypeId)
         .filter(definition -> definition.getCaseField(SEARCH_CRITERIA).isPresent())
         .map(caseTypeDefinition -> stabiliseSearchCriteriaIds(
-            globalSearchProcessorService.populateGlobalSearchData(caseTypeDefinition, projectedData)))
-        .orElse(projectedData);
+            globalSearchProcessorService.populateGlobalSearchData(caseTypeDefinition, viewed)))
+        .orElse(viewed);
 
     caseDetails.setData(serialised);
     return raw;

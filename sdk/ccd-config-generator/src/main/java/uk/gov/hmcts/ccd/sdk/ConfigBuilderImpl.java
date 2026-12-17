@@ -80,6 +80,7 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
   public ResolvedCCDConfig<T, S, R> build() {
     config.events = getEvents();
     config.tabs = buildBuilders(tabs, TabBuilder::build);
+    addTaskListTabs();
     config.workBasketResultFields = buildBuilders(workBasketResultFields, SearchBuilder::build);
     config.workBasketInputFields = buildBuilders(workBasketInputFields, SearchBuilder::build);
     config.searchResultFields = buildBuilders(searchResultFields, SearchBuilder::build);
@@ -97,6 +98,33 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
     config.complexTypeAuthorisations = Lists.newArrayList(complexTypeAuthorisations);
 
     return config;
+  }
+
+  /**
+   * Draws each task list event's task list on its tab, adding the tab when the service has not declared it.
+   */
+  private void addTaskListTabs() {
+    var taskListEvents = config.events.values().stream().filter(event -> event.getTaskList() != null).toList();
+    java.util.Set<String> sectionIds = new HashSet<>();
+    for (Event<T, R, S> event : taskListEvents) {
+      var taskList = event.getTaskList();
+      for (var section : taskList.getSections()) {
+        if (!sectionIds.add(section.getId())) {
+          throw new IllegalStateException("Section '%s' of event '%s' is declared by another task list event;"
+              + " section ids name case fields, so must be unique in a case type"
+              .formatted(section.getId(), event.getId()));
+        }
+      }
+      var tab = config.tabs.stream().filter(candidate -> candidate.getTabID().equals(taskList.getTabId()))
+          .findFirst()
+          .orElseGet(() -> {
+            var created = TabBuilder.<T, R>builder(config.caseClass, propertyUtils)
+                .tabID(taskList.getTabId()).labelText(taskList.getTabLabel()).build();
+            config.tabs.add(created);
+            return created;
+          });
+      uk.gov.hmcts.ccd.sdk.tasklist.TaskListTab.addTo(tab, taskList, config.jurId, config.caseType);
+    }
   }
 
   @Override

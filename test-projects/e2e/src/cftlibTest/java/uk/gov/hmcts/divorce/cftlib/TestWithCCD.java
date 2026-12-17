@@ -112,6 +112,7 @@ import uk.gov.hmcts.divorce.divorcecase.model.CaseData;
 import uk.gov.hmcts.divorce.stubs.StubDocumentStore;
 import uk.gov.hmcts.divorce.divorcecase.model.State;
 import uk.gov.hmcts.divorce.divorcecase.NoFaultDivorce;
+import uk.gov.hmcts.divorce.simplecase.SimpleCaseClaims;
 import uk.gov.hmcts.divorce.simplecase.SimpleCaseConfiguration;
 import uk.gov.hmcts.divorce.simplecase.UrlCallbackController;
 import uk.gov.hmcts.divorce.simplecase.model.SimpleCaseData;
@@ -197,6 +198,9 @@ public class TestWithCCD extends CftlibTest {
 
     @Autowired
     private JpaCaseNoteRepository jpaCaseNoteRepository;
+
+    @Autowired
+    private SimpleCaseClaims claims;
 
     @Autowired
     private CaseReindexingService reindexQueueService;
@@ -5024,6 +5028,91 @@ public class TestWithCCD extends CftlibTest {
         data.put("sdkEventPayload", payload);
         return HttpClientBuilder.create().build().execute(
             prepareEventRequestWithToken(EXTERNAL_EVENT_USER, eventId, data, token, reference));
+    }
+
+    @SneakyThrows
+    @Order(60)
+    @Test
+    void taskListEventKeepsAnswersAcrossPagesAndHoldsSubmissionUntilEverySectionIsDone() {
+        String user = "TEST_CASE_WORKER_USER@mailinator.com";
+        String eventId = SimpleCaseConfiguration.CLAIM_EVENT;
+        long reference = Long.parseLong(
+            (String) mapper.readValue(createSimpleCase(user, Map.of("subject", "Task list case")).body(), Map.class)
+                .get("id"));
+
+        Map<String, Object> view = taskListView(user, reference);
+        assertThat(view.get("aboutYouStatus"), equalTo("AVAILABLE"));
+        assertThat(view.get("aboutYouEntryPage"), equalTo("aboutPage"));
+        assertThat(view.get("tenancyStatus"), equalTo("NOT_AVAILABLE_YET"));
+        assertThat(view.get("checkAndSubmitStatus"), equalTo("NOT_AVAILABLE_YET"));
+
+        // Manage Case sends only the pages visited in its session, so a later page's payload lacks the earlier answers.
+        var startEvent = ccdApi.startEvent(getAuthorisation(user), getServiceAuth(), String.valueOf(reference), eventId);
+        taskListPage(user, reference, startEvent.getToken(), "aboutPage", Map.of("claimantName", "Ada"));
+        taskListPage(user, reference, startEvent.getToken(), "contactPage", Map.of("claimantEmail", "ada@example.com"));
+
+        view = taskListView(user, reference);
+        assertThat(view.get("aboutYouStatus"), equalTo("DONE"));
+        assertThat(view.get("tenancyStatus"), equalTo("AVAILABLE"));
+        assertThat(view.get("checkAndSubmitStatus"), equalTo("NOT_AVAILABLE_YET"));
+
+        var secondSession = ccdApi.startEvent(getAuthorisation(user), getServiceAuth(), String.valueOf(reference),
+            eventId);
+        var startData = mapper.convertValue(secondSession.getCaseDetails().getData(), SimpleCaseData.class);
+        assertThat("saved answers come back when the event starts", startData.getClaimantName(), equalTo("Ada"));
+
+        // The final page is entered in a fresh session, so its payload carries only its own answer.
+        var finalPage = taskListPage(user, reference, secondSession.getToken(), "sotPage",
+            Map.of("statementOfTruth", "I believe it"));
+        assertThat(finalPage.get("claimantName"), equalTo("Ada"));
+
+        var refused = HttpClientBuilder.create().build().execute(prepareEventRequestWithToken(
+            user, eventId, Map.of("statementOfTruth", "I believe it"), secondSession.getToken(), reference));
+        assertThat(EntityUtils.toString(refused.getEntity()),
+            containsString("Complete every section of the task list before submitting"));
+        assertThat(refused.getStatusLine().getStatusCode(), equalTo(422));
+
+        taskListPage(user, reference, secondSession.getToken(), "tenancyPage", Map.of("rentAmount", "750"));
+        view = taskListView(user, reference);
+        assertThat(view.get("tenancyStatus"), equalTo("DONE"));
+        assertThat(view.get("checkAndSubmitStatus"), equalTo("AVAILABLE"));
+
+        var accepted = HttpClientBuilder.create().build().execute(prepareEventRequestWithToken(
+            user, eventId, Map.of("statementOfTruth", "I believe it"), secondSession.getToken(), reference));
+        assertThat(EntityUtils.toString(accepted.getEntity()), accepted.getStatusLine().getStatusCode(), equalTo(201));
+
+        var submitted = claims.submitted(reference);
+        assertThat(submitted.getClaimantName(), equalTo("Ada"));
+        assertThat(submitted.getRentAmount(), equalTo("750"));
+        assertThat(submitted.getStatementOfTruth(), equalTo("I believe it"));
+    }
+
+    @SneakyThrows
+    private Map<String, Object> taskListView(String user, long reference) {
+        var viewed = ccdApi.getCase(getAuthorisation(user), getServiceAuth(), String.valueOf(reference));
+        return new LinkedHashMap<>(viewed.getData());
+    }
+
+    @SneakyThrows
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> taskListPage(String user, long reference, String token, String page,
+                                             Map<String, Object> data) {
+        String eventId = SimpleCaseConfiguration.CLAIM_EVENT;
+        var validate = buildRequest(user, BASE_URL + "/case-types/" + SimpleCaseConfiguration.CASE_TYPE
+            + "/validate?pageId=" + eventId + page, HttpPost::new);
+        withCcdAccept(validate, ACCEPT_CASE_DATA_VALIDATE);
+        validate.setEntity(new StringEntity(mapper.writeValueAsString(Map.of(
+            "data", data,
+            "event", Map.of("id", eventId),
+            "event_token", token,
+            "case_reference", String.valueOf(reference),
+            "ignore_warning", false
+        )), ContentType.APPLICATION_JSON));
+        try (var response = HttpClientBuilder.create().build().execute(validate)) {
+            var body = EntityUtils.toString(response.getEntity());
+            assertThat("validate returned " + body, response.getStatusLine().getStatusCode(), equalTo(200));
+            return (Map<String, Object>) mapper.readValue(body, Map.class).get("data");
+        }
     }
 
     @SneakyThrows

@@ -1,0 +1,157 @@
+package uk.gov.hmcts.ccd.sdk.tasklist;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.web.util.HtmlUtils;
+import uk.gov.hmcts.ccd.sdk.api.Tab;
+import uk.gov.hmcts.ccd.sdk.api.TabField;
+
+/**
+ * Draws a task list on a case tab from fixed labels, so that Manage Case can translate them: it only matches
+ * definition text, and translates a label before it substitutes the values. Each section has a label for each
+ * status, shown by a show condition on the section's status field, and its link takes the page to enter from the
+ * section's entry page field. The runtime fills the fields in when the case is viewed.
+ *
+ * <p>The fields are named after the section ID, as {@link #statusField} and {@link #entryField} give. Their values
+ * are the {@link TaskStatus} names and page IDs. Labels are one line each, as Manage Case's markdown handling
+ * would otherwise break up the HTML.
+ */
+public final class TaskListTab {
+
+  public static final String NEVER_SHOW = "[STATE]=\"NEVER_SHOW\"";
+
+  private static final String YES = "\"Yes\"";
+
+  private TaskListTab() {
+  }
+
+  /**
+
+   * Adds the task list's labels, and the fields their show conditions read, to {@code tab}.
+
+   */
+  public static <T> void addTo(Tab<?, ?> tab, TaskList<T> taskList, String jurisdictionId, String caseTypeId) {
+    List<TabField> fields = tab.getFields();
+    fields.add(hidden(shownField(taskList)));
+    for (TaskListSection<T> section : taskList.getSections()) {
+      fields.add(hidden(statusField(section)));
+      fields.add(hidden(entryField(section)));
+    }
+
+    String shown = shownField(taskList) + "=" + YES;
+    String lastGroup = null;
+    int groupNumber = 0;
+    for (TaskListSection<T> section : taskList.getSections()) {
+      if (section.getGroup() != null && !section.getGroup().equals(lastGroup)) {
+        lastGroup = section.getGroup();
+        fields.add(label(labelId(taskList, "group" + ++groupNumber), shown,
+            "<h2 class=\"govuk-heading-m\">" + escape(lastGroup) + "</h2>"));
+      }
+      for (TaskStatus status : TaskStatus.values()) {
+        fields.add(label(labelId(taskList, camelCase(section.getId()) + "_" + camelCase(
+                status.name().toLowerCase().replace('_', '-'))),
+            statusField(section) + "=\"" + status.name() + "\"",
+            row(taskList, section, status, jurisdictionId, caseTypeId)));
+      }
+    }
+  }
+
+  /**
+
+   * The case fields the task list needs the definition to declare, with the type of each.
+
+   */
+  public static <T> Map<String, String> fieldTypes(TaskList<T> taskList) {
+    Map<String, String> types = new LinkedHashMap<>();
+    types.put(shownField(taskList), "YesOrNo");
+    for (TaskListSection<T> section : taskList.getSections()) {
+      types.put(statusField(section), "Text");
+      types.put(entryField(section), "Text");
+    }
+    return types;
+  }
+
+  /**
+
+   * The values of the task list's fields for the sections that apply.
+
+   */
+  public static <T> Map<String, String> values(TaskList<T> taskList, List<SectionStatus<T>> statuses) {
+    Map<String, String> values = new LinkedHashMap<>();
+    values.put(shownField(taskList), "Yes");
+    for (SectionStatus<T> status : statuses) {
+      values.put(statusField(status.section()), status.status().name());
+      values.put(entryField(status.section()), status.entryPage());
+    }
+    return values;
+  }
+
+  public static String statusField(TaskListSection<?> section) {
+    return camelCase(section.getId()) + "Status";
+  }
+
+  public static String entryField(TaskListSection<?> section) {
+    return camelCase(section.getId()) + "EntryPage";
+  }
+
+  public static String shownField(TaskList<?> taskList) {
+    return camelCase(taskList.getEventId()) + "TaskListShown";
+  }
+
+  /**
+
+   * The link into the event at a page whose ID is given by {@code pageExpression}, which may be a field.
+
+   */
+  static String pagePath(String jurisdictionId, String caseTypeId, String eventId, String pageExpression) {
+    return "/cases/case-details/" + jurisdictionId + "/" + caseTypeId + "/${[CASE_REFERENCE]}/trigger/" + eventId
+        + "/" + eventId + pageExpression;
+  }
+
+  private static String labelId(TaskList<?> taskList, String suffix) {
+    return "taskList_" + camelCase(taskList.getEventId()) + "_" + suffix;
+  }
+
+  private static TabField hidden(String id) {
+    return TabField.builder().id(id).showCondition(NEVER_SHOW).build();
+  }
+
+  private static TabField label(String id, String showCondition, String text) {
+    return TabField.builder().id(id).showCondition(showCondition).label(text).build();
+  }
+
+  private static <T> String row(TaskList<T> taskList, TaskListSection<T> section, TaskStatus status,
+                                String jurisdictionId, String caseTypeId) {
+    String title = escape(section.getTitle());
+    String name = status.isLinked()
+        ? "<a class=\"govuk-link govuk-!-font-size-19\" href=\""
+            + pagePath(jurisdictionId, caseTypeId, taskList.getEventId(), "${" + entryField(section) + "}")
+            + "\">" + title + "</a>"
+        : "<div class=\"govuk-!-font-size-19\">" + title + "</div>";
+    return "<dl class=\"govuk-summary-list govuk-summary-list--no-border govuk-!-margin-0\">"
+        + "<div class=\"govuk-summary-list__row\">"
+        + "<dt class=\"govuk-summary-list__key govuk-!-font-weight-regular govuk-!-width-three-quarters "
+        + "govuk-!-padding-top-2 govuk-!-padding-bottom-2\">" + name + "</dt>"
+        + "<dd class=\"govuk-summary-list__value govuk-!-text-align-right govuk-!-padding-top-2 "
+        + "govuk-!-padding-bottom-2\"><strong class=\"govuk-tag govuk-tag--" + status.getTagColour() + "\">"
+        + escape(status.getLabel()) + "</strong></dd></div></dl>";
+  }
+
+  private static String escape(String text) {
+    return HtmlUtils.htmlEscape(text, "UTF-8");
+  }
+
+  /**
+
+   * CCD field IDs have no hyphens, so an ID such as {@code about-you} is {@code aboutYou}.
+
+   */
+  static String camelCase(String id) {
+    List<String> words = new ArrayList<>(List.of(id.split("-")));
+    StringBuilder camel = new StringBuilder(words.removeFirst());
+    words.forEach(word -> camel.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1)));
+    return camel.toString();
+  }
+}

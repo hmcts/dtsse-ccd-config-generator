@@ -11,12 +11,14 @@ import java.util.Hashtable;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import lombok.Builder;
 import lombok.Data;
 import lombok.ToString;
 import uk.gov.hmcts.ccd.sdk.api.Event.EventBuilder;
 import uk.gov.hmcts.ccd.sdk.api.Field.FieldBuilder;
 import uk.gov.hmcts.ccd.sdk.api.callback.MidEvent;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskListSection;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 
 @Builder
@@ -43,6 +45,10 @@ public class FieldCollection {
 
   private Map<String, String> pagesToMidEventRetries;
 
+  // The task list sections declared in order, each holding its pages.
+  @ToString.Exclude
+  private List<TaskListSection<?>> sections;
+
   private String rootFieldname;
 
   private String unwrappedParentPrefix;
@@ -63,6 +69,7 @@ public class FieldCollection {
     // own was last opened from this builder, or -1: a fluent setter reaching lastField() with no
     // field placed since would otherwise apply to whichever field happened to precede the scope.
     private int scopeOpenedAt = -1;
+    private TaskListSection<Type> currentSection;
 
     public static <Type, StateType, Parent> FieldCollectionBuilder<Type, StateType, Parent> builder(EventBuilder event,
         Parent parent, Class<Type> dataClass,
@@ -79,6 +86,7 @@ public class FieldCollection {
       result.pagesToMidEvent = new HashMap<>();
       result.pagesToMidEventUrl = new HashMap<>();
       result.pagesToMidEventRetries = new HashMap<>();
+      result.sections = new ArrayList<>();
       result.pageLabels = new Hashtable<>();
       result.propertyUtils = propertyUtils;
       return result;
@@ -779,9 +787,28 @@ public class FieldCollection {
 
     private FieldCollectionBuilder<Type, StateType, Parent> pageObj(String id) {
       this.pageId = id;
+      if (currentSection != null) {
+        currentSection.addPage(id);
+      }
       this.order = new IntRef();
       this.fieldDisplayOrder = new IntRef();
       this.pageDisplayOrder.increment();
+      return this;
+    }
+
+    /**
+     * Starts a task list section: the pages declared after it, until the next section, belong to it. Needs the
+     * event to declare {@code taskList(...)}.
+     */
+    public FieldCollectionBuilder<Type, StateType, Parent> section(String id, String title,
+        Consumer<TaskListSection.Builder<Type>> config) {
+      if (rootFieldname != null) {
+        throw new IllegalStateException("Task list sections are declared on an event, not inside a complex");
+      }
+      TaskListSection.Builder<Type> builder = TaskListSection.builder(id, title);
+      config.accept(builder);
+      currentSection = builder.build();
+      sections.add(currentSection);
       return this;
     }
 

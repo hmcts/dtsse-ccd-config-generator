@@ -1,0 +1,365 @@
+package uk.gov.hmcts.ccd.sdk.tasklist;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.junit.Before;
+import org.junit.Test;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import uk.gov.hmcts.ccd.sdk.ResolvedConfigRegistry;
+import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
+import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
+import uk.gov.hmcts.ccd.sdk.api.callback.MidEvent;
+import uk.gov.hmcts.ccd.sdk.runtime.TaskListRuntime;
+import uk.gov.hmcts.ccd.sdk.runtime.TaskListSession;
+import uk.gov.hmcts.reform.fpl.enums.State;
+
+@SuppressWarnings({"unchecked", "rawtypes"})
+public class TaskListSessionTest {
+
+  private static final long CASE = 1234L;
+  private static final ObjectMapper MAPPER = new ObjectMapper();
+
+  private final InMemoryDraftStore store = new InMemoryDraftStore();
+  private final ConditionalHooks hooks = new ConditionalHooks();
+  private TaskListSession session;
+  private TaskListRuntime runtime;
+
+  /** Routing the service works out from answers, and a decision of whether to use the task list. */
+  static class ConditionalHooks implements TaskListHooks<TaskListCase> {
+    boolean use = true;
+    boolean completes = true;
+
+    @Override
+    public boolean usesTaskList(long caseReference, String eventId) {
+      return use;
+    }
+
+    @Override
+    public void deriveRouting(TaskListCase data) {
+      data.setDerivedFlag(data.getCountry() == null ? null : "for-" + data.getCountry());
+    }
+
+    @Override
+    public Set<String> ignoredDraftKeys(JsonNode draft) {
+      return Set.of("ignoredKey");
+    }
+
+    @Override
+    public boolean completesEvent(TaskListCase data) {
+      return completes;
+    }
+  }
+
+  @Before
+  public void setUp() {
+    var builder = TaskListFixtures.newBuilder();
+    TaskListFixtures.threeSections(builder);
+    var registry = new ResolvedConfigRegistry(List.of(builder.build()));
+    var beans = new DefaultListableBeanFactory();
+    beans.registerSingleton("store", store);
+    beans.registerSingleton("hooks", hooks);
+    runtime = new TaskListRuntime(registry, MAPPER, (ObjectProvider) beans.getBeanProvider(TaskListDraftStore.class),
+        (ObjectProvider) beans.getBeanProvider(TaskListHooks.class));
+    session = runtime.open("TL_CASE", TaskListFixtures.EVENT, CASE).orElseThrow();
+  }
+
+  private static TaskListCase data(String country, String name) {
+    return TaskListCase.builder().country(country).yourName(name).build();
+  }
+
+  private AboutToStartOrSubmitResponse<TaskListCase, State> midEvent(String page, TaskListCase answers,
+                                                                   MidEvent<TaskListCase, State> handler) {
+    var details = new CaseDetails<TaskListCase, State>();
+    details.setId(CASE);
+    details.setData(answers);
+    return session.midEvent(page, details, details, handler);
+  }
+
+  private AboutToStartOrSubmitResponse<TaskListCase, State> save(String page, TaskListCase answers) {
+    return midEvent(page, answers, null);
+  }
+
+  private Set<String> savedPages() {
+    Set<String> pages = new java.util.TreeSet<>();
+    store.draft(CASE, TaskListFixtures.EVENT).path("savedPageIds").forEach(page -> pages.add(page.asText()));
+    return pages;
+  }
+
+  @Test
+  public void aMidEventSavesTheAnswersAndRecordsThePage() {
+    save("aboutPage", data("England", null));
+
+    JsonNode draft = store.draft(CASE, TaskListFixtures.EVENT);
+    assertThat(draft.get("country").asText()).isEqualTo("England");
+    assertThat(savedPages()).containsExactly("aboutPage");
+  }
+
+  @Test
+  public void aMidEventBringsBackAnswersOfPagesNotVisitedInTheSession() {
+    save("aboutPage", data("England", null));
+
+    var response = save("contactDetails", data(null, "Ada"));
+
+    assertThat(response.getData().getCountry()).isEqualTo("England");
+    assertThat(response.getData().getYourName()).isEqualTo("Ada");
+    assertThat(store.draft(CASE, TaskListFixtures.EVENT).get("country").asText()).isEqualTo("England");
+    assertThat(savedPages()).containsExactly("aboutPage", "contactDetails");
+  }
+
+  @Test
+  public void thePayloadWinsOverTheDraftForTheCurrentPage() {
+    save("aboutPage", data("England", null));
+
+    var response = save("aboutPage", data("Wales", null));
+
+    assertThat(response.getData().getCountry()).isEqualTo("Wales");
+    assertThat(store.draft(CASE, TaskListFixtures.EVENT).get("country").asText()).isEqualTo("Wales");
+  }
+
+  @Test
+  public void anAnswerTheUserEmptiedIsRemovedFromTheDraft() {
+    save("contactDetails", data(null, "Ada"));
+
+    var emptied = data(null, null);
+    var response = save("contactDetails", emptied);
+
+    assertThat(response.getData().getYourName()).isNull();
+    assertThat(store.draft(CASE, TaskListFixtures.EVENT).has("yourName")).isFalse();
+  }
+
+  @Test
+  public void aPageHandlerSeesTheMergedAnswersAndItsDerivedRoutingIsSaved() {
+    save("aboutPage", data("England", null));
+    List<String> seen = new java.util.ArrayList<>();
+
+    midEvent("contactDetails", data(null, "Ada"), (details, before) -> {
+      seen.add(details.getData().getCountry());
+      details.getData().setNotes("from the handler");
+      return AboutToStartOrSubmitResponse.<TaskListCase, State>builder().data(details.getData()).build();
+    });
+
+    assertThat(seen).containsExactly("England");
+    assertThat(store.draft(CASE, TaskListFixtures.EVENT).get("notes").asText()).isEqualTo("from the handler");
+    assertThat(store.draft(CASE, TaskListFixtures.EVENT).get("derivedFlag").asText()).isEqualTo("for-England");
+  }
+
+  @Test
+  public void aRejectedPageSavesItsAnswersButIsNotRecorded() {
+    var response = midEvent("aboutPage", data("England", null), (details, before) ->
+        AboutToStartOrSubmitResponse.<TaskListCase, State>builder().data(details.getData())
+            .errors(List.of("Not right")).build());
+
+    assertThat(response.getErrors()).containsExactly("Not right");
+    assertThat(store.draft(CASE, TaskListFixtures.EVENT).get("country").asText()).isEqualTo("England");
+    assertThat(savedPages()).isEmpty();
+  }
+
+  @Test
+  public void aRejectedPageWithdrawsItsSectionsCompletion() {
+    save("aboutPage", data("England", null));
+    save("contactDetails", data(null, "Ada"));
+    assertThat(savedPages()).contains("contactDetails");
+
+    midEvent("aboutPage", data("England", null), (details, before) ->
+        AboutToStartOrSubmitResponse.<TaskListCase, State>builder().errors(List.of("No")).build());
+
+    assertThat(savedPages()).doesNotContain("aboutPage", "contactDetails");
+  }
+
+  @Test
+  public void changingAnAnswerWithdrawsConfirmationOfItsOwnSectionOnly() {
+    save("aboutPage", data("England", null));
+    save("contactDetails", data(null, "Ada"));
+    save("rentPage", TaskListCase.builder().rentDue("100").build());
+    save("notesPage", new TaskListCase());
+    assertThat(savedPages()).contains("contactDetails", "notesPage");
+
+    save("aboutPage", data("Wales", null));
+
+    assertThat(savedPages()).contains("aboutPage", "notesPage").doesNotContain("contactDetails");
+  }
+
+  @Test
+  public void aCallbackThatClearsAnAnswerOfAnotherPageRemovesItAndUnsavesThatPage() {
+    save("aboutPage", data("England", null));
+    save("contactDetails", data(null, "Ada"));
+
+    midEvent("aboutPage", data("England", null), (details, before) -> {
+      details.getData().setYourName(null);
+      return AboutToStartOrSubmitResponse.<TaskListCase, State>builder().data(details.getData()).build();
+    });
+
+    assertThat(store.draft(CASE, TaskListFixtures.EVENT).has("yourName")).isFalse();
+    assertThat(savedPages()).containsExactly("aboutPage");
+  }
+
+  @Test
+  public void aPageWithoutAHandlerStillSaves() {
+    var response = save("sotPage", TaskListCase.builder().statementOfTruth("Yes").build());
+
+    assertThat(response.getData().getStatementOfTruth()).isEqualTo("Yes");
+    assertThat(savedPages()).containsExactly("sotPage");
+  }
+
+  @Test
+  public void aValueMergedFromTheDraftAndLeftAloneIsNotWrittenBack() {
+    save("aboutPage", data("England", null));
+    int writes = store.patches;
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"England","yourName":"Colleague","savedPageIds":["aboutPage"]}""");
+
+    save("contactDetails", data(null, null));
+
+    assertThat(store.patches).isGreaterThan(writes);
+    assertThat(store.draft(CASE, TaskListFixtures.EVENT).has("yourName")).isFalse();
+  }
+
+  @Test
+  public void keysTheServiceIgnoresAreNotBroughtBack() {
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"England","ignoredKey":"x","savedPageIds":["aboutPage"]}""");
+
+    var merged = (TaskListCase) session.mergeSavedAnswers(new TaskListCase(), "contactDetails");
+
+    assertThat(merged.getCountry()).isEqualTo("England");
+    assertThat(MAPPER.valueToTree(merged).has("ignoredKey")).isFalse();
+  }
+
+  @Test
+  public void aHiddenPagesAnswersAreLeftOutOfWhatIsSubmitted() {
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"Wales","notes":"for a page that is hidden in Wales","yourName":"Ada",
+         "savedPageIds":["aboutPage","contactDetails"]}""");
+
+    var forMidEvent = (TaskListCase) session.mergeSavedAnswers(new TaskListCase(), "sotPage");
+    var forSubmit = (TaskListCase) session.mergeForSubmit(new TaskListCase());
+
+    assertThat(forMidEvent.getYourName()).isEqualTo("Ada");
+    assertThat(forSubmit.getYourName()).isEqualTo("Ada");
+    assertThat(forSubmit.getNotes()).isNull();
+  }
+
+  @Test
+  public void aSubmissionWithNoDraftIsNotHeldToTheTaskList() {
+    assertThat(session.incompleteErrors(new TaskListCase())).isEmpty();
+  }
+
+  @Test
+  public void aSubmissionIsRefusedUntilEverySectionIsDone() {
+    save("aboutPage", TaskListCase.builder().country("England").claimsRent("Yes").build());
+    save("defendantPage", TaskListCase.builder().defendant(TaskListCase.Person.builder().firstName("Bob")
+        .contact(TaskListCase.Contact.builder().phone("1").build()).build()).build());
+    save("contactDetails", data(null, "Ada"));
+
+    var answers = (TaskListCase) session.mergeForSubmit(new TaskListCase());
+
+    assertThat(session.incompleteErrors(answers)).containsExactly(TaskListBuilder.DEFAULT_INCOMPLETE_MESSAGE);
+  }
+
+  @Test
+  public void aSubmissionIsAllowedOnceEverySectionIsDone() {
+    save("aboutPage", TaskListCase.builder().country("England").claimsRent("Yes").build());
+    save("defendantPage", TaskListCase.builder().defendant(TaskListCase.Person.builder().firstName("Bob")
+        .contact(TaskListCase.Contact.builder().phone("1").build()).build()).build());
+    save("contactDetails", data(null, "Ada"));
+    save("rentPage", TaskListCase.builder().rentDue("100").build());
+    save("notesPage", new TaskListCase());
+
+    var answers = (TaskListCase) session.mergeForSubmit(new TaskListCase());
+
+    assertThat(session.incompleteErrors(answers)).isEmpty();
+  }
+
+  @Test
+  public void anEventThatIsNotCompletedByTheSubmissionIsNotHeldToTheTaskList() {
+    hooks.completes = false;
+
+    assertThat(session.completesEvent(new TaskListCase())).isFalse();
+  }
+
+  @Test
+  public void aSessionIsNotOpenedWhenTheServiceSaysNotToUseTheTaskList() {
+    hooks.use = false;
+
+    assertThat(runtime.open("TL_CASE", TaskListFixtures.EVENT, CASE)).isEmpty();
+    assertThat(runtime.open("TL_CASE", "unknownEvent", CASE)).isEmpty();
+  }
+
+  @Test
+  public void aLegacyDraftWithAnswersIsSeededWithItsPagesWhenFirstSaved() {
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"England","claimsRent":"No","yourName":"Ada"}""");
+
+    save("sotPage", TaskListCase.builder().statementOfTruth("Yes").build());
+
+    assertThat(savedPages()).contains("sotPage", "aboutPage", "contactDetails");
+  }
+
+  @Test
+  public void aLegacyDraftIsNotHeldToTheTaskList() {
+    store.put(CASE, TaskListFixtures.EVENT, """
+        {"country":"England"}""");
+
+    assertThat(session.incompleteErrors(new TaskListCase())).isEmpty();
+  }
+
+  @Test
+  public void viewValuesReportProgressFromTheDraft() {
+    save("aboutPage", data("England", null));
+
+    Map<String, String> values = session.viewValues(MAPPER.createObjectNode());
+
+    assertThat(values).containsEntry("makeClaimTaskListShown", "Yes")
+        .containsEntry("aboutYouStatus", "IN_PROGRESS")
+        .containsEntry("aboutYouEntryPage", "aboutPage")
+        .containsEntry("checkAndSubmitStatus", "NOT_AVAILABLE_YET");
+  }
+
+  @Test
+  public void viewValuesWithoutADraftMakeTheFirstSectionAvailable() {
+    Map<String, String> values = session.viewValues(MAPPER.createObjectNode());
+
+    assertThat(values).containsEntry("aboutYouStatus", "AVAILABLE").doesNotContainKey("rentStatus");
+  }
+
+  @Test
+  public void aSectionThatAppliesOnlyWhenAnAnswerSaysSoIsOffTheListUntilThen() {
+    Map<String, String> without = session.viewValues(MAPPER.createObjectNode());
+    save("aboutPage", TaskListCase.builder().country("England").claimsRent("Yes").build());
+    Map<String, String> with = session.viewValues(MAPPER.createObjectNode());
+
+    assertThat(without).doesNotContainKey("rentStatus");
+    assertThat(with).containsKey("rentStatus");
+    save("aboutPage", TaskListCase.builder().country("England").claimsRent("No").build());
+    assertThat(session.viewValues(MAPPER.createObjectNode())).doesNotContainKey("rentStatus");
+  }
+
+  @Test
+  public void aNestedCompleteKeepsMembersTheServiceWorksOutWhileTheUserAnswersReplace() {
+    var saved = TaskListCase.Person.builder().firstName("Bob").derivedName("BOB")
+        .contact(TaskListCase.Contact.builder().phone("1").derivedPhone("+441").build()).build();
+    store.put(CASE, TaskListFixtures.EVENT, MAPPER.valueToTree(Map.of("defendant", saved,
+        "savedPageIds", List.of("defendantPage"))).toString());
+
+    var payload = TaskListCase.builder().defendant(TaskListCase.Person.builder().firstName("Rob")
+        .contact(TaskListCase.Contact.builder().phone(null).build()).build()).build();
+    var response = save("defendantPage", payload);
+
+    var defendant = response.getData().getDefendant();
+    assertThat(defendant.getFirstName()).isEqualTo("Rob");
+    assertThat(defendant.getDerivedName()).isEqualTo("BOB");
+    assertThat(defendant.getContact().getPhone()).isNull();
+    assertThat(defendant.getContact().getDerivedPhone()).isEqualTo("+441");
+    JsonNode stored = store.draft(CASE, TaskListFixtures.EVENT).get("defendant");
+    assertThat(stored.path("firstName").asText()).isEqualTo("Rob");
+    assertThat(stored.path("derivedName").asText()).isEqualTo("BOB");
+    assertThat(stored.path("contact").has("phone")).isFalse();
+    assertThat(stored.path("contact").path("derivedPhone").asText()).isEqualTo("+441");
+  }
+}

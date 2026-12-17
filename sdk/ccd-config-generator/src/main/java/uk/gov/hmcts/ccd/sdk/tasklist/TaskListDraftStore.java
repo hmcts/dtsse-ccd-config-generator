@@ -1,0 +1,36 @@
+package uk.gov.hmcts.ccd.sdk.tasklist;
+
+import java.util.Optional;
+
+/**
+ * Where a service keeps the answers a user has saved for a task list event, one draft for each case, event and
+ * whoever the service says the draft belongs to, such as the user or their organisation.
+ *
+ * <p>A draft is one JSON object of the case data's keys, with the pages the user has saved recorded in it under
+ * {@link TaskListDraftChanges#SAVED_PAGE_IDS_KEY}. The SDK works out what to write; the store applies it, and
+ * {@link TaskListDraftChanges#applyTo} does so for a store that keeps the document as one value. Calls run in the
+ * event's transaction where there is one.
+ */
+public interface TaskListDraftStore {
+
+  /**
+
+   * The draft as JSON, or empty when none has been saved.
+
+   */
+  Optional<String> load(long caseReference, String eventId);
+
+  /**
+
+   * Applies the changes to the draft, creating it when there is none.
+
+   */
+  void patch(long caseReference, String eventId, TaskListDraftChanges changes);
+
+  /**
+
+   * Empties the draft, keeping it in place so a submit made from a stale page is refused as having no progress.
+
+   */
+  void reset(long caseReference, String eventId);
+}

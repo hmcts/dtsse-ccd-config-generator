@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import uk.gov.hmcts.ccd.decentralised.dto.DecentralisedCaseEvent;
@@ -17,6 +18,8 @@ import uk.gov.hmcts.ccd.sdk.api.DecentralisedConfigBuilder;
 import uk.gov.hmcts.ccd.sdk.api.Event;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
+import uk.gov.hmcts.ccd.sdk.runtime.TaskListRuntime;
+import uk.gov.hmcts.ccd.sdk.runtime.TaskListSession;
 
 /**
  * Submission flow that relies on the decentralised submit handler instead of the
@@ -30,6 +33,7 @@ class DecentralisedSubmissionHandler implements CaseSubmissionHandler {
   private final ResolvedConfigRegistry registry;
   private final ObjectMapper mapper;
   private final CaseDataRepository caseDataRepository;
+  private final ObjectProvider<TaskListRuntime> taskLists;
 
   @Override
   public CaseSubmissionHandlerResult apply(DecentralisedCaseEvent event, IdamService.User user) {
@@ -87,8 +91,25 @@ class DecentralisedSubmissionHandler implements CaseSubmissionHandler {
     }
 
     Object domainCaseData = mapper.convertValue(data, registry.getRequired(caseType).getCaseClass());
-    return eventConfig.submit(new EventPayload(caseRef, domainCaseData, urlParams, afterCommit, null, state),
-        null, null);
+    TaskListRuntime runtime = taskLists.getIfAvailable();
+    Optional<TaskListSession> taskList = runtime == null ? Optional.empty()
+        : runtime.open(caseType, eventId, caseRef);
+    boolean completes = false;
+    if (taskList.isPresent()) {
+      domainCaseData = taskList.get().mergeForSubmit(domainCaseData);
+      completes = taskList.get().completesEvent(domainCaseData);
+      List<String> incomplete = completes ? taskList.get().incompleteErrors(domainCaseData) : List.of();
+      if (!incomplete.isEmpty()) {
+        return SubmitResponse.builder().errors(incomplete).build();
+      }
+    }
+    SubmitResponse<?> response = eventConfig.submit(
+        new EventPayload(caseRef, domainCaseData, urlParams, afterCommit, null, state), null, null);
+    if (completes && (response.getErrors() == null || response.getErrors().isEmpty())) {
+      // The draft is in the service's database, so it goes in the event's transaction.
+      taskList.get().discardDraft();
+    }
+    return response;
   }
 
   /**

@@ -1,0 +1,55 @@
+package uk.gov.hmcts.ccd.sdk.tasklist;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import java.util.Set;
+
+/**
+ * The rules a service adds to its task list events, as a bean per case data type. Every method has a default that
+ * adds nothing, so a service implements only the ones it needs.
+ *
+ * @param <T> the case data
+ */
+public interface TaskListHooks<T> {
+
+  /**
+
+   * Case types this applies to; empty means every case type with this case data class.
+
+   */
+  default Set<String> caseTypeIds() {
+    return Set.of();
+  }
+
+  /**
+   * Whether the task list is used for the current user, case and event. When it is not, the SDK leaves the event's
+   * pages, submission and case view alone. The current user is the service's to read, from its own security context.
+   */
+  default boolean usesTaskList(long caseReference, String eventId) {
+    return true;
+  }
+
+  /**
+   * Works out, in place, the flags that the event's callbacks set from the answers and that show conditions read.
+   * It is applied again to the answers when statuses are worked out, so a flag set by a callback earlier cannot go
+   * stale when the answer it came from is changed.
+   */
+  default void deriveRouting(T data) {
+  }
+
+  /**
+
+   * Keys of a saved draft that are not answers to bring back, such as routing read live.
+
+   */
+  default Set<String> ignoredDraftKeys(JsonNode draft) {
+    return Set.of();
+  }
+
+  /**
+   * Whether a submission completes the event, as opposed to saving it for later. Only a completing submission has
+   * to find every section done, and only it discards the draft.
+   */
+  default boolean completesEvent(T data) {
+    return true;
+  }
+}

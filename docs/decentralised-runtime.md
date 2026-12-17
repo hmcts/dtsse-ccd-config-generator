@@ -285,6 +285,70 @@ private ExternalSubmitResponse<State> submit(ExternalSubmitRequest<ReviewDecisio
 
 A decentralised event's handler registers work the same way, through `EventPayload.afterCommit(Runnable)`.
 
+## Task lists
+
+A decentralised event with many pages can be worked through as a task list on a case tab: sections the user enters in any order the rules allow, each with a status. Declare the sections on the event; the SDK generates the tab and the fields behind it, and the runtime keeps the user's answers as they move between pages.
+
+```java
+configBuilder.decentralisedEvent("makeClaim", this::submit, this::start)
+    .forStates(State.Draft)
+    .grant(Permission.CRU, UserRole.SOLICITOR)
+    .taskList(t -> t.tab("nextSteps").submitSection("checkAndSubmit"))
+    .fields()
+    .section("aboutYou", "About you and your contact preferences", s -> s
+        .group("1. Your claim")
+        .entryPage(data -> data.isWales() ? "aboutYouWales" : "claimantInformation") // default: first page
+        .completedBy("contactPreferences")       // default: last page; may depend on the data
+        .appliesWhen(data -> true)               // default: always
+        .requires("otherSectionId"))             // sections declared earlier
+    .page("claimantInformation", this::midEvent)
+    .mandatory(CaseData::getClaimantName)
+    .page("contactPreferences")
+    .optional(CaseData::getContactEmail)
+    .section("checkAndSubmit", "Check your answers and submit", s -> s.group("2. Submit"))
+    .page("statementOfTruth")
+    .mandatory(CaseData::getStatementOfTruth);
+```
+
+A section is Not available yet until the sections it requires have every question they show answered, Available until a question is answered, In progress until every question is answered and one of its `completedBy` pages has been saved, then Done. The submit section waits for every other section that applies to be Done, and the event cannot be submitted until they are.
+
+The declaration is checked when the definition is generated: sections must be contiguous, and every page belongs to exactly one section; entry and completing pages, and the sections `requires` names, must exist and come from the section or before it; and every page and field show condition must be one the SDK's `ShowConditionEvaluator`, which follows Manage Case's parser, can read.
+
+### Generated definition
+
+For each task list event the generator adds, on the tab named in `taskList(...)` (created when the service has not declared it):
+
+- a label for each status of each section, shown by a show condition on the section's status field, so Manage Case can translate the fixed text. The link is `/cases/case-details/<jurisdiction>/<caseType>/${[CASE_REFERENCE]}/trigger/<event>/<event>${<section>EntryPage}`;
+- hidden case fields `<section>Status`, `<section>EntryPage` and `<event>TaskListShown`. A section ID such as `about-you` is written `aboutYou`. Section IDs name case fields, so they are unique across a case type's task list events.
+
+Every page of the event gets a mid-event callback, served by the SDK, that saves progress.
+
+### Runtime
+
+The service provides a draft store, which the runtime uses for every task list event:
+
+```java
+@Component
+class ClaimDraftStore implements TaskListDraftStore {
+    Optional<String> load(long caseReference, String eventId) { ... }          // the draft as JSON
+    void patch(long caseReference, String eventId, TaskListDraftChanges changes) { ... }
+    void reset(long caseReference, String eventId) { ... }
+}
+```
+
+A draft is one JSON object of case data keys with the saved pages under `savedPageIds`. `patch` receives the keys to set whole and to remove and the pages to record or withdraw; a store that keeps the document as one value calls `changes.applyTo(existing)` inside its own transaction. The store reads the current user or organisation from the service's own context to choose the draft.
+
+With a task list event, the runtime:
+
+- at start, mid-event and submit, puts the saved draft underneath the payload, because Manage Case sends only the pages the user visited in the session, and leaves out the answers of pages whose show condition is false (at submit, every hidden page's answers);
+- after each page's handler, writes back what changed, records the page as saved unless its handler returned errors, replaces the page's own answers whole, removes those the user emptied or a callback cleared, and withdraws the confirmation of the page's section when an earlier answer in it changed;
+- when the case is viewed in a state the event can start from, works out each section's status from the answers and saved pages and fills the generated fields;
+- refuses a submission with the submit section's error until every section that applies is Done, and discards the draft after a submission that succeeds.
+
+A service tunes this with a `TaskListHooks<CaseData>` bean, every method of which is optional: `usesTaskList(caseReference, eventId)` to switch the task list off for some users (for example citizens), `deriveRouting(data)` to work out the flags its callbacks set and show conditions read, `ignoredDraftKeys(draft)` for keys that are routing rather than answers, and `completesEvent(data)` to tell a final submission from a save for later. Drafts saved before progress was recorded, which have answers but no `savedPageIds`, are treated as having the pages that hold answers saved and are not held to the task list.
+
+Not covered: a summary page of the answers, starting again, and Welsh translation of the labels beyond their being fixed text.
+
 ## Supplementary data
 
 Supplementary data operations are implemented and persisted in the `ccd.case_data` table via [`SupplementaryDataService`](../sdk/decentralised-runtime/src/main/java/uk/gov/hmcts/ccd/sdk/impl/SupplementaryDataService.java), using PostgreSQL’s JSON functions to apply `$set`/`$inc` style updates atomically.

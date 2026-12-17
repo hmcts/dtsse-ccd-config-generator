@@ -1,0 +1,147 @@
+package uk.gov.hmcts.ccd.sdk.tasklist;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+/**
+ * The ordered sections of a multi-page event, and the rules for working out what each section's status is from the
+ * current answers.
+ *
+ * @param <T> the case data the sections' rules are evaluated against
+ */
+public final class TaskList<T> {
+
+  private final String eventId;
+  private final String tabId;
+  private final String tabLabel;
+  private final String submitSectionId;
+  private final String incompleteMessage;
+  private final List<TaskListSection<T>> sections;
+  private final Supplier<EventPages> eventPages;
+
+  TaskList(String eventId, TaskListBuilder config, List<TaskListSection<T>> sections,
+           Supplier<EventPages> eventPages) {
+    this.eventId = eventId;
+    this.tabId = config.getTabId();
+    this.tabLabel = config.getTabLabel();
+    this.submitSectionId = config.getSubmitSectionId();
+    this.incompleteMessage = config.getIncompleteMessage();
+    this.sections = List.copyOf(sections);
+    this.eventPages = eventPages;
+  }
+
+  public String getEventId() {
+    return eventId;
+  }
+
+  public String getTabId() {
+    return tabId;
+  }
+
+  public String getTabLabel() {
+    return tabLabel;
+  }
+
+  /**
+
+   * The section that submits the event, or null when the event declares none.
+
+   */
+  public String getSubmitSectionId() {
+    return submitSectionId;
+  }
+
+  public String getIncompleteMessage() {
+    return incompleteMessage;
+  }
+
+  public List<TaskListSection<T>> getSections() {
+    return sections;
+  }
+
+  /**
+
+   * What the event's pages ask for and when they are shown.
+
+   */
+  public EventPages getEventPages() {
+    return eventPages.get();
+  }
+
+  public boolean isSubmitSection(TaskListSection<T> section) {
+    return section.getId().equals(submitSectionId);
+  }
+
+  /**
+
+   * How many of a section's question pages are shown, and how many of those are answered.
+
+   */
+  public record QuestionProgress(int shown, int answered) {
+
+    public static final QuestionProgress NONE = new QuestionProgress(0, 0);
+
+    public boolean allAnswered() {
+      return answered == shown;
+    }
+  }
+
+  /**
+   * Statuses of the sections that apply to {@code data}, in declared order, worked out from the current answers.
+   * A section that requires named sections is Not available yet until each of them, where it applies, has all its
+   * questions answered, or shows none, whether or not the user has confirmed it. The submit section waits for every
+   * other section to be Done. Otherwise a section is Available while none of its questions is answered, In progress
+   * once some are, or all are but the user has not confirmed it, and Done when all are answered and it is
+   * confirmed.
+   *
+   * @param progress the answered questions of a section
+   */
+  public List<SectionStatus<T>> statuses(T data, Set<String> savedPageIds,
+                                         Function<TaskListSection<T>, QuestionProgress> progress) {
+    List<TaskListSection<T>> applicable = sections.stream()
+        .filter(section -> section.appliesTo(data))
+        .toList();
+    Map<String, TaskStatus> resolved = new HashMap<>();
+
+    return applicable.stream()
+        .map(section -> new SectionStatus<>(
+            section,
+            statusOf(section, applicable, data, savedPageIds, progress, resolved),
+            section.entryPageFor(data)))
+        .toList();
+  }
+
+  private TaskStatus statusOf(TaskListSection<T> section, List<TaskListSection<T>> applicable, T data,
+                              Set<String> savedPageIds,
+                              Function<TaskListSection<T>, QuestionProgress> progress,
+                              Map<String, TaskStatus> resolved) {
+    TaskStatus known = resolved.get(section.getId());
+    if (known != null) {
+      return known;
+    }
+    boolean submit = isSubmitSection(section);
+    boolean prerequisitesDone = applicable.stream()
+        .filter(other -> other != section)
+        .filter(other -> submit || section.getRequiredSectionIds().contains(other.getId()))
+        .allMatch(other -> submit
+            ? statusOf(other, applicable, data, savedPageIds, progress, resolved) == TaskStatus.DONE
+            : progress.apply(other).allAnswered());
+    TaskStatus status = prerequisitesDone
+        ? ownStatus(section, data, savedPageIds, progress.apply(section))
+        : TaskStatus.NOT_AVAILABLE_YET;
+    resolved.put(section.getId(), status);
+    return status;
+  }
+
+  private TaskStatus ownStatus(TaskListSection<T> section, T data, Set<String> savedPageIds,
+                               QuestionProgress progress) {
+    if (progress.allAnswered() && section.isConfirmed(data, savedPageIds)) {
+      return TaskStatus.DONE;
+    }
+    return progress.answered() > 0 ? TaskStatus.IN_PROGRESS : TaskStatus.AVAILABLE;
+  }
+}
