@@ -14,7 +14,7 @@ import uk.gov.hmcts.reform.fpl.enums.UserRole;
 /**
  * Exercises {@code grantHistoryOnly}. LOCAL_AUTHORITY is only history-only on the event, so it reads
  * the event's label and list fields and gets no state access. HMCTS_ADMIN is granted CRU and is also
- * named in {@code grantHistoryOnly}, so it keeps CRU on the fields but, as on master, gets no state access.
+ * named in {@code grantHistoryOnly}, so it keeps CRU on the fields and gets no state access from the event.
  */
 @Component
 public class HistoryOnlyGrantsCaseType
