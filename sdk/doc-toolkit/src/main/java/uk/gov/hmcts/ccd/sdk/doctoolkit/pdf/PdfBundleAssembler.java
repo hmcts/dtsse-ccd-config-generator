@@ -26,7 +26,7 @@ public final class PdfBundleAssembler {
 
   public static final String COVER_PAGE_BOOKMARK = "Cover Page";
 
-  static final long MAX_MAIN_MEMORY_BYTES = 64L * 1024 * 1024;
+  private static final long MAX_MAIN_MEMORY_BYTES = 64L * 1024 * 1024;
 
   public AssemblyResult assemble(AssemblyRequest request, Path workDir) throws IOException {
     Checks.requireNonNull(request, "request");
@@ -37,9 +37,7 @@ public final class PdfBundleAssembler {
     Files.createDirectories(workDir);
     Path output = workDir.resolve(request.outputFileName());
     Files.deleteIfExists(output);
-    MemoryUsageSetting memory =
-        MemoryUsageSetting.setupMixed(MAX_MAIN_MEMORY_BYTES).setTempDir(workDir.toFile());
-    try (ScratchFile scratch = new ScratchFile(memory)) {
+    try (ScratchFile scratch = scratchFile(workDir)) {
       return new Run(request, workDir, output, sharedStreamCache(scratch)).merge();
     } catch (Exception e) {
       Files.deleteIfExists(output);
@@ -51,14 +49,17 @@ public final class PdfBundleAssembler {
    * Watermarks every page of {@code pdf}, returning a new file in {@code workDir}.
    */
   public static Path watermark(Path pdf, Watermark watermark, Path workDir) throws IOException {
-    MemoryUsageSetting memory =
-        MemoryUsageSetting.setupMixed(MAX_MAIN_MEMORY_BYTES).setTempDir(workDir.toFile());
-    try (ScratchFile scratch = new ScratchFile(memory)) {
+    try (ScratchFile scratch = scratchFile(workDir)) {
       return WatermarkRenderer.apply(pdf, watermark, workDir, sharedStreamCache(scratch));
     }
   }
 
-  static StreamCacheCreateFunction sharedStreamCache(ScratchFile scratch) {
+  private static ScratchFile scratchFile(Path workDir) throws IOException {
+    return new ScratchFile(
+        MemoryUsageSetting.setupMixed(MAX_MAIN_MEMORY_BYTES).setTempDir(workDir.toFile()));
+  }
+
+  private static StreamCacheCreateFunction sharedStreamCache(ScratchFile scratch) {
     return () -> new SharedScratchCache(scratch);
   }
 
@@ -78,7 +79,7 @@ public final class PdfBundleAssembler {
   }
 
   private static final class Run {
-    private final Logger log = LoggerFactory.getLogger(Run.class);
+    private static final Logger log = LoggerFactory.getLogger(Run.class);
     private final AssemblyRequest request;
     private final BundlePresentation presentation;
     private final Path workDir;
@@ -176,9 +177,9 @@ public final class PdfBundleAssembler {
       itemOrdinal++;
       String drawnTitle = TocRenderer.drawnItemTitle(item.title(), itemOrdinal, fonts);
       if (!drawnTitle.equals(item.title())) {
-        log.warn("The title of document " + itemOrdinal + " has no drawable characters; the"
-                + " fallback row text '" + drawnTitle + "' was used in the contents and on"
-                + " generated pages. The bookmark keeps the original title.");
+        log.warn("The title of document {} has no drawable characters; the fallback row text"
+            + " '{}' was used in the contents and on generated pages. The bookmark keeps the"
+            + " original title.", itemOrdinal, drawnTitle);
       }
       int coverIndex = -1;
       if (presentation.documentCoverSheets()) {
@@ -195,8 +196,8 @@ public final class PdfBundleAssembler {
         final int pageIndex = currentPage;
         GeneratedPages.addEmptySectionPage(document, drawnTitle, fonts);
         currentPage++;
-        log.info("The expected section '" + item.title() + "' contains no documents;"
-                + " the standard visible placeholder page was included.");
+        log.info("The expected section '{}' contains no documents; the standard visible"
+            + " placeholder page was included.", item.title());
         finishGeneratedItem(item, drawnTitle, parentOutline, coverIndex, pageIndex);
       }
     }
@@ -225,9 +226,9 @@ public final class PdfBundleAssembler {
             coverIndex >= 0 ? coverIndex : startIndex);
         if (!source.generated() && outline.copySourceOutline(documentOutlineItem, sourceOutline,
             newDoc.getDocumentCatalog(), startIndex)) {
-          log.warn("The document '" + item.title() + "' has an outline with a circular reference or"
-                  + " nesting deeper than " + OutlineBuilder.MAX_COPY_DEPTH
-                  + " levels; the excess was dropped from the bundle's bookmarks.");
+          log.warn("The document '{}' has an outline with a circular reference or nesting"
+              + " deeper than {} levels; the excess was dropped from the bundle's bookmarks.",
+              item.title(), OutlineBuilder.MAX_COPY_DEPTH);
         }
         recordPlacement(item, coverIndex, startIndex, pages);
         currentPage += pages;
@@ -248,11 +249,10 @@ public final class PdfBundleAssembler {
           document.removePage(document.getNumberOfPages() - 1);
         }
         newDoc.getDocumentCatalog().setStructureTreeRoot(new PDStructureTreeRoot());
-        log.warn("Replacing malformed PDF structure tree of {}", item.title());
         merger.appendDocument(document, newDoc);
-        log.warn("The document '" + item.title() + "' has a malformed accessibility structure tree;"
-                + " it was replaced with an empty one to complete the merge, so its pages lose"
-                + " their tagged-PDF structure in the bundle.");
+        log.warn("The document '{}' has a malformed accessibility structure tree; it was"
+            + " replaced with an empty one to complete the merge, so its pages lose their"
+            + " tagged-PDF structure in the bundle.", item.title());
       }
     }
 

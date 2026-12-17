@@ -46,6 +46,8 @@ const unreadDate = new RegExp(
   `\\[(?:${NAME})\\s*(?:\\]|[+${MINUS}:][^\\]\\ufffc]*\\]?)`,
   "iu",
 );
+/** A whole date name, as stored in a template date. */
+const dateName = new RegExp(`^(?:${NAME})$`, "iu");
 
 function readWrittenDate(inner: string): TemplateDate | undefined {
   const match = writtenDate.exec(inner);
@@ -67,7 +69,7 @@ function readWrittenDate(inner: string): TemplateDate | undefined {
 export function readTemplateDate(attrs: unknown): TemplateDate {
   const { name, label = null, offset = 0, unit = "days" } =
     (attrs ?? {}) as Partial<TemplateDate>;
-  if (typeof name !== "string" || !new RegExp(`^(?:${NAME})$`, "iu").test(name)) {
+  if (typeof name !== "string" || !dateName.test(name)) {
     throw new Error("Template date name is not valid");
   }
   const tidied = typeof label === "string" ? label.replace(/\s+/gu, " ").trim() : label;

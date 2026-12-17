@@ -10,7 +10,6 @@ import java.nio.file.Paths;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import lombok.SneakyThrows;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.Banner;
@@ -24,7 +23,6 @@ import uk.gov.hmcts.ccd.sdk.api.HasRole;
 @Component
 public class BannerGenerator<T, S, R extends HasRole> implements ConfigGenerator<T, S, R> {
 
-  @SneakyThrows
   public void write(final File outputFolder, ResolvedCCDConfig<T, S, R> config) {
     Banner banner = config.getBanner();
     if (banner == null) {

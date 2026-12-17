@@ -34,16 +34,16 @@ export const DEFAULT_WORK_FILTER: MyWorkFilter = {
   }
 };
 
-function sortableHead(text: string, sort: 'none' | 'ascending' | 'descending' = 'none') {
+export function sortableHead(text: string) {
   return {
     text,
     attributes: {
-      'aria-sort': sort
+      'aria-sort': 'none' as const
     }
   };
 }
 
-function plainHead(text: string) {
+export function plainHead(text: string) {
   return { text };
 }
 

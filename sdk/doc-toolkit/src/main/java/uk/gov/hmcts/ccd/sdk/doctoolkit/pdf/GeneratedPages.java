@@ -2,15 +2,11 @@ package uk.gov.hmcts.ccd.sdk.doctoolkit.pdf;
 
 import java.io.IOException;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 import java.util.Optional;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 
 final class GeneratedPages {
-  private static final DateTimeFormatter DATE_FORMAT =
-      DateTimeFormatter.ofPattern("d MMM yyyy", Locale.UK);
   private static final int BODY_XX_OFFSET = 70;
   private static final int BODY_WIDTH = 470;
   private static final float BODY_LINE_SPACING = PdfUtility.LINE_HEIGHT * 1.5f;
@@ -49,7 +45,7 @@ final class GeneratedPages {
 
     float yyOffset = 250;
     if (date.isPresent()) {
-      yyOffset = addBodyLine(document, page, "Date: " + DATE_FORMAT.format(date.get()),
+      yyOffset = addBodyLine(document, page, "Date: " + PdfUtility.DATE_FORMAT.format(date.get()),
           yyOffset, fonts);
     }
     PdfUtility.addText(document, page, missing.reason(), BODY_XX_OFFSET, yyOffset,

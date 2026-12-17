@@ -198,15 +198,15 @@ class CaseProjectionService {
 
     if (matched.isEmpty()) {
       throw new IllegalStateException(
-          "Unable to match CaseView %s to any case type. "
-              + "Ensure the generics match a registered CCD configuration."
+          ("Unable to match CaseView %s to any case type. "
+              + "Ensure the generics match a registered CCD configuration.")
               .formatted(view.getClass().getName()));
     }
 
     if (matched.size() > 1) {
       throw new IllegalStateException(
-          "CaseView %s matches multiple case types (%s). "
-              + "Provide distinct CaseView beans per case type."
+          ("CaseView %s matches multiple case types (%s). "
+              + "Provide distinct CaseView beans per case type.")
               .formatted(view.getClass().getName(), String.join(", ", matched)));
     }
 

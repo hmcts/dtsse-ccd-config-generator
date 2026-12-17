@@ -3,6 +3,7 @@ package uk.gov.hmcts.ccd.sdk.runtime.noc;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 
 import java.util.List;
+import java.util.Objects;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
@@ -83,9 +84,9 @@ public class NocController {
   private NocEndpoint endpoint() {
     List<NocEndpoint> endpoints = registry.getAll().stream()
         .map(ResolvedCCDConfig::getNoticeOfChange)
-        .filter(noc -> noc != null)
+        .filter(Objects::nonNull)
         .map(NoticeOfChange::getEndpoint)
-        .filter(endpoint -> endpoint != null)
+        .filter(Objects::nonNull)
         .toList();
 
     if (endpoints.isEmpty()) {
