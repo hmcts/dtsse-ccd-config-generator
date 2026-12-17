@@ -28,6 +28,8 @@ dependencies {
     }
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    // The controller maps IDAM's FeignException to a status; services supply Feign at runtime.
+    testImplementation 'io.github.openfeign:feign-core:13.19'
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc'
     testImplementation 'org.springframework.boot:spring-boot-starter-jdbc'
     testImplementation 'org.springframework.boot:spring-boot-starter-flyway'

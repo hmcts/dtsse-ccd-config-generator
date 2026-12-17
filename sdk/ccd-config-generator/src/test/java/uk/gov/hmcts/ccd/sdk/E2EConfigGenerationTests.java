@@ -12,6 +12,7 @@ import java.util.Map;
 import lombok.SneakyThrows;
 import org.junit.Before;
 import org.junit.ClassRule;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
@@ -28,14 +29,40 @@ public class E2EConfigGenerationTests {
     @ClassRule
     public static TemporaryFolder tmp = new TemporaryFolder();
 
+    @Rule
+    public TemporaryFolder secondRun = new TemporaryFolder();
+
     @Autowired
     private CCDDefinitionGenerator generator;
 
+    // Generation is deterministic (see generatesByteIdenticalOutputEachRun), so every test can read
+    // the same output; generating before each test made the class regenerate every case type per test.
+    private static boolean generated;
+
     @Before
     public void before() {
-        generator.generateAllCaseTypesToJSON(tmp.getRoot());
-        // Generate a second time to ensure existing config is correctly merged.
-        generator.generateAllCaseTypesToJSON(tmp.getRoot());
+        if (!generated) {
+            generator.generateAllCaseTypesToJSON(tmp.getRoot());
+            generated = true;
+        }
+    }
+
+    @SneakyThrows
+    @Test
+    public void generatesByteIdenticalOutputEachRun() {
+        // The Gradle task's up-to-date check and the CI semantic diff both rely on a second run writing
+        // the same bytes, so a HashMap- or Set-ordered collection reaching the output fails here.
+        File second = secondRun.getRoot();
+        generator.generateAllCaseTypesToJSON(second);
+
+        Map<String, File> first = CcdConfigComparator.dirToMap(tmp.getRoot());
+        Map<String, File> again = CcdConfigComparator.dirToMap(second);
+        assertThat(again.keySet()).containsExactlyInAnyOrderElementsOf(first.keySet());
+        for (Map.Entry<String, File> entry : first.entrySet()) {
+            assertThat(again.get(entry.getKey()))
+                .as(entry.getKey())
+                .hasSameBinaryContentAs(entry.getValue());
+        }
     }
 
     @Test

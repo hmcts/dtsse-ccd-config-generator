@@ -30,6 +30,8 @@ import uk.gov.hmcts.ccd.sdk.taskmanagement.delay.internal.DelayUntilCalculator;
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public class DelayUntilResolver {
 
+  private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
   private final List<DelayUntilCalculator> delayUntilCalculators;
 
   /**
@@ -62,11 +64,13 @@ public class DelayUntilResolver {
   }
 
   private static void logInput(DelayUntilRequest delayUntilRequest) {
+    if (!log.isDebugEnabled()) {
+      return;
+    }
     try {
-      ObjectMapper objectMapper = new ObjectMapper();
-      log.info(
+      log.debug(
           "Delay until value for calculation is : {}",
-          objectMapper.writeValueAsString(delayUntilRequest)
+          OBJECT_MAPPER.writeValueAsString(delayUntilRequest)
       );
     } catch (JsonProcessingException jpe) {
       log.error(jpe.getMessage());

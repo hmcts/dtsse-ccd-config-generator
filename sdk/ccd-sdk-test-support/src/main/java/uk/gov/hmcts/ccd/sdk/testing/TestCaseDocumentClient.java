@@ -1,5 +1,7 @@
 package uk.gov.hmcts.ccd.sdk.testing;
 
+import static uk.gov.hmcts.ccd.sdk.testing.FeignResponses.respond;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import feign.Client;
@@ -208,15 +210,5 @@ final class TestCaseDocumentClient implements Client {
         "ttl",
         request.body() == null ? null : JSON.readTree(request.body()).path("ttl").asText(null));
     return JSON.writeValueAsString(ttl);
-  }
-
-  private static Response respond(Request request, int status, String contentType, String body) {
-    return Response.builder()
-        .request(request)
-        .status(status)
-        .reason(status == 404 ? "Not Found" : "OK")
-        .headers(Map.of("Content-Type", List.of(contentType)))
-        .body(body, StandardCharsets.UTF_8)
-        .build();
   }
 }

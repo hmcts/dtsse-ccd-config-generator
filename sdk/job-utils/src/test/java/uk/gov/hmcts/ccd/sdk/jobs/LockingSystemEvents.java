@@ -38,8 +38,8 @@ class LockingSystemEvents implements SystemEventExecutor {
           Map.of("case", caseReference));
       SystemEventResult result = action.execute(new SystemEventExecutionContext(caseReference, idempotencyKey,
           (String) locked.get("case_type_id"), (String) locked.get("state")));
-      jdbc.update("insert into events values (:case, :event, :summary)", Map.of("case", caseReference,
-          "event", result.eventId(), "summary", result.summary().orElse("")));
+      jdbc.update("insert into events (reference, event_id, summary) values (:case, :event, :summary)",
+          Map.of("case", caseReference, "event", result.eventId(), "summary", result.summary().orElse("")));
     });
     used.add(idempotencyKey);
     return new SystemEventExecutionResult(1, SystemEventExecutionResult.Outcome.EXECUTED);

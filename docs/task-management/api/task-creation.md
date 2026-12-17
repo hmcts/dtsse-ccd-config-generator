@@ -1,13 +1,13 @@
-# Proposed API Spec
+# Task Management API: Task Creation
 
 ## Purpose
 Create fully formed tasks directly in Task Management without relying on Camunda or DMN evaluation.
 This API-first design is predicated on the caller supplying all mandatory fields.
 
 ## Idempotency
-- Idempotency key is the composite of `case_type_id` + `task_id`.
-- Repeating the same request with the same `case_type_id` + `task_id` must return `204 No Content` with an empty body.
-- The same `task_id` can be reused safely across different `case_type_id` values.
+- Idempotency key is the composite of `case_type_id` + `external_task_id`.
+- Repeating the same request with the same `case_type_id` + `external_task_id` returns `204 No Content` with an empty body.
+- The same `external_task_id` can be reused safely across different `case_type_id` values.
 
 ## `POST /tasks`
 API-first creation is exposed under `/tasks` to align with HMCTS conventions.
@@ -16,7 +16,7 @@ Payload fields use `snake_case`.
 ```json
 {
   "task": {
-    "task_id": "9f3e7e8a-1d3b-4e59-8cb0-2d86f630c1c6",
+    "external_task_id": "9f3e7e8a-1d3b-4e59-8cb0-2d86f630c1c6",
     "type": "registerNewCase",
     "name": "Register new case",
     "title": "Register new case",
@@ -70,8 +70,8 @@ Payload fields use `snake_case`.
 
 ## Task Fields
 
-### task_id
-Client-supplied task identifier, unique within the case type. UUID string (lowercase or uppercase hex with hyphens).
+### external_task_id
+Client-supplied task identifier, unique within the case type. Task Management generates its own `task_id`, returned in the response. UUID string (lowercase or uppercase hex with hyphens).
 Together with `case_type_id`, forms the composite idempotency key.
 Required.
 
@@ -176,7 +176,8 @@ Array of permission entries. Required. Each entry represents one access-control 
 Example (201):
 ```json
 {
-  "task_id": "9f3e7e8a-1d3b-4e59-8cb0-2d86f630c1c6",
+  "task_id": "3c1a9b52-7f0e-4d8a-a6b1-5e2f4c9d8a10",
+  "external_task_id": "9f3e7e8a-1d3b-4e59-8cb0-2d86f630c1c6",
   "task_name": "Register new case",
   "task_type": "registerNewCase",
   "state": "UNASSIGNED",

@@ -22,7 +22,6 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -32,8 +31,7 @@ import uk.gov.hmcts.ccd.sdk.impl.PostgresAdvisoryLock;
 public class CcdDataMigrationTask implements Runnable {
   private static final String DOCS_URL =
       "https://github.com/hmcts/dtsse-ccd-config-generator/blob/master/docs/fdw-data-migration.md";
-  private static final String TARGET_SCHEMA = "ccd";
-  private static final String FDW_SCHEMA = "fdw_stage";
+  private static final String FDW_SCHEMA = CcdDataMigrationTaskOptions.FDW_SCHEMA;
   private static final String STATUS_PRELOAD = "PRELOAD";
   private static final String STATUS_CUTOVER = "CUTOVER";
   private static final String STATUS_COMPLETE = "COMPLETE";
@@ -1729,14 +1727,6 @@ public class CcdDataMigrationTask implements Runnable {
       throw new CcdDataMigrationException("NamedParameterJdbcTemplate must expose a DataSource");
     }
     return new PostgresAdvisoryLock(dataSource);
-  }
-
-  private static PlatformTransactionManager defaultTransactionManager(NamedParameterJdbcTemplate db) {
-    DataSource dataSource = db.getJdbcTemplate().getDataSource();
-    if (dataSource == null) {
-      throw new IllegalArgumentException("NamedParameterJdbcTemplate must expose a DataSource");
-    }
-    return new DataSourceTransactionManager(dataSource);
   }
 
   private static boolean defaultDecentralisedRuntimeEnabled() {

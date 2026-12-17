@@ -211,7 +211,6 @@ public class JsonUtils {
     return existing;
   }
 
-  @SneakyThrows
   public static void mergeInto(Path path, List<Map<String, Object>> fields,
                                JsonMerger merger, String... primaryKeys) {
     mergeInto(path,fields, merger, true, primaryKeys);

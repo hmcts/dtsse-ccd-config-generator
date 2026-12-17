@@ -214,7 +214,7 @@ erDiagram
 
 ## Elasticsearch indexing
 
-The SDK maintains a queue of cases requiring Elasticsearch indexing in `ccd.es_queue`.
+The SDK maintains a queue of cases requiring Elasticsearch indexing in `ccd.es_queue`. See [Elasticsearch indexing](./elasticsearch-indexing.md) for details.
 
 - **Reindex helper:** `CaseReindexingService` (in `sdk/decentralised-runtime`) lets you count and enqueue cases modified since a given date. Autowire the bean and call `enqueueCasesModifiedSince(LocalDate)` to repopulate `ccd.es_queue` without bumping `case_revision`; the decentralised indexer uses `EXTERNAL_GTE` so same-revision rewrites are accepted while older revisions still conflict. A successful reindex automatically clears older `ccd.es_dead_letter_queue` rows for the same case reference and `index_id`.
 
@@ -388,6 +388,37 @@ This replaces the deprecated `ccd.caseEventServiceBus` flag.
 The validator runs during application boot and fails the service fast if the topic does not exist or the supplied credentials lack `Send` rights.
 
 Messages that are late being published are reported by [queue monitoring](queue-monitoring.md).
+
+## Scheduled jobs and running several replicas
+
+Several SDK modules run work from Spring's `@Scheduled`:
+
+| Job | Module | Default schedule | Runs on |
+|---|---|---|---|
+| `TaskOutboxPoller` | `task-management` | every second | every replica; each claims a different batch |
+| `CcdCaseEventScheduler` | `ccd-servicebus-support` | every 10 seconds | every replica; each claims different cases |
+| `RetainAndDisposeTask` | `decentralised-runtime` | 02:00 daily | one replica at a time (advisory lock) |
+| `BankHolidaysRefresher` | `bank-holidays` | daily | every replica |
+
+All of them, and any `@Scheduled` methods of your own, share the application's one task scheduler. Spring Boot gives it **one thread** unless you configure more, so a job that runs for a long time delays every other job on that replica. For example, a retain and dispose run that makes thousands of CCD calls stops task outbox and Service Bus publishing on its replica until it finishes. If Task Management is slow, the outbox poller does the same to Service Bus publishing.
+
+Give the scheduler a thread for each SDK job you use, plus your own:
+
+```yaml
+spring:
+  task:
+    scheduling:
+      pool:
+        size: 4
+```
+
+With `spring.threads.virtual.enabled: true` Spring Boot schedules on virtual threads instead, and this limit does not apply.
+
+The task outbox and Service Bus publisher lock the rows they claim with `for update skip locked`, so adding replicas adds throughput. One replica's outbox throughput is roughly `task-management.outbox.poller.batch-size` (default 5) records per poll, and it sends them to Task Management one at a time.
+
+A claimed outbox record belongs to its poller for `task-management.outbox.poller.processing-timeout` (default 5 minutes). The poller restarts that timeout just before it sends each record, so a slow record doesn't use up the time of the records after it. But a record still waiting in the batch when the timeout passes can be claimed by another replica. The first poller then skips it, so it isn't sent twice, but that replica's work on it was wasted. If the outbox builds a backlog, add replicas first. Raise the batch size only while a whole batch fits well within the processing timeout. The client uses Feign's default timeouts (10 seconds to connect, 60 to read), and a complete or cancel makes two calls. So when Task Management is slow, a batch of 5 can take over 10 minutes.
+
+If a replica stops while it holds a batch, its unsent records are picked up when the processing timeout passes.
 
 ## External events
 

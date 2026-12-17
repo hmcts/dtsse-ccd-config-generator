@@ -281,7 +281,6 @@ public class CcdCallbackExecutor {
     return convertCaseDetails(ccdDetails, ccdDetails.getCaseTypeId());
   }
 
-  @SneakyThrows
   CaseDetails convertCaseDetails(uk.gov.hmcts.reform.ccd.client.model.CaseDetails ccdDetails,
                                  String caseType) {
     if (!caseTypeToJavaType.containsKey(caseType)) {
@@ -299,8 +298,6 @@ public class CcdCallbackExecutor {
       }
     }
 
-    String json = mapper.writeValueAsString(ccdDetails);
-    CaseDetails result = mapper.readValue(json, caseTypeToJavaType.get(caseType));
-    return result;
+    return mapper.convertValue(ccdDetails, caseTypeToJavaType.get(caseType));
   }
 }

@@ -1,6 +1,5 @@
 package uk.gov.hmcts.ccd.sdk.taskmanagement;
 
-import io.micrometer.common.util.StringUtils;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.http.ResponseEntity;
@@ -39,7 +38,7 @@ public class TaskManagementApiClient {
   }
 
   private void requireText(String value, String field) {
-    if (StringUtils.isBlank(value)) {
+    if (value == null || value.isBlank()) {
       throw new IllegalArgumentException(field + " must not be blank");
     }
   }

@@ -1,5 +1,7 @@
 package uk.gov.hmcts.ccd.sdk.testing;
 
+import static uk.gov.hmcts.ccd.sdk.testing.FeignResponses.respond;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import feign.Client;
@@ -99,15 +101,5 @@ final class TestIdentityClient implements Client {
         .flatMap(Collection::stream)
         .findFirst()
         .orElse(null);
-  }
-
-  private static Response respond(Request request, int status, String contentType, String body) {
-    return Response.builder()
-        .request(request)
-        .status(status)
-        .reason(status == 200 ? "OK" : "Unauthorized")
-        .headers(Map.of("Content-Type", List.of(contentType)))
-        .body(body, StandardCharsets.UTF_8)
-        .build();
   }
 }

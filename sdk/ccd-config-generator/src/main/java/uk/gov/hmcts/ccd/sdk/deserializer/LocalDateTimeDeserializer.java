@@ -13,6 +13,13 @@ public class LocalDateTimeDeserializer extends StdDeserializer<LocalDateTime> {
 
   private static final long serialVersionUID = 1L;
 
+  private static final DateTimeFormatter FORMATTER = new DateTimeFormatterBuilder()
+      .appendPattern("yyyy-MM-dd'T'HH:mm:ss")
+      .optionalStart()
+      .appendFraction(ChronoField.MILLI_OF_SECOND, 1, 3, true)
+      .optionalEnd()
+      .toFormatter();
+
   protected LocalDateTimeDeserializer() {
     super(LocalDateTime.class);
   }
@@ -20,12 +27,6 @@ public class LocalDateTimeDeserializer extends StdDeserializer<LocalDateTime> {
   @Override
   public LocalDateTime deserialize(JsonParser jp, DeserializationContext ctxt) throws IOException {
     var dateString = jp.readValueAs(String.class);
-    DateTimeFormatter formatter = new DateTimeFormatterBuilder()
-            .appendPattern("yyyy-MM-dd'T'HH:mm:ss")
-            .optionalStart()
-                  .appendFraction(ChronoField.MILLI_OF_SECOND, 1, 3, true)
-            .optionalEnd()
-            .toFormatter();
-    return LocalDateTime.parse(dateString, formatter);
+    return LocalDateTime.parse(dateString, FORMATTER);
   }
 }

@@ -77,7 +77,10 @@ describe("court-order demo page", () => {
   });
 
   it("provides every control required to read the default order inputs", async () => {
+    // The app reads today when it is created, so a run that crosses midnight may show either day.
+    const before = new Date();
     const response = await request(createApp()).get("/playground/").expect(200);
+    const after = new Date();
     const dom = new JSDOM(response.text);
     const form = dom.window.document.querySelector<HTMLFormElement>(
       "#order-form",
@@ -85,7 +88,6 @@ describe("court-order demo page", () => {
 
     assert.ok(form);
     const inputs = readInputs(form);
-    const today = new Date();
 
     assert.deepEqual(inputs.attendances, [
       {
@@ -107,13 +109,15 @@ describe("court-order demo page", () => {
         name: "",
       },
     ]);
-    assert.equal(
-      inputs.orderDate,
+    const orderDate = (day: Date) =>
       formatOrderDate(
-        String(today.getDate()),
-        String(today.getMonth() + 1),
-        String(today.getFullYear()),
-      ),
+        String(day.getDate()),
+        String(day.getMonth() + 1),
+        String(day.getFullYear()),
+      );
+    assert.ok(
+      [orderDate(before), orderDate(after)].includes(inputs.orderDate),
+      `order date ${inputs.orderDate} is neither ${orderDate(before)} nor ${orderDate(after)}`,
     );
     assert.equal(inputs.fixedCostsAmount, "£355");
     assert.equal(inputs.arrearsAmount, "£2,342");

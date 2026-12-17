@@ -86,7 +86,7 @@ class PropertyUtils implements uk.gov.hmcts.ccd.sdk.api.PropertyUtils {
   public <U, T> Class<T> getListValueElementType(Class<U> c,
       TypedPropertyGetter<U, List<ListValue<T>>> getter) {
     PropertyDescriptor descriptor = resolveRequiredDescriptor(c, getter);
-    if (descriptor == null || descriptor.getReadMethod() == null) {
+    if (descriptor.getReadMethod() == null) {
       throw new IllegalArgumentException("Unable to resolve getter method for property");
     }
 
