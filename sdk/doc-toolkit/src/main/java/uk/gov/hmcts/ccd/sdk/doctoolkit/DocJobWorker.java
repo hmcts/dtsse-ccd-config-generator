@@ -65,7 +65,7 @@ public final class DocJobWorker implements AutoCloseable {
   private final AtomicInteger renderThreads = new AtomicInteger();
   private final AtomicInteger inFlight = new AtomicInteger();
   private volatile ExecutorService renders;
-  private ScheduledExecutorService timers;
+  private volatile ScheduledExecutorService timers;
 
   /** Created by the auto-configuration. */
   public DocJobWorker(DocJobRepository repository, DocToolkit toolkit, DocJobHandler handler,
@@ -76,6 +76,7 @@ public final class DocJobWorker implements AutoCloseable {
     this.transactions = Validate.requireNonNull(transactions, "transactions");
     this.settings = Validate.requireNonNull(settings, "settings");
     this.renders = newRenders();
+    this.timers = newTimers();
   }
 
   private ExecutorService newRenders() {
@@ -86,22 +87,20 @@ public final class DocJobWorker implements AutoCloseable {
     });
   }
 
-  /**
-   * Starts polling. A closed worker can be started again, as Spring does to a test context it
-   * paused.
-   */
-  public synchronized void start() {
-    if (timers != null && !timers.isShutdown()) {
-      return;
-    }
-    if (renders.isShutdown()) {
-      renders = newRenders();
-    }
-    timers = Executors.newSingleThreadScheduledExecutor(task -> {
+  private static ScheduledExecutorService newTimers() {
+    return Executors.newSingleThreadScheduledExecutor(task -> {
       Thread thread = new Thread(task, "doc-job-poller");
       thread.setDaemon(true);
       return thread;
     });
+  }
+
+  /** Starts polling, again if closed: Spring restarts a test context it paused. */
+  public void start() {
+    if (timers.isShutdown()) {
+      renders = newRenders();
+      timers = newTimers();
+    }
     long delay = settings.pollDelay().toMillis();
     timers.scheduleWithFixedDelay(() -> {
       try {
@@ -114,10 +113,8 @@ public final class DocJobWorker implements AutoCloseable {
 
   /** Stops polling and lets running jobs finish; an unfinished job is retried by another worker. */
   @Override
-  public synchronized void close() {
-    if (timers != null) {
-      timers.shutdownNow();
-    }
+  public void close() {
+    timers.shutdownNow();
     renders.shutdown();
   }
 
