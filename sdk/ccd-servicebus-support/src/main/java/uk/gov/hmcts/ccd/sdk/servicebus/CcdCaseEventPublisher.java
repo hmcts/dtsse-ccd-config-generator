@@ -46,7 +46,8 @@ public class CcdCaseEventPublisher {
 
   /**
    * Publishes pending messages without the retention clean-up. Returns false if the broker looks unavailable: a
-   * batch of sends failed in a row, or every send failed. A single failing case alone does not count.
+   * batch of sends failed in a row, or sends failed and none succeeded. A failing case does not count while other
+   * cases are published in the same run, but does when it is the only case pending.
    */
   boolean publishPendingWithoutCleanup() {
     return publish(false);

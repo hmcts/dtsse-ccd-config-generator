@@ -74,18 +74,22 @@ class CcdCaseEventPublisherIntegrationTest {
 
   @Test
   void publishesAMessageAsSoonAsItIsCommittedWhenListening() throws Exception {
-    seedCases(CASE_A);
+    seedCases(CASE_A, CASE_B);
     var broker = new RecordingJmsTemplate(any -> false);
     var listener = new CcdCaseEventNotificationListener(dataSource, publisher(broker, 3));
     listener.start();
     try {
       awaitListening();
-      long id = enqueue(CASE_A);
+      // The first may be sent by the catch-up run after LISTEN; once it is published, only a notification can
+      // send the second, as nothing in this test runs the schedule.
+      long first = enqueue(CASE_A);
+      awaitUntil(() -> publishedIds().contains(first));
+      long second = enqueue(CASE_B);
 
       // A send is recorded before its row is marked published, so wait for the row.
-      awaitUntil(() -> !publishedIds().isEmpty());
-      assertThat(broker.sentIds()).containsExactly(id);
-      assertThat(publishedIds()).containsExactly(id);
+      awaitUntil(() -> publishedIds().contains(second));
+      assertThat(broker.sentIds()).containsExactly(first, second);
+      assertThat(publishedIds()).containsExactlyInAnyOrder(first, second);
     } finally {
       listener.stop();
     }
@@ -418,7 +422,9 @@ class CcdCaseEventPublisherIntegrationTest {
     }
 
     List<Long> sentIds() {
-      return sends.stream().map(Send::id).toList();
+      synchronized (sends) {
+        return sends.stream().map(Send::id).toList();
+      }
     }
 
     private void send(long id, long reference) {

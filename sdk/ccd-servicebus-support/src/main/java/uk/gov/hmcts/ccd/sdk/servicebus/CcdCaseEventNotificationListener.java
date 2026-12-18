@@ -46,9 +46,6 @@ public class CcdCaseEventNotificationListener implements SmartLifecycle {
   private final AtomicBoolean running = new AtomicBoolean(false);
   private AtomicBoolean stopWorker;
   private ExecutorService worker;
-  // Only touched by the worker thread.
-  private long backOffUntil;
-  private boolean notified;
 
   @Autowired
   public CcdCaseEventNotificationListener(DataSource dataSource, CcdCaseEventPublisher publisher) {
@@ -103,13 +100,16 @@ public class CcdCaseEventNotificationListener implements SmartLifecycle {
           PGConnection pgConnection = connection.unwrap(PGConnection.class);
           log.info("CCD Service Bus publisher listening for PostgreSQL notifications on {}", CHANNEL);
 
-          // Catches up on anything committed while not listening.
-          notified = true;
+          // Starts notified, to catch up on anything committed while not listening.
+          boolean notified = true;
+          long backOffUntil = 0;
           while (!stop.get()) {
             long backOffRemaining = backOffUntil - System.currentTimeMillis();
             if (notified && backOffRemaining <= 0) {
               notified = false;
-              publish();
+              if (!publish()) {
+                backOffUntil = System.currentTimeMillis() + brokerBackoffMs;
+              }
               continue;
             }
             // getNotifications(0) would block until a notification arrives, so always wait at least 1ms.
@@ -133,15 +133,13 @@ public class CcdCaseEventNotificationListener implements SmartLifecycle {
     }
   }
 
-  private void publish() {
-    boolean brokerAvailable = false;
+  /** Returns false if the broker looks unavailable. */
+  private boolean publish() {
     try {
-      brokerAvailable = publisher.publishPendingWithoutCleanup();
+      return publisher.publishPendingWithoutCleanup();
     } catch (RuntimeException ex) {
       log.error("CCD Service Bus publish after notification failed", ex);
-    }
-    if (!brokerAvailable) {
-      backOffUntil = System.currentTimeMillis() + brokerBackoffMs;
+      return false;
     }
   }
 
