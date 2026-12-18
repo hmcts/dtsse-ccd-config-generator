@@ -46,8 +46,10 @@ describe("court-order demo page", () => {
     assert.match(response.text, /value="housing-officer"/);
     assert.match(response.text, /name="attendance-defendant-2"/);
     assert.match(response.text, /value="duty-adviser"/);
-    assert.match(response.text, /class="attendance-grid"/);
-    assert.match(response.text, /H\/O or duty/);
+    assert.match(response.text, /class="govuk-radios govuk-radios--small govuk-radios--inline"/);
+    assert.match(response.text, /for="attendance-claimant-1-housing-officer">\s*Housing officer/);
+    assert.match(response.text, /for="attendance-defendant-1-duty-adviser">\s*Duty adviser/);
+    assert.match(response.text, /Representative's name<span class="govuk-visually-hidden"> for First defendant: David Jones<\/span>/);
     assert.match(response.text, /id="order-date"/);
     assert.match(response.text, /id="fixed-costs-amount"/);
     assert.match(response.text, /id="arrears-amount"/);
@@ -60,6 +62,7 @@ describe("court-order demo page", () => {
     assert.match(response.text, /data-order-controls/);
     assert.match(response.text, /id="editor"/);
     assert.match(response.text, /<details class="govuk-details document-inspector">/);
+    assert.doesNotMatch(response.text, /attendance-grid/);
     assert.match(response.text, /id="current-document-json"/);
     assert.match(response.text, /id="generated-document-json"/);
     assert.doesNotMatch(response.text, /Schema nodes/);
@@ -74,7 +77,10 @@ describe("court-order demo page", () => {
   });
 
   it("provides every control required to read the default order inputs", async () => {
+    // The app reads today when it is created, so a run that crosses midnight may show either day.
+    const before = new Date();
     const response = await request(createApp()).get("/playground/").expect(200);
+    const after = new Date();
     const dom = new JSDOM(response.text);
     const form = dom.window.document.querySelector<HTMLFormElement>(
       "#order-form",
@@ -82,7 +88,6 @@ describe("court-order demo page", () => {
 
     assert.ok(form);
     const inputs = readInputs(form);
-    const today = new Date();
 
     assert.deepEqual(inputs.attendances, [
       {
@@ -104,13 +109,15 @@ describe("court-order demo page", () => {
         name: "",
       },
     ]);
-    assert.equal(
-      inputs.orderDate,
+    const orderDate = (day: Date) =>
       formatOrderDate(
-        String(today.getDate()),
-        String(today.getMonth() + 1),
-        String(today.getFullYear()),
-      ),
+        String(day.getDate()),
+        String(day.getMonth() + 1),
+        String(day.getFullYear()),
+      );
+    assert.ok(
+      [orderDate(before), orderDate(after)].includes(inputs.orderDate),
+      `order date ${inputs.orderDate} is neither ${orderDate(before)} nor ${orderDate(after)}`,
     );
     assert.equal(inputs.fixedCostsAmount, "£355");
     assert.equal(inputs.arrearsAmount, "£2,342");

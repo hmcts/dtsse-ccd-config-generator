@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ResolvableType;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ClassUtils;
 import org.springframework.util.function.SingletonSupplier;
 import uk.gov.hmcts.ccd.decentralised.dto.DecentralisedCaseDetails;
@@ -58,11 +59,19 @@ class CaseProjectionService {
     this.bindings = SingletonSupplier.of(() -> buildBindings(caseViews, configRegistry.asMap()));
   }
 
+  /**
+   * Loads and projects in one transaction, so the case view's reads share the connection that the SDK's own reads,
+   * such as case event history, use. Without one, a view that holds a connection, as JPA does under open-in-view,
+   * borrows a second for each SDK read, and concurrent loads can exhaust the pool.
+   * Standalone reads are read-only. Event submissions join the existing writable transaction.
+   */
+  @Transactional(readOnly = true)
   DecentralisedCaseDetails load(long caseRef) {
     DecentralisedCaseDetails raw = caseDataRepository.getCase(caseRef);
     return applyProjection(raw);
   }
 
+  @Transactional(readOnly = true)
   List<DecentralisedCaseDetails> load(List<Long> caseRefs) {
     return caseDataRepository.getCases(caseRefs).stream()
         .map(this::applyProjection)
@@ -189,15 +198,15 @@ class CaseProjectionService {
 
     if (matched.isEmpty()) {
       throw new IllegalStateException(
-          "Unable to match CaseView %s to any case type. "
-              + "Ensure the generics match a registered CCD configuration."
+          ("Unable to match CaseView %s to any case type. "
+              + "Ensure the generics match a registered CCD configuration.")
               .formatted(view.getClass().getName()));
     }
 
     if (matched.size() > 1) {
       throw new IllegalStateException(
-          "CaseView %s matches multiple case types (%s). "
-              + "Provide distinct CaseView beans per case type."
+          ("CaseView %s matches multiple case types (%s). "
+              + "Provide distinct CaseView beans per case type.")
               .formatted(view.getClass().getName(), String.join(", ", matched)));
     }
 

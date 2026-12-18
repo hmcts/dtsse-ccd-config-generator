@@ -61,9 +61,9 @@ class CaseJobRunnerTest {
     jdbc.update("truncate ccd.case_data cascade", Map.of());
     jdbc.update("truncate job_utils.case_job_run", Map.of());
     jdbc.update("drop table if exists done", Map.of());
-    jdbc.update("create table done (reference bigint, state text)", Map.of());
+    jdbc.update("create table done (seq bigserial, reference bigint, state text)", Map.of());
     jdbc.update("drop table if exists events", Map.of());
-    jdbc.update("create table events (reference bigint, event_id text, summary text)", Map.of());
+    jdbc.update("create table events (seq bigserial, reference bigint, event_id text, summary text)", Map.of());
     insertCase(3, "PCS", "Open");
     insertCase(1, "PCS", "Open");
     insertCase(2, "PCS", "Closed");
@@ -77,7 +77,7 @@ class CaseJobRunnerTest {
     runner.run(job, "1");
 
     assertThat(done()).containsExactly(1L, 3L);
-    assertThat(jdbc.queryForList("select reference || ' ' || event_id || ' ' || summary from events",
+    assertThat(jdbc.queryForList("select reference || ' ' || event_id || ' ' || summary from events order by seq",
         Map.of(), String.class)).containsExactly("1 mark-cases Run 1", "3 mark-cases Run 1");
     assertThat(jdbc.queryForMap("select applied, skipped from job_utils.case_job_run", Map.of()))
         .containsEntry("applied", 2L).containsEntry("skipped", 1L);
@@ -168,6 +168,33 @@ class CaseJobRunnerTest {
   }
 
   @Test
+  void aRunWhoseLeaseHasExpiredIsTakenOverFromItsLastCase() {
+    // An instance that crashed after case 1 holds the run until its lease runs out, and no longer.
+    jdbc.update("""
+        insert into job_utils.case_job_run (job_name, run_id, last_reference, applied, lease_token, lease_until)
+        values ('mark-cases', '1', 1, 1, gen_random_uuid(), clock_timestamp() - interval '1 second')
+        """, Map.of());
+
+    runner.run(new Job(reference -> { }), "1");
+
+    assertThat(done()).containsExactly(3L);
+    assertThat(jdbc.queryForMap("select applied, finished_at is not null as finished from job_utils.case_job_run",
+        Map.of())).containsEntry("applied", 2L).containsEntry("finished", true);
+  }
+
+  @Test
+  void aRunWhoseLeaseHasNotExpiredIsLeftToItsHolder() {
+    jdbc.update("""
+        insert into job_utils.case_job_run (job_name, run_id, last_reference, lease_token, lease_until)
+        values ('mark-cases', '1', 1, gen_random_uuid(), clock_timestamp() + interval '1 minute')
+        """, Map.of());
+
+    runner.run(new Job(reference -> { }), "1");
+
+    assertThat(done()).isEmpty();
+  }
+
+  @Test
   void anInstanceThatLostTheRunCommitsNothingForTheCaseItWasOn() {
     runner.run(new Job(reference -> {
       if (reference == 3) {
@@ -177,7 +204,8 @@ class CaseJobRunnerTest {
 
     // Case 3's note, event and its recording as done were rolled back together.
     assertThat(done()).containsExactly(1L);
-    assertThat(jdbc.queryForList("select reference from events", Map.of(), Long.class)).containsExactly(1L);
+    assertThat(jdbc.queryForList("select reference from events order by seq", Map.of(), Long.class))
+        .containsExactly(1L);
   }
 
   @Test
@@ -347,7 +375,7 @@ class CaseJobRunnerTest {
 
     @Override
     public CaseJobOutcome apply(CaseMetadata metadata) {
-      jdbc.update("insert into done values (:case, :state)",
+      jdbc.update("insert into done (reference, state) values (:case, :state)",
           Map.of("case", metadata.reference(), "state", metadata.state()));
       also.accept(metadata.reference());
       return "Closed".equals(metadata.state()) ? CaseJobOutcome.skipped() : CaseJobOutcome.applied();
@@ -365,7 +393,7 @@ class CaseJobRunnerTest {
   }
 
   private static List<Long> done() {
-    return jdbc.queryForList("select reference from done", Map.of(), Long.class);
+    return jdbc.queryForList("select reference from done order by seq", Map.of(), Long.class);
   }
 
   private static void insertCase(long reference, String caseType, String state) {

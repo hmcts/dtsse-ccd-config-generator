@@ -20,7 +20,6 @@ import uk.gov.hmcts.ccd.sdk.generator.JsonUtils.AddMissing;
 @Component
 public class CaseRoleGenerator<T, S, R extends HasRole> implements ConfigGenerator<T, S, R> {
 
-  @SneakyThrows
   public void write(final File rootOutputfolder, ResolvedCCDConfig<T, S, R> config) {
 
     final Path path = Paths.get(rootOutputfolder.getPath(), "CaseRoles.json");

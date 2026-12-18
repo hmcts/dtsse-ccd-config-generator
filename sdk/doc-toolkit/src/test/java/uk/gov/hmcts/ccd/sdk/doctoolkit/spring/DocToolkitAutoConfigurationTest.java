@@ -33,6 +33,7 @@ import uk.gov.hmcts.ccd.sdk.doctoolkit.cdam.CdamSystemUserTokenProvider;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.testsupport.Fixtures;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.testsupport.StubDocmosis;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.docmosis.DocmosisRenderService;
+import uk.gov.hmcts.ccd.sdk.doctoolkit.jobs.DocJobQueueProbe;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.support.FakeCdam;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.ccd.document.am.feign.CaseDocumentClientApi;
@@ -76,6 +77,12 @@ class DocToolkitAutoConfigurationTest {
 
   private String convertEndpoint() {
     return "http://127.0.0.1:" + docmosis.getAddress().getPort() + "/rs/convert";
+  }
+
+  @Test
+  void monitorsTheDocumentQueueEvenWhereDocumentJobsAreOff() {
+    runner.withPropertyValues("ccd.doc-toolkit.jobs.enabled=false")
+        .run(context -> assertThat(context).hasSingleBean(DocJobQueueProbe.class));
   }
 
   @Test

@@ -6,3 +6,4 @@ export * from './all-work/index.js';
 export * from './search-cases/index.js';
 export * from './create-case/index.js';
 export * from './notice-of-change/index.js';
+export * from './case-details/index.js';

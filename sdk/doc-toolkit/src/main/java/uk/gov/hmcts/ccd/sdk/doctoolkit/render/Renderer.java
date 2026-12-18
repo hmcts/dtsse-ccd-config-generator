@@ -30,6 +30,7 @@ import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.ConvertedPdf;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.DocumentConverter;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.HtmlToPdf;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.PrintPart;
+import uk.gov.hmcts.ccd.sdk.doctoolkit.convert.SupportedMediaTypes;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.pdf.AssemblyContent;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.pdf.AssemblyRequest;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.pdf.AssemblyResult;
@@ -46,7 +47,7 @@ import uk.gov.hmcts.ccd.sdk.doctoolkit.pdf.PdfSource;
  */
 public final class Renderer {
   private static final Logger log = LoggerFactory.getLogger(Renderer.class);
-  private static final String PDF = "application/pdf";
+  private static final String PDF = SupportedMediaTypes.PDF;
 
   /** The largest source fetched from CDAM. */
   static final long MAX_SOURCE_BYTES = 300L * 1024 * 1024;
@@ -202,12 +203,16 @@ public final class Renderer {
         Path pdf = toPdf(part.source(), job);
         Path marked = PdfBundleAssembler.watermark(pdf,
             AssemblyMapping.watermark(request.watermark(), job).orElseThrow(), job);
-        return PrintPart.convert(new ConversionSource(marked, part.source().name(), PDF));
+        return printPart(part, new ConversionSource(marked, part.source().name(), PDF));
       }
-      return PrintPart.convert(prepare(part.source(), job));
+      return printPart(part, prepare(part.source(), job));
     } catch (DocumentFailure failure) {
       throw documentsFailed(request.fileName(), List.of(failure.reported(part, List.of())));
     }
+  }
+
+  private static PrintPart printPart(PdfPart part, ConversionSource source) {
+    return part.fitted() ? PrintPart.fit(source) : PrintPart.convert(source);
   }
 
   private Rendered print(String title, List<PrintPart> parts, PrintOptions options, Path job,

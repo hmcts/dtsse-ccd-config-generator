@@ -1,6 +1,3 @@
-[submodule "test-builds/fpl-ccd-configuration"]
-	path = test-builds/fpl-ccd-configuration
-	url = https://github.com/banderous/fpl-ccd-configuration.git
 [submodule "test-projects/pcs-api"]
 	path = test-projects/pcs-api
 	url = git@github.com:hmcts/pcs-api.git
@@ -11,7 +8,7 @@
 [submodule "test-projects/sptribs-case-api"]
 	path = test-projects/sptribs-case-api
 	url = git@github.com:hmcts/sptribs-case-api.git
-	branch = DTSSTCI-1332-decentralisation
+	branch = sb4-from-latest-master
 [submodule "test-projects/adoption-cos-api"]
 	path = test-projects/adoption-cos-api
 	url = git@github.com:hmcts/adoption-cos-api.git

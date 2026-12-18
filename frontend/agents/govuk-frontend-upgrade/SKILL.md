@@ -103,6 +103,20 @@ npm install
 
 Update any human-facing version strings in package READMEs that mention the pin.
 
+Bring the CSS lint into step with the new release, because its code is the
+standard our CSS is written to:
+
+1. Diff `stylelint.config.js` at the new tag against the old one
+   (`https://github.com/alphagov/govuk-frontend/blob/vTARGET/stylelint.config.js`)
+   and copy the changes into `frontend/govuk-frontend-stylelint.mjs`, updating
+   the version in its header comment.
+2. Read the `stylelint`, `stylelint-config-gds`, `stylelint-order`,
+   `postcss-scss`, `stylelint-config-standard` and
+   `stylelint-config-standard-scss` versions from that tag's
+   `package-lock.json`. Pin the first four as exact devDependencies, and the
+   last two in `overrides`, in both packages.
+3. Run `npm run lint:css:fix` then `npm run lint` in each package.
+
 ### 3. Confirm install paths still match how we wire Nunjucks and Sass
 
 After install, verify these still resolve (names can move on major bumps):
@@ -172,6 +186,10 @@ Success criteria for an upgrade:
 - [ ] No fixtures skipped, weakened, or compared with normalised/fuzzy HTML
 - [ ] No new bespoke HTML introduced to silence failures
 
+#### Why this repo is stricter than GDS
+
+GDS's own [testing guidance](https://frontend.design-system.service.gov.uk/testing-your-html/) lets you "write your tests so they ignore known differences", such as whitespace or attributes your framework adds. This repo doesn't need that allowance. We render the *official* macros in a GDS-shaped Nunjucks environment, so any difference is a bug in our setup or a real upstream change, and both need looking at. Keep the gate byte-for-byte.
+
 #### Interpreting parity failures
 
 `govuk-parity.test.mjs` passes `fixture.options` straight into the **installed
@@ -203,7 +221,7 @@ composed templates still embed the official macro HTML for the params we pass:
 | Check | File / assertion |
 |-------|------------------|
 | Footer wrapper ≡ `govukFooter` | `test/contract.test.mjs` — byte-identical full footer |
-| Header homepage fragment ≡ `govukHeader` | composed HTML **includes** official macro output for `model.header` |
+| Header has no crown | composed HTML has no `govuk-header` / logotype (`doesNotMatch`). Inverse service navigation, theme logo slot and case-ref search markers present |
 | Phase banner ≡ `govukPhaseBanner` | composed HTML **includes** official macro output for `model.phaseBanner` |
 
 These are weaker than full-page equality (the shell adds skip link, service
@@ -256,13 +274,33 @@ Because `ui-component-lib` peers on `govuk-frontend`:
 4. Prefer hosts compiling Sass from the same major they peer on, rather than
    mixing release `govuk-frontend.min.css` from a different version.
 
+## Deprecation and roadmap watchlist (checked December 2026, at 6.6.0)
+
+Read the [releases](https://github.com/alphagov/govuk-frontend/releases) and the open [v7.0 milestone](https://github.com/alphagov/govuk-frontend/milestones) before each upgrade. Fix deprecations when you see them, not when the major lands.
+
+| Item | Status | Action here |
+|------|--------|-------------|
+| Sass `@import` | Deprecated by Dart Sass. GOV.UK Frontend moved to `@use` in 6.2.0 and removes `@import` in v7 | Already `@use`. Never add `@import`. Don't mix `pkg:` URLs with `@import` |
+| Per-component `_<name>.scss` partials | Removed in v7 | Use `components/<name>` (`index`) entry points |
+| Character count `maxwords` | Deprecated in 6.6.0 (`countType: "words"` with `maxlength`), removed in v7 | Not used today. Don't introduce it. Check backend limits before adopting `countType` |
+| `govuk-drop-zone` class | Renamed `govuk-file-upload-wrapper` in 6.2.0, removed in v7 | Macros handle it. Never target the class in CSS |
+| Date input `errorMessage` | Since 6.4.0 it sets item error classes automatically | Remove hand-added `govuk-input--error` item classes |
+| Organisation colour names | Some deprecated in 6.5.0 | Don't use deprecated names |
+| Trial components (Feedback, Language navigation) | 6.5.0, trial status, can change | Adopt only with design approval |
+| Generic header | 6.3.0 | Candidate for Manage Cases chrome. Design decision |
+| Functional colours, CSS custom properties, link styles | Roadmap and v6.7 work in progress | Expect override selectors and colours to need re-checking |
+| Accessible autocomplete replacement | Roadmap, not released | Don't build a permanent local autocomplete ahead of it |
+
+The GOV.UK Design System project boards ([43](https://github.com/orgs/alphagov/projects/43), [53](https://github.com/orgs/alphagov/projects/53)) need signed-in GitHub access with the `read:project` scope (`gh auth refresh -s read:project`). Treat them as signals only.
+
 ## Package-specific notes
 
 ### ui-component-lib
 
 - Production header **composes** official macros in light DOM
-  (`govukSkipLink`, `govukHeader`, `govukServiceNavigation`, `govukPhaseBanner`,
-  `govukInput`, `govukButton`). Layout tweaks belong in `govuk-overrides.css`
+  (`govukSkipLink`, inverse `govukServiceNavigation`, `govukPhaseBanner`,
+  `govukInput`, `govukButton`). It has no `govukHeader` crown: Manage Cases is
+  not on a GOV.UK domain. Layout tweaks belong in `govuk-overrides.css`
   loaded last — not in forked component HTML.
 - Footer is a thin `hmctsUiFooter` → `govukFooter` wrapper.
 - Gallery namespaces fixture `id`s via `uniquifyFixtureHtml` so many fixtures

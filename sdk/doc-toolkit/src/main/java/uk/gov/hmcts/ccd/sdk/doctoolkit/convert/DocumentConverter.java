@@ -16,8 +16,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import org.apache.pdfbox.pdmodel.PDDocument;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PdfStandard;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PrintColour;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PrintOptions;
@@ -36,7 +34,6 @@ import uk.gov.hmcts.ccd.sdk.doctoolkit.docmosis.DocmosisRenderService;
  * holds no state between calls.
  */
 public final class DocumentConverter {
-  private static final Logger log = LoggerFactory.getLogger(DocumentConverter.class);
   private static final Set<String> UNTYPED =
       Set.of("", "application/octet-stream", "binary/octet-stream");
 
@@ -169,6 +166,7 @@ public final class DocumentConverter {
     List<Path> pieces = new ArrayList<>();
     String mediaType = SupportedMediaTypes.PDF;
     int pages = 0;
+    boolean allPrintReady = true;
     for (PrintPart part : parts) {
       switch (part) {
         case PrintPart.Convert convert -> {
@@ -188,6 +186,27 @@ public final class DocumentConverter {
             throw new ConversionException(e.reason(), asIs.name() + ": " + e.getMessage(), e);
           }
           pieces.add(asIs.pdf());
+          allPrintReady = false;
+        }
+        case PrintPart.Fit fit -> {
+          ConversionSource source = fit.source();
+          String type = effectiveType(source, warnings);
+          Path piece = WorkDirectory.createFile(dir, ".pdf");
+          ConversionSource routed = new ConversionSource(source.file(), source.fileName(), type);
+          if (SupportedMediaTypes.PDF.equals(type)) {
+            try (PDDocument document =
+                named(source, () -> PdfChecks.openUsablePdf(source.file(), dir))) {
+              pages = PdfPageFitter.fit(document, source.file(), source.fileName(), options, dir,
+                  piece);
+            }
+            allPrintReady = false;
+          } else {
+            String pieceTitle = parts.size() == 1 ? title : source.fileName();
+            pages = convertInto(routed, options, pieceTitle, dir, piece, warnings, intermediates,
+                fit).pages();
+          }
+          pieces.add(piece);
+          mediaType = parts.size() == 1 ? type : SupportedMediaTypes.PDF;
         }
       }
     }
@@ -196,12 +215,12 @@ public final class DocumentConverter {
     Path output = pieces.get(0);
     if (!alreadyFinal) {
       output = WorkDirectory.createFile(dir, ".pdf");
-      boolean allPrintReady = parts.stream().allMatch(PrintPart.Convert.class::isInstance);
       pages = PrintAssembler.join(pieces, title, options, allPrintReady, dir, output);
       if (!allPrintReady && options.standard() == PdfStandard.PDF_X_1A_2001) {
         warnings.add(new ConversionWarning(Code.STANDARD_NOT_CLAIMED, title + " includes pages"
-            + " added as they are, which may not meet " + PdfX1a.CONFORMANCE + ", so it is not"
-            + " identified as " + PdfX1a.CONFORMANCE + ". Its converted pages meet it."));
+            + " added or fitted as they are, which may not meet " + PdfX1a.CONFORMANCE
+            + ", so it is not identified as " + PdfX1a.CONFORMANCE
+            + ". Its converted pages meet it."));
       }
     }
     return new Assembled(output, pages, Files.size(output), mediaType, warnings, options);
@@ -276,7 +295,7 @@ public final class DocumentConverter {
       }
     }
     try (PDDocument document = openUsableOutput(converter, routed, pdf, work)) {
-      return new Converted(renderer.renderPdf(document, title, output), type);
+      return new Converted(renderer.renderPdf(document, source.fileName(), title, output), type);
     } finally {
       if (!keep) {
         Files.deleteIfExists(pdf);

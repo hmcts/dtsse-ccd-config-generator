@@ -6,16 +6,56 @@
   ],
   "packageRules": [
     {
+      "description": "frontend/docweave and frontend/ui-component-lib set min-release-age=7 in their .npmrc, so npm refuses any version published in the last 7 days. Without a matching age, Renovate proposes a release the day it comes out, npm cannot resolve it when Renovate updates the lockfile, and the update shows as Errored on the dependency dashboard (sass-embedded 2.x, #1519). Give npm updates the same 7-day minimum release age. internalChecksFilter strict stops Renovate creating a branch or PR until a release has passed it, and makes it fall back to the newest release that has. Keep this in step with min-release-age in both .npmrc files.",
+      "matchManagers": [
+        "npm"
+      ],
+      "minimumReleaseAge": "7 days",
+      "internalChecksFilter": "strict"
+    },
+    {
+      "description": "Maven Central answers Mend-hosted Renovate with 429 Too Many Requests, so lookups for any artifact it serves fail and their updates stall. Look those artifacts up on Google's mirror of Maven Central instead. This replaces every registry Gradle declared for the dependency, so the HMCTS feed (the only other one this repo declares) is listed again.",
+      "matchDatasources": [
+        "maven"
+      ],
+      "matchRegistryUrls": [
+        "/^https://repo\\.maven\\.apache\\.org//"
+      ],
+      "registryUrls": [
+        "https://maven-central.storage-download.googleapis.com/maven2/",
+        "https://pkgs.dev.azure.com/hmcts/Artifacts/_packaging/hmcts-lib/maven/v1/"
+      ]
+    },
+    {
+      "description": "A Gradle plugin is found by its marker artifact on the Gradle Plugin Portal, which the rule above dropped for the test projects that also list mavenCentral() in pluginManagement. Put the Plugin Portal back for plugins.",
+      "matchDatasources": [
+        "maven"
+      ],
+      "matchDepTypes": [
+        "plugin"
+      ],
+      "matchRegistryUrls": [
+        "https://maven-central.storage-download.googleapis.com/maven2/"
+      ],
+      "registryUrls": [
+        "https://plugins.gradle.org/m2/",
+        "https://maven-central.storage-download.googleapis.com/maven2/",
+        "https://pkgs.dev.azure.com/hmcts/Artifacts/_packaging/hmcts-lib/maven/v1/"
+      ]
+    },
+    {
       "matchPackageNames": [
         "com.github.hmcts.rse-cft-lib:ccd-lib"
       ],
       "enabled": false
     },
     {
-      "matchPackageNames": [
+      "description": "Gradle 9 is a manual upgrade (#705 was closed, #711). Keep wrappers still on 8.x on the 8.x line so Renovate stops listing Gradle 9 under 'PR Closed (Blocked)' on the dependency dashboard, while 8.x patch updates continue. Wrappers already on 9.x are not matched. Replaces a rule that matched the package name 'gradle-wrapper', which is the manager's name, not the package's, so it matched nothing. The range is a regex: Renovate cannot parse '<N.0.0' under maven or gradle versioning, so the earlier '<N.0.0' form matched nothing.",
+      "matchManagers": [
         "gradle-wrapper"
       ],
-      "enabled": false
+      "matchCurrentVersion": "/^[0-8]\\./",
+      "allowedVersions": "/^[0-8]\\./"
     },
     {
       "enabled": false,
@@ -24,41 +64,59 @@
       ]
     },
     {
-      "description": "Spring Cloud 2025.1.x targets Spring Boot 4; keep this repo on the Boot 3 compatible 2025.0.x line.",
-      "matchPackageNames": [
-        "org.springframework.cloud:spring-cloud-dependencies"
-      ],
-      "allowedVersions": "/^2025\\.0\\./"
-    },
-    {
-      "description": "Azure Spring 7.x targets Spring Boot 4; keep this repo on the Boot 3 compatible 6.x line.",
-      "matchPackageNames": [
-        "com.azure.spring:spring-cloud-azure-dependencies",
-        "com.azure.spring:spring-cloud-azure-starter-servicebus-jms"
-      ],
-      "allowedVersions": "<7.0.0"
-    },
-    {
-      "description": "These HMCTS client major versions target Spring Boot 4; keep this repo on the Boot 3 compatible lines.",
-      "matchPackageNames": [
-        "com.github.hmcts:service-auth-provider-java-client",
-        "com.github.hmcts:core-case-data-store-client"
-      ],
-      "allowedVersions": "<6.0.0"
-    },
-    {
-      "description": "IDAM client 4.x targets Spring Boot 4; keep this repo on the Boot 3 compatible 3.x line.",
+      "description": "Skip ticket-branch builds such as 4.1.0-CCD-8220; take plain x.y.z releases only",
       "matchPackageNames": [
         "com.github.hmcts:idam-java-client"
       ],
-      "allowedVersions": "<4.0.0"
+      "allowedVersions": "/^\\d+\\.\\d+\\.\\d+$/"
     },
     {
-      "description": "Case document AM client 1.60.x targets Spring Boot 4; keep this repo on the Boot 3 compatible 1.59.x line.",
+      "description": "core-case-data-store-client 6.x was closed unmerged (#956). Keep dependencies still on 5.x or earlier below 6.0.0 so Renovate stops listing it under 'PR Closed (Blocked)' on the dependency dashboard. Dependencies already on 6.x are not matched and keep their updates. Remove this rule to have Renovate propose 6.x again. The range is a regex: Renovate cannot parse '<N.0.0' under maven or gradle versioning, so the earlier '<N.0.0' form matched nothing.",
       "matchPackageNames": [
-        "com.github.hmcts:ccd-case-document-am-client"
+        "com.github.hmcts:core-case-data-store-client"
       ],
-      "allowedVersions": "<1.60.0"
+      "matchCurrentVersion": "/^[0-5]\\./",
+      "allowedVersions": "/^[0-5]\\./"
+    },
+    {
+      "description": "The frontend packages (frontend/docweave, frontend/ui-component-lib) follow govuk-frontend v6.6.0, which lints with stylelint 16 and stylelint-config-gds 2.0.0. stylelint-config-gds 3 needs stylelint ^17.4.0 and is not compatible with stylelint 18 (#1510 and #1511 broke the frontend checks on master). stylelint-config-gds 2 needs stylelint ^16 and the overrides pin stylelint-config-standard 36 and stylelint-config-standard-scss 13, so all four stay on their current major until govuk-frontend moves. Remove this rule to have Renovate propose them again.",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchPackageNames": [
+        "stylelint"
+      ],
+      "allowedVersions": "<17.0.0"
+    },
+    {
+      "description": "The frontend packages (frontend/docweave, frontend/ui-component-lib) follow govuk-frontend v6.6.0, which lints with stylelint 16 and stylelint-config-gds 2.0.0. stylelint-config-gds 3 needs stylelint ^17.4.0 and is not compatible with stylelint 18 (#1510 and #1511 broke the frontend checks on master). stylelint-config-gds 2 needs stylelint ^16 and the overrides pin stylelint-config-standard 36 and stylelint-config-standard-scss 13, so all four stay on their current major until govuk-frontend moves. Remove this rule to have Renovate propose them again.",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchPackageNames": [
+        "stylelint-config-gds"
+      ],
+      "allowedVersions": "<3.0.0"
+    },
+    {
+      "description": "The frontend packages (frontend/docweave, frontend/ui-component-lib) follow govuk-frontend v6.6.0, which lints with stylelint 16 and stylelint-config-gds 2.0.0. stylelint-config-gds 3 needs stylelint ^17.4.0 and is not compatible with stylelint 18 (#1510 and #1511 broke the frontend checks on master). stylelint-config-gds 2 needs stylelint ^16 and the overrides pin stylelint-config-standard 36 and stylelint-config-standard-scss 13, so all four stay on their current major until govuk-frontend moves. Remove this rule to have Renovate propose them again.",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchPackageNames": [
+        "stylelint-config-standard"
+      ],
+      "allowedVersions": "<37.0.0"
+    },
+    {
+      "description": "The frontend packages (frontend/docweave, frontend/ui-component-lib) follow govuk-frontend v6.6.0, which lints with stylelint 16 and stylelint-config-gds 2.0.0. stylelint-config-gds 3 needs stylelint ^17.4.0 and is not compatible with stylelint 18 (#1510 and #1511 broke the frontend checks on master). stylelint-config-gds 2 needs stylelint ^16 and the overrides pin stylelint-config-standard 36 and stylelint-config-standard-scss 13, so all four stay on their current major until govuk-frontend moves. Remove this rule to have Renovate propose them again.",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchPackageNames": [
+        "stylelint-config-standard-scss"
+      ],
+      "allowedVersions": "<14.0.0"
     }
   ]
 }

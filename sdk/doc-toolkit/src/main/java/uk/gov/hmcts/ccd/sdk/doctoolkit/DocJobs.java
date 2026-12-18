@@ -32,6 +32,21 @@ public final class DocJobs {
 
   private final DocJobRepository repository;
 
+  /** How soon a job is rendered: background jobs wait until no case event's job is due. */
+  public enum Priority {
+    /** Work from a case event. */
+    NORMAL(0),
+    /** Work nobody is waiting for, such as rebuilding every case's document. */
+    BACKGROUND(1);
+
+    // The value stored in bundling.doc_job.priority: lower is claimed first.
+    private final int stored;
+
+    Priority(int stored) {
+      this.stored = stored;
+    }
+  }
+
   /** Created by the auto-configuration. */
   public DocJobs(DocJobRepository repository) {
     this.repository = Validate.requireNonNull(repository, "repository");
@@ -58,6 +73,17 @@ public final class DocJobs {
    * @throws org.springframework.dao.DataIntegrityViolationException if the case does not exist
    */
   public boolean submit(long caseReference, String key, PdfRequest request) {
+    return submit(caseReference, key, request, Priority.NORMAL);
+  }
+
+  /**
+   * Submits as {@link #submit(long, String, PdfRequest)} does, at {@code priority}. Use
+   * {@link Priority#BACKGROUND} for work outside a case event, such as a job rebuilding every
+   * case's document, so it does not hold up documents for cases people are working on. A case event
+   * submitting the same document moves its pending background job forward.
+   */
+  public boolean submit(long caseReference, String key, PdfRequest request, Priority priority) {
+    Validate.requireNonNull(priority, "priority");
     Validate.requireNonBlank(key, "key");
     String json = DocRequestJson.write(Validate.requireNonNull(request, "request"));
     int size = json.getBytes(StandardCharsets.UTF_8).length;
@@ -66,7 +92,7 @@ public final class DocJobs {
           + " is " + size + " bytes, over " + MAX_REQUEST_BYTES
           + ": put large content in CDAM rather than inline");
     }
-    boolean queued = repository.submit(caseReference, key, json);
+    boolean queued = repository.submit(caseReference, key, json, priority.stored);
     if (queued) {
       log.info("Case {} {} changed; render queued", caseReference, key);
     }

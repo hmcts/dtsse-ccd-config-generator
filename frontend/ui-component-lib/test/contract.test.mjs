@@ -185,6 +185,7 @@ test('exports only the published model builders at runtime', () => {
     Object.keys(packageApi).sort(),
     [
       'buildAllWorkModel',
+      'buildCaseDetailsModel',
       'buildCreateCaseModel',
       'buildFiltersResultsPageModel',
       'buildFooterModel',
@@ -204,6 +205,7 @@ test('provides the same reduced CommonJS API', () => {
     Object.keys(commonJsApi).sort(),
     [
       'buildAllWorkModel',
+      'buildCaseDetailsModel',
       'buildCreateCaseModel',
       'buildFiltersResultsPageModel',
       'buildFooterModel',
@@ -217,9 +219,9 @@ test('provides the same reduced CommonJS API', () => {
 });
 
 test('centrally selects the header theme from roles', () => {
-  assert.equal(buildHeader(['caseworker-civil']).theme.key, 'default');
+  assert.equal(buildHeader(['caseworker-civil']).theme.key, 'legalops');
   assert.equal(buildHeader(['caseworker-divorce-judge']).theme.key, 'judicial');
-  assert.equal(buildHeader(['pui-case-manager']).theme.key, 'myhmcts');
+  assert.equal(buildHeader(['pui-case-manager']).theme.key, 'solicitor');
 });
 
 test('keeps non-production navigation differences out of production', () => {
@@ -503,6 +505,96 @@ test('renders service name from the resolved theme', () => {
   );
 });
 
+test('maps each theme to a body class, logo and service name', () => {
+  const cases = [
+    {
+      roles: ['caseworker-divorce-judge'],
+      key: 'judicial',
+      bodyClass: 'theme-judicial',
+      logo: 'judicial',
+      serviceName: 'Judicial Case Manager'
+    },
+    {
+      roles: ['caseworker-civil'],
+      key: 'legalops',
+      bodyClass: 'theme-legalops',
+      logo: 'none',
+      serviceName: 'Manage Cases'
+    },
+    {
+      roles: ['pui-case-manager', 'caseworker-divorce-solicitor'],
+      key: 'solicitor',
+      bodyClass: 'theme-solicitor',
+      logo: 'myhmcts',
+      serviceName: 'Manage Cases'
+    }
+  ];
+
+  for (const expected of cases) {
+    const model = buildHeader(expected.roles);
+    assert.deepEqual(model.theme, {
+      key: expected.key,
+      bodyClass: expected.bodyClass,
+      logo: expected.logo
+    });
+    assert.equal(model.serviceNavigation.serviceName, expected.serviceName);
+  }
+});
+
+test('renders the theme logo in the service navigation start slot', () => {
+  const judicial = renderHeader(buildHeader(['caseworker-divorce-judge']));
+  assert.match(
+    judicial,
+    /<img class="hmcts-xui-header__logo hmcts-xui-header__logo--judicial" src="\/assets\/ui-component-lib\/images\/govuk-crest-jcm\.png" alt=""/
+  );
+  assert.doesNotMatch(judicial, /MyHMCTS/);
+
+  const solicitor = renderHeader(buildHeader(['pui-case-manager']));
+  assert.match(
+    solicitor,
+    /<span class="hmcts-xui-header__logo hmcts-xui-header__logo--myhmcts">MyHMCTS<\/span>/
+  );
+  assert.doesNotMatch(solicitor, /govuk-crest-jcm/);
+
+  const legalOps = renderHeader(buildHeader(['caseworker-civil']));
+  assert.doesNotMatch(legalOps, /hmcts-xui-header__logo/);
+
+  // The logo comes before the service name, inside the official macro's container.
+  assert.ok(
+    solicitor.indexOf('hmcts-xui-header__logo') <
+      solicitor.indexOf('govuk-service-navigation__service-name')
+  );
+});
+
+test('renders no logo for a model without a theme', () => {
+  const model = buildHeader(['caseworker-divorce-judge']);
+  delete model.theme;
+  const html = renderHeader(model);
+
+  assert.doesNotMatch(html, /hmcts-xui-header__logo/);
+  assert.match(html, /Judicial Case Manager/);
+});
+
+test('colours the header from the body theme class in govuk-overrides.css', async () => {
+  const css = await readFile(
+    path.join(packageRoot, 'src', 'styles', 'govuk-overrides.css'),
+    'utf8'
+  );
+
+  assert.match(
+    css,
+    /\.theme-judicial \.hmcts-xui-header \{\s*--hmcts-xui-header-colour: #8d0f0e;/
+  );
+  assert.match(
+    css,
+    /\.theme-legalops \.hmcts-xui-header,\s*\.theme-solicitor \.hmcts-xui-header \{\s*--hmcts-xui-header-colour: #202020;/
+  );
+  assert.match(
+    css,
+    /\.hmcts-xui-header\.govuk-service-navigation--inverse \{\s*background-color: var\(--hmcts-xui-header-colour\);/
+  );
+});
+
 test('renders the case reference search form contract', () => {
   const model = buildHeader(['caseworker-civil']);
   const html = renderHeader(model);
@@ -565,50 +657,33 @@ test('phase banner params render byte-identical to official macro', () => {
   assert.equal(composed.includes(official.trim()), true);
 });
 
-test('footer uses official govukFooter chrome with GDS new-tab link pattern', () => {
-  const model = buildFooterModel({
-    xuiBaseUrl: 'https://manage-case.example'
-  });
-  const html = renderFooter(model);
+test('footer renders byte-identical to the official govukFooter macro', () => {
+  for (const context of [{}, { xuiBaseUrl: 'https://manage-case.example' }]) {
+    const model = buildFooterModel(context);
 
-  assert.match(html, /class="govuk-footer"/);
-  assert.match(html, /govuk-footer__crown|govuk-footer__copyright-logo/);
-  assert.notEqual(html, renderGovukFooter(model));
+    assert.equal(renderFooter(model), renderGovukFooter(model));
+  }
 });
 
-test('renders no client-side language action in the footer', () => {
+test('footer support links match the Design System "Footer with links" example', () => {
   const html = renderFooter(buildFooterModel({
     xuiBaseUrl: 'https://manage-case.example'
   }));
+  const links = [...html.matchAll(/<a class="govuk-footer__link" href="([^"]+)">\s*([^<]+?)\s*<\/a>/g)]
+    .map(([, href, text]) => [text, href]);
 
-  assert.doesNotMatch(html, /<button|data-footer-action|toggle-language/);
-  assert.match(html, /class="govuk-footer"/);
-  assert.match(html, /href="https:\/\/manage-case\.example\/accessibility"/);
-  assert.match(html, /target="_blank" rel="noreferrer noopener"/);
-  assert.match(html, /The following links open in a new tab/);
-  assert.match(
-    html,
-    /Accessibility<span class="govuk-visually-hidden"> \(opens in new tab\)<\/span>/
-  );
+  assert.deepEqual(links, [
+    ['Accessibility', 'https://manage-case.example/accessibility'],
+    ['Terms and conditions', 'https://manage-case.example/terms-and-conditions'],
+    ['Cookies', 'https://manage-case.example/cookies'],
+    ['Privacy', 'https://manage-case.example/privacy-policy'],
+    ['Get help', 'https://manage-case.example/get-help'],
+    ['Site map', 'https://manage-case.example/sitemap']
+  ]);
+  assert.match(html, /<h2 class="govuk-visually-hidden">Support links<\/h2>/);
+  assert.doesNotMatch(html, /target="_blank"|opens in (a )?new (tab|window)|govuk-footer__meta-custom/i);
   assert.doesNotMatch(html, /Open Government Licence/);
-  assert.doesNotMatch(html, /Opens in a new window/i);
-  assert.doesNotMatch(html, /Accessibility \(opens in new tab\)(?!<span)/);
-});
-
-test('renders Site map after Get help with a GDS new-tab warning', () => {
-  for (const [context, href] of [
-    [{}, '/sitemap'],
-    [{ xuiBaseUrl: 'https://manage-case.example/xui/' }, 'https://manage-case.example/xui/sitemap']
-  ]) {
-    const html = renderFooter(buildFooterModel(context));
-    const links = [...html.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map(([link]) => link);
-    const siteMapIndex = links.findIndex((link) => link.includes(`href="${href}"`));
-
-    assert.ok(siteMapIndex > 0);
-    assert.match(links[siteMapIndex - 1], /Get help<span class="govuk-visually-hidden"> \(opens in new tab\)<\/span>/);
-    assert.match(links[siteMapIndex], /target="_blank" rel="noreferrer noopener"/);
-    assert.match(links[siteMapIndex], /Site map<span class="govuk-visually-hidden"> \(opens in new tab\)<\/span>/);
-  }
+  assert.doesNotMatch(html, /<button|data-footer-action|toggle-language/);
 });
 
 test('keeps header overrides out of the global package stylesheet', async () => {
@@ -627,6 +702,12 @@ test('keeps header overrides out of the global package stylesheet', async () => 
   assert.match(overridesCss, /\.hmcts-xui-header\.govuk-service-navigation--inverse/);
   assert.match(overridesCss, /\.hmcts-ui-workbasket-filters__panel/);
   assert.match(overridesCss, /\.hmcts-ui-my-work__section-heading/);
+  // ExUI page width (live Manage Cases uses 1920px, not GOV.UK's 960px default).
+  assert.match(overridesCss, /body\s+\.govuk-width-container/);
+  assert.match(overridesCss, /max-width:\s*1920px/);
+  // The page reflows like GOV.UK Frontend: no fixed minimum widths (WCAG 2.2 1.4.10).
+  assert.doesNotMatch(overridesCss, /^\s+min-width:\s*[1-9]/m);
+  assert.match(overridesCss, /@media \(min-width: 40\.0625em\)/);
 });
 
 test('renders My work with GOV.UK tabs and MoJ sortable tables', () => {
@@ -1197,4 +1278,36 @@ test('Create Case honours heading, form, copy, and cascade overrides', () => {
   assert.deepEqual(model.cascade.caseTypesByJurisdiction.X, [
     { value: 'Y', text: 'Example type' }
   ]);
+});
+
+test('links My work cells that carry an href and leaves the rest as text', () => {
+  const model = buildMyWorkModel({
+    sections: [
+      {
+        id: 'my-tasks',
+        label: 'My tasks',
+        table: {
+          caption: 'My tasks',
+          attributes: {},
+          head: [{ text: 'Case name' }, { text: 'Task' }],
+          rows: [[
+            { text: 'Smith & Jones', href: '/cases/case-details/1662-0175-4350-0259', attributes: { 'data-sort-value': 'Smith & Jones' } },
+            { text: 'Review application' }
+          ]]
+        }
+      }
+    ]
+  });
+  assert.equal(model.sections[0].table.rows[0][0].href, '/cases/case-details/1662-0175-4350-0259');
+  assert.equal('href' in model.sections[0].table.rows[0][1], false);
+
+  const html = nunjucksEnvironment.renderString(
+    '{% from "my-work/macro.njk" import hmctsUiMyWork %}{{ hmctsUiMyWork(model) }}',
+    { model }
+  );
+  assert.match(
+    html,
+    /<td class="govuk-table__cell"\s+data-sort-value="Smith &amp; Jones"><a class="govuk-link" href="\/cases\/case-details\/1662-0175-4350-0259">Smith &amp; Jones<\/a><\/td>/
+  );
+  assert.match(html, /<td class="govuk-table__cell">Review application<\/td>/);
 });

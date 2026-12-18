@@ -41,8 +41,9 @@ class CaseDataRepository {
     if (caseRefs == null || caseRefs.isEmpty()) {
       return Collections.emptyList();
     }
-    log.info("Fetching cases for references: {}", caseRefs);
-    var params = Map.of("caseRefs", caseRefs);
+    log.debug("Fetching cases for references: {}", caseRefs);
+    // One array parameter, not one bind parameter per reference: the driver caps a statement at 32,767.
+    var params = Map.of("caseRefs", caseRefs.toArray(Long[]::new));
 
     return ndb.query(
         """
@@ -62,7 +63,7 @@ class CaseDataRepository {
               supplementary_data::text,
               case_revision
          from ccd.case_data c
-         where reference IN (:caseRefs)
+         where reference = any(:caseRefs)
          order by reference asc
         """,
         params,
@@ -122,7 +123,6 @@ class CaseDataRepository {
         ));
   }
 
-  @SneakyThrows
   long upsertCase(DecentralisedCaseEvent event, Optional<JsonNode> dataUpdate) {
     return upsert(event, dataUpdate).id();
   }

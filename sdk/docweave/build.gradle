@@ -23,11 +23,13 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-jackson2'
     implementation 'com.github.hmcts:service-auth-provider-java-client:6.1.2'
     compileOnly 'io.github.openfeign:feign-core:13.19'
-    implementation('com.github.hmcts:idam-java-client:4.0.0') {
+    implementation('com.github.hmcts:idam-java-client:4.0.3') {
         transitive = false
     }
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    // The controller maps IDAM's FeignException to a status; services supply Feign at runtime.
+    testImplementation 'io.github.openfeign:feign-core:13.19'
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc'
     testImplementation 'org.springframework.boot:spring-boot-starter-jdbc'
     testImplementation 'org.springframework.boot:spring-boot-starter-flyway'

@@ -2,14 +2,23 @@
   font-family: "GDS Transport";
   font-style: normal;
   font-weight: 400;
-  src: url("./fonts/gds-transport-regular.woff2") format("woff2");
   font-display: fallback;
+  src: url("./fonts/gds-transport-regular.woff2") format("woff2");
 }
 
 @font-face {
   font-family: "GDS Transport";
   font-style: normal;
   font-weight: 700;
-  src: url("./fonts/gds-transport-bold.woff2") format("woff2");
   font-display: fallback;
+  src: url("./fonts/gds-transport-bold.woff2") format("woff2");
+}
+
+/* Case details: the Next step select and its Go button sit on one line, right-aligned, as in ExUI. */
+.hmcts-ui-case-details__next-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-end;
+  column-gap: 15px;
 }

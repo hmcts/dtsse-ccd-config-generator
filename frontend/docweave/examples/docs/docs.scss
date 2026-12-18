@@ -22,13 +22,17 @@
 
 .docs-layout {
   display: grid;
+  align-items: start;
   grid-template-columns: minmax(20rem, 1fr) minmax(20rem, 1fr);
   gap: govuk-spacing(6);
-  align-items: start;
 }
 
 .docs-layout > * {
   min-width: 0;
+}
+
+.docs-code__group {
+  margin-bottom: 0;
 }
 
 .docs-code__label {
@@ -44,7 +48,7 @@
 .docs-code__static {
   @include govuk-font($size: 16, $tabular: true);
 
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.9375rem;
   line-height: 1.5;
   tab-size: 2;
@@ -53,27 +57,27 @@
 .docs-code__preamble {
   margin: 0;
   padding: govuk-spacing(2) govuk-spacing(3);
+  overflow-x: auto;
   border: 2px solid govuk-colour("mid-grey");
   border-bottom: 0;
-  background: govuk-colour("black", $variant: "tint-95");
   color: govuk-colour("dark-grey");
+  background: govuk-colour("black", $variant: "tint-95");
   white-space: pre;
-  overflow-x: auto;
 }
 
 .docs-code__editor {
-  display: block;
   box-sizing: border-box;
+  display: block;
   width: 100%;
   margin: 0;
   padding: govuk-spacing(2) govuk-spacing(3);
-  border: 2px solid govuk-colour("black");
-  background: govuk-colour("white");
-  color: govuk-colour("black");
-  resize: vertical;
-  white-space: pre;
-  overflow-wrap: normal;
   overflow-x: auto;
+  resize: vertical;
+  border: 2px solid govuk-colour("black");
+  color: govuk-colour("black");
+  background: govuk-colour("white");
+  overflow-wrap: normal;
+  white-space: pre;
 
   &:focus {
     outline: 3px solid $govuk-focus-colour;
@@ -85,8 +89,8 @@
 .docs-code__static {
   margin: 0 0 govuk-spacing(4);
   padding: govuk-spacing(3);
-  background: govuk-colour("black", $variant: "tint-95");
   overflow-x: auto;
+  background: govuk-colour("black", $variant: "tint-95");
 }
 
 .docs-code__actions {
@@ -132,9 +136,9 @@
   max-height: 20rem;
   margin: 0;
   padding: govuk-spacing(3);
+  overflow: auto;
   background: govuk-colour("black", $variant: "tint-95");
   font-size: 0.875rem;
-  overflow: auto;
   white-space: pre-wrap;
 }
 

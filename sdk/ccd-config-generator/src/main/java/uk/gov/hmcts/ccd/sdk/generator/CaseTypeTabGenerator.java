@@ -1,6 +1,5 @@
 package uk.gov.hmcts.ccd.sdk.generator;
 
-import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Lists;
 import java.io.File;
 import java.nio.file.Path;
@@ -16,10 +15,6 @@ import uk.gov.hmcts.ccd.sdk.generator.JsonUtils.AddMissing;
 
 @Component
 class CaseTypeTabGenerator<T, S, R extends HasRole> implements ConfigGenerator<T, S, R> {
-
-  // The field type set from code always takes precedence,
-  // so eg. if a field changes type it gets updated.
-  private static final ImmutableSet<String> OVERWRITES_FIELDS = ImmutableSet.of();
 
   public void write(File root, ResolvedCCDConfig<T, S, R> config) {
 
@@ -63,7 +58,7 @@ class CaseTypeTabGenerator<T, S, R extends HasRole> implements ConfigGenerator<T
     }
     // Add any dynamically declared tab labels into our case fields
     Path path = Paths.get(root.getPath(), "CaseField.json");
-    JsonUtils.mergeInto(path, caseFields, new JsonUtils.OverwriteSpecific(OVERWRITES_FIELDS), "ID");
+    JsonUtils.mergeInto(path, caseFields, new AddMissing(), "ID");
   }
 
   private static <T, R extends HasRole> void addTab(String caseType, List<Map<String, Object>> result,

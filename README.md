@@ -1,9 +1,12 @@
-# CCD Config Generator ![Java CI](https://github.com/hmcts/ccd-config-generator/workflows/Java%20CI/badge.svg?branch=master) ![GitHub tag (latest SemVer)](https://img.shields.io/github/v/tag/hmcts/ccd-config-generator?label=release)
+# CCD Config Generator ![Java CI](https://github.com/hmcts/dtsse-ccd-config-generator/actions/workflows/gradle.yml/badge.svg?branch=master) ![GitHub tag (latest SemVer)](https://img.shields.io/github/v/tag/hmcts/dtsse-ccd-config-generator?label=release)
 
 Write CCD configuration in Java.
 
 ### Table of contents
 * [Why](#why)
+* [Architecture overview](docs/architecture.md)
+* [Local development (this repository)](#local-development-this-repository)
+* [Requirements](#requirements)
 * [Installation](#installation)
   + [SDK libraries](#sdk-libraries)
   + [Config generation](#config-generation)
@@ -19,16 +22,20 @@ Write CCD configuration in Java.
   + [Events](#events)
   + [Fields](#fields)
   + [States](#states)
-  + [Case type (shuttering)](#case-type--shuttering-)
+  + [Case type (shuttering)](#case-type-shuttering)
+  + [Service notice banner](#service-notice-banner)
+  + [Role to access profile mappings](#role-to-access-profile-mappings)
+  + [Case role jurisdiction](#case-role-jurisdiction)
 * [Unwrapped types](#unwrapped-types)
   + [Permissions](#permissions-1)
   + [Lombok](#lombok)
   + [Jackson configuration](#jackson-configuration)
 * [Customising the generated JSON](#customising-the-generated-json)
+* [Documentation](#documentation)
 * [Reference projects](#reference-projects)
 * [Where to get help](#where-to-get-help)
 * [Contributing](#contributing)
-  + [Local development](#local-development)
+  + [Using a local SDK build in another project](#using-a-local-sdk-build-in-another-project)
 
 ## Why
 
@@ -40,9 +47,40 @@ Write CCD configuration in Java.
 
 [Video guide](https://www.youtube.com/watch?v=sJfVXC6ihJU&list=PLrBWj5Zm4IGFwqewMqrMwQOkhMMDd5Tu4)
 
+For a map of the repository's main parts and how they relate, see the [architecture overview](docs/architecture.md).
+
+## Local development (this repository)
+
+Clone with submodules, then bring up the local CCD stack from the e2e project:
+
+```bash
+git clone --recursive git@github.com:hmcts/dtsse-ccd-config-generator.git
+cd dtsse-ccd-config-generator
+./gradlew e2e:bootWithCCD
+```
+
+If you already cloned without submodules:
+
+```bash
+git submodule update --init --recursive
+```
+
+### Manage Cases GOV.UK shell (frontend demo)
+
+After installing package deps once (`cd frontend/ui-component-lib && npm ci`),
+you can start the ui-component-lib migration shell from the **repository root**:
+
+```bash
+npm start       # one-shot build + http://localhost:3001/cases
+npm run dev     # watch rebuild + auto-restart (preferred while iterating)
+```
+
+See [`frontend/ui-component-lib/README.md`](frontend/ui-component-lib/README.md)
+and [`frontend/AGENTS.md`](frontend/AGENTS.md).
+
 ## Requirements
 
-* Gradle 8.14.5 for Spring Boot 4
+* Gradle 8.14.9 for Spring Boot 4
 * Java 21
 
 Services moving to Spring Boot 4 should follow the
@@ -100,7 +138,8 @@ dependencies {
 
 Only declare the libraries you need, including `ccd-data-migration-support` when using
 `CcdDataMigrationTask`; `decentralised-runtime` does not bring it in. The BOM also covers
-`ccd-config-generator`, `task-management` and [`bank-holidays`](docs/bank-holidays.md).
+`ccd-config-generator`, `ccd-sdk-test-support`, `task-management`, `doc-toolkit`, `docweave`,
+[`bank-holidays`](docs/bank-holidays.md) and [`job-utils`](docs/job-utils.md).
 It supplies version constraints, not forced versions: normal Gradle conflict resolution still applies.
 
 After completing a CCD data migration, follow the
@@ -163,7 +202,7 @@ docker run --pull always --user $UID --rm \
 ```
 ## Getting started
 
-The generator is configured by providing one or more implementations of the [CCDConfig](https://github.com/hmcts/ccd-config-generator/blob/master/ccd-config-generator/src/main/java/uk/gov/hmcts/ccd/sdk/api/CCDConfig.java) interface.
+The generator is configured by providing one or more implementations of the [CCDConfig](sdk/ccd-config-generator/src/main/java/uk/gov/hmcts/ccd/sdk/api/CCDConfig.java) interface.
 
 ### Setting up the case type
 
@@ -189,7 +228,7 @@ for global search.
 `builder.enableForDeletion()` sets the CaseType sheet's `EnableForDeletion=Y`, and
 `builder.jurisdictionShuttered()` sets the Jurisdiction sheet's `Shuttered=Y`. Neither is consumed
 by CCD at runtime today; both are definition-time flags carried for tooling/migration parity. This
-is unrelated to [shuttering](#Shuttering), which is the mechanism that actually restricts access.
+is unrelated to [shuttering](#case-type-shuttering), which is the mechanism that actually restricts access.
 
 `builder.printableDocumentsUrl(url)` sets the CaseType sheet's `PrintableDocumentsUrl` column, the
 webhook the definition store calls to obtain a printable representation of a case. Omitted (the
@@ -222,7 +261,7 @@ There are number of predefined types in CCD that are included in the library, su
   private YesOrNo agreedToReceiveEmails;
 ```
 
-See [in-built types](https://github.com/hmcts/ccd-config-generator/tree/master/ccd-config-generator/src/main/java/uk/gov/hmcts/ccd/sdk/type) for a complete list.
+See [in-built types](sdk/ccd-config-generator/src/main/java/uk/gov/hmcts/ccd/sdk/type) for a complete list.
 
 `FieldType` also covers base types the definition-store importer accepts but that only appear via
 `typeOverride`, such as `WaysToPay`, `CaseHistoryViewer`, `AddressUK`/`AddressGlobal`/`AddressGlobalUK`,
@@ -344,7 +383,7 @@ public enum UserRole implements HasRole {
 }
 ```
 
-The `caseTypePermissions` determine the user's access to the case type and can be overridden in order to implement [shuttering](#Shuttering).
+The `caseTypePermissions` determine the user's access to the case type and can be overridden in order to implement [shuttering](#case-type-shuttering).
 
 ### Adding events
 
@@ -479,7 +518,7 @@ variants that return the `FieldCollectionBuilder` rather than the field itself.
 
 ### Configuring the work basket and search fields
 
-There are five methods on the `ConfigBuilder` that allow the configuration of work basket input, work basket results, search input, search results and search cases fields. They all follow the same API:
+There are five methods on the `ConfigBuilder` that allow the configuration of work basket input, work basket results, search input, search results and search cases fields. The first four share the same API:
 
 ```java
   builder.searchInputFields()
@@ -488,14 +527,14 @@ There are five methods on the `ConfigBuilder` that allow the configuration of wo
     .caseReferenceField();
 ```
 
-There are some convenience methods for `caseReferenceField`, `stateField`, `createdDateField` and `lastModifiedDate`.
+All five provide a `caseReferenceField()` convenience method. `searchCasesFields()` has its own builder, which also provides `stateField()`, `createdDateField()` and `lastModifiedDate()`.
 
-On the work basket and search results fields a sort order can be specified using the `SortOrder` class:
+On the work basket and search results fields a sort order can be specified with the `SortOrder` constants, through the configurer lambda described below:
 
 ```java
-  builder.searchInputFields()
-    .field(CaseData::getApplicationType, "Case type", FIRST.DESCENDING)
-    .field(CaseData::getAgreedToReceiveEmails, "Agreed to emails", SECOND.ASCENDING)
+  builder.searchResultFields()
+    .field(CaseData::getApplicationType, "Case type", f -> f.resultsOrdering(FIRST.DESCENDING))
+    .field(CaseData::getAgreedToReceiveEmails, "Agreed to emails", f -> f.resultsOrdering(SECOND.ASCENDING))
     .caseReferenceField();
 ```
 
@@ -544,7 +583,7 @@ Tabs follow a similar API to events:
     .forRoles(UserRole.CASEWORKER, UserRole.SOLICITOR)
     .showCondition("applicationType!=\"A\"")
     .field(CaseData::getApplicationType)
-    .field(CaseData::getAgreedToReceiveEmails, ", "applicationType=\"C\"")
+    .field(CaseData::getAgreedToReceiveEmails, "applicationType=\"C\"")
     .field(CaseData::getDateSubmitted, null, "#DATETIMEDISPLAY(d  MMMM yyyy)");
 ```
 
@@ -857,6 +896,37 @@ task generateCCDDefinition(type: Copy) {
 
 This static directory can contain JSON configuration for CCD features not covered by the config generator (eg. Challenge Questions).
 
+## Documentation
+
+Longer guides live in [`docs/`](docs/):
+
+* Decentralised persistence
+  + [Conceptual introduction](docs/introduction.md): start here
+  + [Decentralisation for existing services](docs/decentralisation-for-existing-services.md)
+  + [Decentralised runtime](docs/decentralised-runtime.md)
+  + [Routing configuration](docs/routing-configuration.md)
+  + [JSON runtime](docs/json-runtime.md)
+  + [System events](docs/system-events.md)
+  + [Concurrency](docs/concurrency.md)
+  + [Elasticsearch indexing](docs/elasticsearch-indexing.md)
+  + [Database auditing](docs/audit.md)
+  + [Queue monitoring](docs/queue-monitoring.md)
+  + [Retain and dispose](docs/retain-and-dispose.md)
+* Migrating data into a decentralised service
+  + [FDW data migration guide](docs/fdw-data-migration.md)
+  + [CCD data migration task](docs/ccd-data-migration-task.md)
+  + [Cleaning up after a migration](docs/ccd-data-migration-cleanup.md)
+* SDK libraries
+  + [Task management (API-first tasks)](docs/task-management/overview.md)
+  + [Doc toolkit](docs/doc-toolkit/doc-toolkit.md)
+  + [Job utils](docs/job-utils.md)
+  + [Bank holidays](docs/bank-holidays.md)
+* Testing
+  + [Testing support](docs/testing-support.md)
+  + [Testing strategy](docs/testing-strategy.md)
+* [Upgrading to Spring Boot 4](docs/upgrading-to-spring-boot-4.md)
+* [Manage Cases case view inventory](docs/manage-cases-case-view-inventory.md)
+
 ## Reference projects
 
 To see a full working implementation of a CCD service using the CCD config generator check one of these projects:
@@ -870,11 +940,13 @@ If you are interested in using the CCD config generator or have a question the b
 
 ## Contributing
 
-Pull requests are very welcome. Please ensure the [tests](https://github.com/hmcts/dtsse-ccd-config-generator/blob/master/ccd-config-generator/src/test/java/uk/gov/hmcts/ccd/sdk/E2EConfigGenerationTests.java) have been updated to cover any new or altered functionality. The tests are based on comparing the generated JSON output to [expected](https://github.com/hmcts/dtsse-ccd-config-generator/tree/master/ccd-config-generator/src/test/resources/CARE_SUPERVISION_EPO) - expected output should be added to/modified as necessary.
+Pull requests are very welcome. Please ensure the [tests](sdk/ccd-config-generator/src/test/java/uk/gov/hmcts/ccd/sdk/E2EConfigGenerationTests.java) have been updated to cover any new or altered functionality. The tests are based on comparing the generated JSON output to [expected](sdk/ccd-config-generator/src/test/resources/CARE_SUPERVISION_EPO) - expected output should be added to/modified as necessary.
 
-### Local development
+### Using a local SDK build in another project
 
-In order to link a local version of CCD config generator to a project you can use the `publishToMavenLocal` gradle task then add:
+To develop this repository itself, see [Local development (this repository)](#local-development-this-repository).
+
+To link a local build of the CCD config generator into another service, use `publishToMavenLocal` then add:
 
 ```groovy
   implementation group: 'com.github.hmcts', name: 'ccd-config-generator', version: 'DEV-SNAPSHOT'

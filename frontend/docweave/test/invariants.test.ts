@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { EditorState } from "prosemirror-state";
-
 import {
   buildDoc as buildDocWeaveDocument,
   getDocumentNode,
@@ -11,8 +9,8 @@ import {
   assertCurrentDocumentMatchesGenerated,
   assertValidGeneratedDocument,
   assertValidGeneratedDocumentTransition,
+  hasSameManagedStructure,
 } from "../src/invariants.js";
-import { reconcileDocument } from "../src/reconciliation.js";
 import { editorSchema } from "../src/schema.js";
 
 const buildDoc = (
@@ -130,55 +128,28 @@ describe("generated document invariants", () => {
     );
   });
 
-  it("rejects reordering existing managed siblings", () => {
-    const orderWithItems = (ids: readonly string[]) =>
+  it("allows a paragraph's facts to be reordered, added or removed", () => {
+    const paragraphWithFacts = (ids: readonly string[]) =>
       buildDoc((doc) => {
-        doc.orderedList("clauses", (list) => {
-          for (const id of ids) list.item(id, id);
+        doc.paragraph("terms", (content) => {
+          for (const id of ids) content.fact(id, id);
         });
       });
+    const transitions = [
+      [["first", "second"], ["second", "first"]],
+      [["first"], ["first", "second"]],
+      [["first", "second"], ["second"]],
+      [[], ["first"]],
+    ] as const;
 
-    const previous = orderWithItems(["first", "second"]);
-    const target = orderWithItems(["second", "first"]);
-    const transaction = EditorState.create({
-      schema: editorSchema,
-      doc: previous,
-    }).tr;
-
-    assert.throws(
-      () => reconcileDocument(transaction, previous, target),
-      {
-        message:
-          "Managed children changed relative order under: ordered-list:clauses",
-      },
-    );
-    assert.equal(transaction.steps.length, 0);
-  });
-
-  it("rejects adding or removing managed children below an existing non-container", () => {
-    const previous = buildDoc((doc) => {
-      doc.paragraph("deadline", "Payment is due soon");
-    });
-    const target = buildDoc((doc) => {
-      doc.paragraph("deadline", (content) => {
-        content.text("Payment is due by ").fact("date", "1 October");
-      });
-    });
-
-    assert.throws(
-      () => assertValidGeneratedDocumentTransition(previous, target),
-      {
-        message:
-          "Managed children added or removed under non-container: paragraph:deadline",
-      },
-    );
-    assert.throws(
-      () => assertValidGeneratedDocumentTransition(target, previous),
-      {
-        message:
-          "Managed children added or removed under non-container: paragraph:deadline",
-      },
-    );
+    for (const [from, to] of transitions) {
+      assert.doesNotThrow(() =>
+        assertValidGeneratedDocumentTransition(
+          paragraphWithFacts(from),
+          paragraphWithFacts(to),
+        )
+      );
+    }
   });
 
   it("allows managed children to change at the root and in managed containers", () => {
@@ -314,6 +285,90 @@ describe("generated document invariants", () => {
 
     assert.doesNotThrow(() =>
       assertCurrentDocumentMatchesGenerated(current, generated)
+    );
+  });
+});
+
+// The answers are remembered for each document, which ProseMirror never
+// changes, so asking again must give the same answer, a refusal included.
+describe("generated document invariants asked again about the same document", () => {
+  const duplicateIdDocument = () => editorSchema.node("doc", null, [
+    editorSchema.node("paragraph", { id: "paragraph:twice" }, editorSchema.text("First")),
+    editorSchema.node("paragraph", { id: "paragraph:twice" }, editorSchema.text("Second")),
+  ]);
+
+  it("rejects a document with duplicate IDs every time", () => {
+    const document = duplicateIdDocument();
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      assert.throws(
+        () => assertValidGeneratedDocument(document),
+        { message: "Duplicate managed node ID: paragraph:twice" },
+      );
+    }
+  });
+
+  it("rejects a document the schema refuses every time", () => {
+    const document = editorSchema.nodes.doc!.create(
+      null,
+      editorSchema.nodes.ordered_list!.create(
+        { id: "ordered-list:invalid" },
+        editorSchema.node("paragraph", null, editorSchema.text("Not an item")),
+      ),
+    );
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      assert.throws(
+        () => assertValidGeneratedDocument(document),
+        /Invalid content for node ordered_list/,
+      );
+    }
+  });
+
+  it("keeps a valid document valid when asked again", () => {
+    const document = buildDoc((doc) => {
+      doc.paragraph("heading", "IT IS ORDERED THAT:");
+      doc.orderedList("clauses", (list) => list.item("first", "First clause"));
+    });
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      assert.doesNotThrow(() => assertValidGeneratedDocument(document));
+      assert.doesNotThrow(() => assertValidGeneratedDocumentTransition(document, document));
+      assert.doesNotThrow(() => assertCurrentDocumentMatchesGenerated(document, document));
+    }
+  });
+
+  it("finds a document's structure unchanged by a transaction that leaves it as it was", () => {
+    const document = buildDoc((doc) => {
+      doc.orderedList("clauses", (list) => list.item("first", "First clause"));
+    });
+    assert.equal(hasSameManagedStructure(document, document), true);
+  });
+
+  it("still refuses a document with duplicate IDs compared with itself", () => {
+    const document = duplicateIdDocument();
+    assert.equal(hasSameManagedStructure(document, document), false);
+    assert.equal(hasSameManagedStructure(document, document), false);
+  });
+
+  it("tells apart documents equal in content but not the same object", () => {
+    const build = () => buildDoc((doc) => {
+      doc.orderedList("clauses", (list) => {
+        list.item("first", "First clause");
+        list.item("second", "Second clause");
+      });
+    });
+    const reordered = buildDoc((doc) => {
+      doc.orderedList("clauses", (list) => {
+        list.item("second", "Second clause");
+        list.item("first", "First clause");
+      });
+    });
+    const document = build();
+    assert.equal(hasSameManagedStructure(document, build()), true);
+    assert.equal(hasSameManagedStructure(document, reordered), false);
+    // Asked again, now that the answers above are remembered.
+    assert.equal(hasSameManagedStructure(document, reordered), false);
+    assert.throws(
+      () => assertCurrentDocumentMatchesGenerated(reordered, document),
+      /does not preserve the generated managed structure/,
     );
   });
 });

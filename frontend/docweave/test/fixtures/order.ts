@@ -1,9 +1,10 @@
 import { buildDoc, createDocEditor, type DocWeaveSnapshot } from "../../src/index.js";
 
-type NodeJSON = {
+export type NodeJSON = {
   type: string;
   attrs?: Record<string, unknown>;
   text?: string;
+  marks?: Array<{ type: string }>;
   content?: NodeJSON[];
 };
 

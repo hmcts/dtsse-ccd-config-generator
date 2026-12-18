@@ -5,7 +5,7 @@ import java.util.List;
 import lombok.Builder;
 import lombok.Getter;
 
-@Builder(toBuilder = true)
+@Builder
 @Getter
 class DelayUntilIntervalData {
 

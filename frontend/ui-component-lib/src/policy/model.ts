@@ -45,7 +45,9 @@ export function buildHeaderModel(context: HeaderContext): HeaderModel {
   return {
     assetsPath: DEFAULT_ASSETS_PATH,
     theme: {
-      key: theme.key
+      key: theme.key,
+      bodyClass: `theme-${theme.key}`,
+      logo: theme.logo
     },
     title,
     skipLink: {

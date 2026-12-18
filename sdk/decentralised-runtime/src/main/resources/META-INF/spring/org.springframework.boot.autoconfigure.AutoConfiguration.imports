@@ -5,3 +5,4 @@ uk.gov.hmcts.ccd.sdk.config.DecentralisedFlywayAutoConfiguration
 uk.gov.hmcts.ccd.sdk.config.DecentralisedDataConfiguration
 uk.gov.hmcts.ccd.sdk.config.DefinitionMapperConfiguration
 uk.gov.hmcts.ccd.config.MessagingPropertiesAutoConfiguration
+uk.gov.hmcts.ccd.sdk.monitoring.QueueMonitorAutoConfiguration

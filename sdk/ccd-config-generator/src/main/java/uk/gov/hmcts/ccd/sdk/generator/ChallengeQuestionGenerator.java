@@ -9,7 +9,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 import java.util.Map;
-import lombok.SneakyThrows;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.ChallengeQuestion;
@@ -21,7 +20,6 @@ import uk.gov.hmcts.ccd.sdk.generator.JsonUtils.AddMissing;
 @Component
 public class ChallengeQuestionGenerator<T, S, R extends HasRole> implements ConfigGenerator<T, S, R> {
 
-  @SneakyThrows
   public void write(final File outputFolder, ResolvedCCDConfig<T, S, R> config) {
     NoticeOfChange<T, R> noc = config.getNoticeOfChange();
     if (noc == null || noc.getChallenges().isEmpty()) {

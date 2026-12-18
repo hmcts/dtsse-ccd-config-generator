@@ -17,19 +17,19 @@ def checkMigrationImmutability = tasks.register('checkMigrationImmutability') {
     group = 'verification'
     description = 'Fails if existing SDK library database migrations are modified, deleted, or renamed'
 
-    doLast {
-        def stdout = new ByteArrayOutputStream()
-        exec {
-            commandLine 'git', 'diff', '--name-status', '--find-renames', '--diff-filter=MDR',
-                'origin/master...HEAD', '--',
-                ':(glob,top)sdk/*/src/main/resources/**/migration/V*.sql'
-            standardOutput = stdout
-        }
+    // providers.exec rather than Project.exec, which Gradle 9 removes. The provider is only read in doLast,
+    // so git still runs when the task executes, not when the build is configured.
+    def migrationDiff = providers.exec {
+        commandLine 'git', 'diff', '--name-status', '--find-renames', '--diff-filter=MDR',
+            'origin/master...HEAD', '--',
+            ':(glob,top)sdk/*/src/main/resources/**/migration/V*.sql'
+    }.standardOutput.asText
 
+    doLast {
         // A migration moved to another module with identical content and the same classpath
         // location is unchanged as far as Flyway is concerned: same location, same checksum.
         def unchangedMove = ~/^R100\t\S+?\/src\/main\/resources\/(\S+)\t\S+?\/src\/main\/resources\/(\S+)$/
-        def changedExistingMigrations = stdout.toString('UTF-8').readLines().findAll { it.trim() }
+        def changedExistingMigrations = migrationDiff.get().readLines().findAll { it.trim() }
             .findAll { line ->
                 def move = line =~ unchangedMove
                 !(move.matches() && move.group(1) == move.group(2))
@@ -73,6 +73,10 @@ def javaProjects = subprojects.findAll { it.name != 'ccd-sdk-bom' }
 
 configure(javaProjects) {
     apply plugin: 'java'
+    // SDK tests start the runtime without definition snapshots, as consumers' tests do under the SDK plugin.
+    tasks.withType(Test).configureEach {
+        environment 'CCD_MESSAGING_REQUIRESNAPSHOTSONSTARTUP', 'false'
+    }
     apply plugin: 'checkstyle'
     apply plugin: 'jacoco'
     apply plugin: 'io.freefair.lombok'
@@ -86,8 +90,9 @@ configure(javaProjects) {
     }
 
     compileJava   {
-        sourceCompatibility = 21
-        targetCompatibility = 21
+        // --release, not -source/-target: javac then checks calls against the Java 21 API, so a build on a
+        // newer JDK cannot bind to methods that Java 21 consumers don't have.
+        options.release = 21
         options.compilerArgs += ["-Werror"]
     }
 

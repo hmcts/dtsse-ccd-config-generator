@@ -20,18 +20,64 @@ function contentPosition(position: number | null): number {
   return position === null ? 0 : position + 1;
 }
 
+/** Where each managed node was when the transaction had taken `steps` steps. */
+interface ManagedNodeIndex {
+  steps: number;
+  positions: ReadonlyMap<string, number>;
+}
+
+// Reconciliation looks up a managed node for nearly every step it takes, and
+// walking the whole document for each made a render quadratic in its size.
+const managedNodeIndexes = new WeakMap<Transaction, ManagedNodeIndex>();
+
+function indexManagedNodes(transaction: Transaction): ManagedNodeIndex {
+  const positions = new Map<string, number>();
+  transaction.doc.descendants((node, position) => {
+    const id = node.attrs.id;
+    if (typeof id === "string") positions.set(id, position);
+    return true;
+  });
+  const index = { steps: transaction.steps.length, positions };
+  managedNodeIndexes.set(transaction, index);
+  return index;
+}
+
+function managedNodeAt(
+  transaction: Transaction,
+  position: number,
+  id: string,
+): PositionedNode | undefined {
+  const node = transaction.doc.nodeAt(position);
+  return node?.attrs.id === id ? { node, position } : undefined;
+}
+
+/**
+ * Follows the node from where the index last saw it through the steps taken
+ * since: content inserted right before it pushes it on, and a step that
+ * replaces the node itself, as setting a fact's value does, leaves it where it
+ * was. Managed IDs are unique, so a node found there with the ID is the one.
+ * When the steps lose it, as moving it does, the document is indexed again.
+ */
+function findManagedNode(
+  transaction: Transaction,
+  index: ManagedNodeIndex,
+  id: string,
+): PositionedNode | undefined {
+  const indexed = index.positions.get(id);
+  if (indexed === undefined) return undefined;
+  const position = index.steps === transaction.steps.length
+    ? indexed
+    : transaction.mapping.slice(index.steps).map(indexed, 1);
+  return managedNodeAt(transaction, position, id);
+}
+
 function requireManagedNode(
   transaction: Transaction,
   id: string,
 ): PositionedNode {
-  let result: PositionedNode | undefined;
-
-  transaction.doc.descendants((node, position) => {
-    if (node.attrs.id === id) {
-      result = { node, position };
-    }
-    return true;
-  });
+  const index = managedNodeIndexes.get(transaction);
+  const result = (index && findManagedNode(transaction, index, id)) ??
+    findManagedNode(transaction, indexManagedNodes(transaction), id);
 
   if (!result) throw new Error(`Managed node missing: ${id}`);
   return result;
@@ -326,6 +372,38 @@ function reconcileModified(
   );
 }
 
+/**
+ * Puts the generated nodes into the order the render gives them. The reader's
+ * content that follows a generated node moves with it, as it stays with it
+ * when a node is added, and the reader's content ahead of them all stays put.
+ */
+function reorderManagedChildren(
+  transaction: Transaction,
+  parentPosition: number | null,
+  targetParent: ProseMirrorNode,
+): void {
+  const order = managedChildren(targetParent).map((child) => child.id);
+  const parent = parentPosition === null
+    ? transaction.doc
+    : transaction.doc.nodeAt(parentPosition)!;
+  const live = managedChildren(parent).map((child) => child.id);
+  if (order.every((id, index) => id === live[index])) return;
+
+  // Past the reader's content ahead of them all.
+  let position = afterReaderContent(transaction, contentPosition(parentPosition));
+  for (const id of order) {
+    const node = requireManagedNode(transaction, id);
+    const from = node.position;
+    const to = afterReaderContent(transaction, from + node.node.nodeSize);
+    if (from !== position) {
+      const content = transaction.doc.slice(from, to).content;
+      transaction.delete(from, to);
+      transaction.insert(position, content);
+    }
+    position += to - from;
+  }
+}
+
 function reconcileParent(
   transaction: Transaction,
   parentPosition: number | null,
@@ -375,6 +453,10 @@ function reconcileParent(
         break;
       }
     }
+  }
+
+  if (targetParent.type.name === "doc" || isList(targetParent)) {
+    reorderManagedChildren(transaction, parentPosition, targetParent);
   }
 }
 

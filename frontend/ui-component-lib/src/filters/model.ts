@@ -10,46 +10,15 @@ import {
   DEFAULT_SHOW_FILTER_TEXT,
   DEFAULT_WORKBASKET_FILTER_FIELDS
 } from './defaults.js';
+import { withCheckedItem, withSelectedItem } from '../choice-items.js';
 import type {
   FiltersResultsPageContext,
   FiltersResultsPageModel,
   WorkbasketFilterField,
-  WorkbasketFilterRadioItem,
-  WorkbasketFilterSelectItem,
   WorkbasketFiltersContext,
   WorkbasketFiltersModel,
   WorkbasketFiltersModelField
 } from './types.js';
-
-function mapSelectItems(
-  items: WorkbasketFilterSelectItem[],
-  value?: string
-): WorkbasketFilterSelectItem[] {
-  return items.map((item) => {
-    const selected = value === undefined
-      ? Boolean(item.selected)
-      : item.value === value;
-
-    return selected
-      ? { value: item.value, text: item.text, selected: true }
-      : { value: item.value, text: item.text };
-  });
-}
-
-function mapRadioItems(
-  items: WorkbasketFilterRadioItem[],
-  value?: string
-): WorkbasketFilterRadioItem[] {
-  return items.map((item) => {
-    const checked = value === undefined
-      ? Boolean(item.checked)
-      : item.value === value;
-
-    return checked
-      ? { value: item.value, text: item.text, checked: true }
-      : { value: item.value, text: item.text };
-  });
-}
 
 export function mapWorkbasketFilterField(
   field: WorkbasketFilterField
@@ -64,7 +33,7 @@ export function mapWorkbasketFilterField(
           text: field.label,
           classes: 'govuk-label--s'
         },
-        items: mapSelectItems(field.items, field.value)
+        items: withSelectedItem(field.items, field.value)
       }
     };
   }
@@ -80,7 +49,7 @@ export function mapWorkbasketFilterField(
           classes: 'govuk-fieldset__legend--s'
         }
       },
-      items: mapRadioItems(field.items, field.value)
+      items: withCheckedItem(field.items, field.value)
     }
   };
 }

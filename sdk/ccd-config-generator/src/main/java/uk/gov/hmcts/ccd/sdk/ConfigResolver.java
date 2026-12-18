@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import lombok.SneakyThrows;
 import org.springframework.core.ResolvableType;
 import org.springframework.core.annotation.AnnotationAwareOrderComparator;
 import org.springframework.util.ClassUtils;
@@ -19,7 +18,7 @@ import uk.gov.hmcts.ccd.sdk.api.HasRole;
 
 class ConfigResolver<T, S, R extends HasRole> {
 
-  private static final String basePackage = "uk.gov.hmcts";
+  private static final String BASE_PACKAGE = "uk.gov.hmcts";
 
   private final Collection<CCDConfig<T, S, R>> configs;
 
@@ -30,8 +29,6 @@ class ConfigResolver<T, S, R extends HasRole> {
     this.configs = configs;
   }
 
-
-  @SneakyThrows
   public ResolvedCCDConfig<T, S, R> resolveCCDConfig() {
     CCDConfig<T, S, R> config = this.configs.iterator().next();
     List<CCDConfig<T, S, R>> orderedConfigs = new ArrayList<>(configs);
@@ -46,7 +43,7 @@ class ConfigResolver<T, S, R extends HasRole> {
     Class<R> roleType = (Class<R>) resolveGenericArgument(configType, 2, userClass);
 
     ImmutableSet<S> allStates = ImmutableSet.copyOf(stateType.getEnumConstants());
-    Map<Class, Integer> types = resolve(caseType, basePackage);
+    Map<Class, Integer> types = resolve(caseType, BASE_PACKAGE);
     ResolvedCCDConfig<T, S, R> resolvedConfig =
         new ResolvedCCDConfig(caseType, stateType, roleType, types, allStates);
     resolvedConfig.resolveStateLabels();
@@ -58,7 +55,6 @@ class ConfigResolver<T, S, R extends HasRole> {
 
     return builder.build();
   }
-
 
   public static Map<Class, Integer> resolve(Class dataClass, String basePackage) {
     Map<Class, Integer> result = Maps.newHashMap();

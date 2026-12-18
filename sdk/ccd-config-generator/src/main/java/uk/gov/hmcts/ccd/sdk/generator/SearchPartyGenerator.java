@@ -8,7 +8,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 import java.util.Map;
-import lombok.SneakyThrows;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.HasRole;
@@ -19,7 +18,6 @@ import uk.gov.hmcts.ccd.sdk.generator.JsonUtils.AddMissing;
 @Component
 public class SearchPartyGenerator<T, S, R extends HasRole> implements ConfigGenerator<T, S, R> {
 
-  @SneakyThrows
   public void write(final File outputFolder, ResolvedCCDConfig<T, S, R> config) {
     final List<Map<String, Object>> result = Lists.newArrayList();
     for (SearchParty field : config.getSearchParties()) {
@@ -38,7 +36,6 @@ public class SearchPartyGenerator<T, S, R extends HasRole> implements ConfigGene
         "SearchPartyCollectionFieldName");
   }
 
-  @SneakyThrows
   private static Map<String, Object> toJson(String caseType, SearchPartyField searchParty) {
     Map<String, Object> field = JsonUtils.caseRow(caseType);
     field.put("SearchPartyCollectionFieldName", searchParty.getSearchPartyCollectionFieldName());

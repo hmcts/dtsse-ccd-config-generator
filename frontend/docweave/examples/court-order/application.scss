@@ -28,38 +28,12 @@
   margin-bottom: 0;
 }
 
-.attendance-grid {
-  min-width: 78rem;
-}
-
-.attendance-grid__header,
 .attendance-row {
-  display: grid;
-  grid-template-columns:
-    minmax(17rem, 1.5fr)
-    repeat(7, minmax(4.5rem, .6fr))
-    minmax(12rem, 1fr);
-  align-items: center;
-  column-gap: govuk-spacing(1);
-}
-
-.attendance-grid__header {
-  @include govuk-font($size: 16, $weight: bold);
-
-  padding: govuk-spacing(1) 0;
-  border-bottom: 1px solid govuk-colour("black");
-  font-weight: bold;
-  text-align: center;
-}
-
-.attendance-grid__header :first-child,
-.attendance-grid__header :last-child {
-  text-align: left;
-}
-
-.attendance-row {
-  min-height: 2.5rem;
-  padding: govuk-spacing(1) 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 govuk-spacing(6);
+  padding-top: govuk-spacing(3);
   border-bottom: 1px solid govuk-colour("black", $variant: "tint-80");
 }
 
@@ -67,34 +41,16 @@
   border-bottom: 0;
 }
 
-.attendance-party {
-  @include govuk-font($size: 16, $weight: bold);
-}
-
-.attendance-choice {
-  display: flex;
-  justify-content: center;
-}
-
-.attendance-choice .govuk-radios__input {
-  position: static;
-  width: 26px;
-  height: 26px;
-  margin: 0;
-  opacity: 1;
-}
-
-.attendance-row .govuk-input {
-  height: 2rem;
-  padding: govuk-spacing(1);
-  font-size: 1rem;
+.attendance-row__choices,
+.attendance-row__name {
+  margin-bottom: govuk-spacing(3);
 }
 
 .demo-layout {
   display: grid;
+  align-items: start;
   grid-template-columns: minmax(20rem, 28rem) minmax(30rem, 1fr);
   gap: govuk-spacing(6);
-  align-items: start;
 }
 
 .demo-controls,
@@ -130,8 +86,8 @@
 
 .document-inspector pre {
   max-height: 30rem;
-  overflow: auto;
   padding: govuk-spacing(3);
+  overflow: auto;
   background: govuk-colour("black", $variant: "tint-95");
   font-size: 0.875rem;
 }

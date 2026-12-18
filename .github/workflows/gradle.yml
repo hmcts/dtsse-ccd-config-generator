@@ -10,6 +10,9 @@ on:
   pull_request:
   merge_group:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
@@ -18,6 +21,7 @@ jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -91,6 +95,17 @@ jobs:
     - name: Run ${{ matrix.name }}
       if: steps.changes.outputs.docs_only != 'true'
       run: ./gradlew ${{ matrix.tasks }} -i --stacktrace
+    - name: Upload test reports
+      # With -i the run log is too long to find a failing assertion in; the HTML reports show it directly.
+      if: failure() && steps.changes.outputs.docs_only != 'true'
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ matrix.name }}-test-reports
+        path: |
+          sdk/*/build/reports/tests/
+          test-projects/e2e/build/reports/tests/
+        if-no-files-found: ignore
+        retention-days: 7
     - name: Stage coverage data
       if: steps.changes.outputs.docs_only != 'true'
       run: |
@@ -106,6 +121,7 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     environment:
       name: cftlib-acr-pull
       deployment: false
@@ -174,6 +190,15 @@ jobs:
     - name: Run e2e checks
       if: steps.changes.outputs.docs_only != 'true'
       run: ./gradlew :e2e:check -x :e2e:test -i --stacktrace
+    - name: Upload test reports
+      # With -i the run log is too long to find a failing assertion in; the HTML reports show it directly.
+      if: failure() && steps.changes.outputs.docs_only != 'true'
+      uses: actions/upload-artifact@v7
+      with:
+        name: e2e-test-reports
+        path: test-projects/e2e/build/reports/tests/
+        if-no-files-found: ignore
+        retention-days: 7
     - name: Stage coverage data
       if: steps.changes.outputs.docs_only != 'true'
       run: |
@@ -191,6 +216,7 @@ jobs:
     needs: [build, e2e]
     if: needs.build.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       pull-requests: write
@@ -214,8 +240,6 @@ jobs:
       # The other jobs ran the tests; report on their coverage data without running them again.
       run: ./gradlew :sdk:jacocoAggregateReport -PcoverageFromExecData
     - name: Publish coverage summary
-      env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         python3 -c "
         import xml.etree.ElementTree as ET, os
@@ -280,6 +304,7 @@ jobs:
 
   migration-check:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     environment:
       name: cftlib-acr-pull
       deployment: false

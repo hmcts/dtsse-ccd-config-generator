@@ -9,6 +9,10 @@ import static uk.gov.hmcts.ccd.sdk.doctoolkit.support.ToolkitFixtures.SERVICE_TO
 import static uk.gov.hmcts.ccd.sdk.doctoolkit.support.ToolkitFixtures.SYSTEM_USER;
 import static uk.gov.hmcts.ccd.sdk.doctoolkit.support.ToolkitFixtures.fixture;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -29,6 +33,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
@@ -39,6 +44,7 @@ import uk.gov.hmcts.ccd.sdk.doctoolkit.support.OutboxDatabase;
 
 class DocJobsTest {
   private static final long CASE = 1234567890123456L;
+  private static final long OTHER_CASE = 1234567890123457L;
   private static final String KEY = "case-bundle";
   private static final DocJobWorker.Settings QUICK = new DocJobWorker.Settings(
       Duration.ofHours(1), 2, Duration.ofMinutes(1), 3, Duration.ofMillis(1),
@@ -56,6 +62,8 @@ class DocJobsTest {
   private final FakeCdam cdam = new FakeCdam();
   private final RecordingHandler handler = new RecordingHandler();
   private final Map<String, UUID> inCdam = new java.util.concurrent.ConcurrentHashMap<>();
+  private final Logger workerLog = (Logger) LoggerFactory.getLogger(DocJobWorker.class);
+  private final ListAppender<ILoggingEvent> logged = new ListAppender<>();
   private DocToolkit toolkit;
   private DocJobWorker worker;
 
@@ -73,11 +81,14 @@ class DocJobsTest {
     toolkit = DocToolkit.builder().tempDirectory(work)
         .cdam(cdam, SERVICE_TOKENS, SYSTEM_USER, ONE_CASE_TYPE).build();
     worker = new DocJobWorker(repository, toolkit, handler, tx, QUICK);
+    logged.start();
+    workerLog.addAppender(logged);
   }
 
   @AfterEach
   void tearDown() {
     worker.close();
+    workerLog.detachAppender(logged);
   }
 
   @Test
@@ -281,6 +292,9 @@ class DocJobsTest {
     assertThat(cdam.uploads).hasSize(2);
     assertThat(cdam.attached()).containsExactly(cdam.uploads.getLast().id());
     assertThat(handled()).containsExactly("one-page.pdf");
+    // A failure that is retried is a warning; only giving the job up is an error.
+    assertThat(loggedAt(Level.WARN)).anyMatch(m -> m.contains("attaching the document failed"));
+    assertThat(loggedAt(Level.ERROR)).isEmpty();
   }
 
   @Test
@@ -389,6 +403,15 @@ class DocJobsTest {
       assertThat(failure.reason()).isEqualTo("HANDLER_FAILED");
       assertThat(failure.message()).contains("the service's database is down");
     });
+    assertThat(loggedAt(Level.WARN)).filteredOn(m -> m.endsWith(": the DocJobHandler failed"))
+        .hasSize(QUICK.maxAttempts() - 1);
+    assertThat(loggedAt(Level.ERROR)).filteredOn(m -> m.endsWith(": the DocJobHandler failed"))
+        .hasSize(1);
+  }
+
+  private List<String> loggedAt(Level level) {
+    return logged.list.stream().filter(event -> event.getLevel() == level)
+        .map(ILoggingEvent::getFormattedMessage).toList();
   }
 
   @Test
@@ -408,6 +431,47 @@ class DocJobsTest {
     });
     // The failure is recorded in the same transaction as the job's.
     assertThat(failedKeys()).containsExactly(KEY);
+  }
+
+  @Test
+  void aCaseEventsJobIsRenderedBeforeEarlierBackgroundWork() {
+    insertCase(OTHER_CASE);
+    submit(CASE, bundleOf("one-page.pdf"), DocJobs.Priority.BACKGROUND);
+    submit(OTHER_CASE, bundleOf("one-page.pdf"), DocJobs.Priority.NORMAL);
+
+    assertThat(claimedCases()).containsExactly(OTHER_CASE, CASE);
+  }
+
+  @Test
+  void aCaseEventMovesItsCasesBackgroundJobForwardEvenWhenTheRequestIsUnchanged() {
+    insertCase(OTHER_CASE);
+    submit(OTHER_CASE, bundleOf("one-page.pdf"), DocJobs.Priority.BACKGROUND);
+    submit(CASE, bundleOf("one-page.pdf"), DocJobs.Priority.BACKGROUND);
+
+    assertThat(submit(CASE, bundleOf("one-page.pdf"), DocJobs.Priority.NORMAL)).isFalse();
+
+    assertThat(claimedCases()).containsExactly(CASE, OTHER_CASE);
+  }
+
+  @Test
+  void anUnchangedBackgroundSubmitLeavesACaseEventsJobUrgent() {
+    insertCase(OTHER_CASE);
+    submit(CASE, bundleOf("one-page.pdf"), DocJobs.Priority.NORMAL);
+    submit(CASE, bundleOf("one-page.pdf"), DocJobs.Priority.BACKGROUND);
+    submit(OTHER_CASE, bundleOf("one-page.pdf"), DocJobs.Priority.NORMAL);
+
+    assertThat(claimedCases()).containsExactly(CASE, OTHER_CASE);
+  }
+
+  @Test
+  void backgroundWorkDoesNotHoldBackACaseEventsJob() {
+    insertCase(OTHER_CASE);
+    submit(CASE, bundleOf("one-page.pdf"), DocJobs.Priority.NORMAL);
+    // A background rebuild with a newer request replaces the pending one but keeps it urgent.
+    submit(CASE, bundleOf("Potential_Energy_PDF.pdf"), DocJobs.Priority.BACKGROUND);
+    submit(OTHER_CASE, bundleOf("one-page.pdf"), DocJobs.Priority.NORMAL);
+
+    assertThat(claimedCases()).containsExactly(CASE, OTHER_CASE);
   }
 
   @Test
@@ -528,6 +592,20 @@ class DocJobsTest {
   /** Submits as a case event would, in its own transaction. */
   private boolean submit(PdfRequest request) {
     return Boolean.TRUE.equals(tx.execute(status -> jobs.submit(CASE, KEY, request)));
+  }
+
+  private boolean submit(long reference, PdfRequest request, DocJobs.Priority priority) {
+    return Boolean.TRUE.equals(tx.execute(status -> jobs.submit(reference, KEY, request, priority)));
+  }
+
+  /** The cases whose jobs a worker claims, one at a time, in the order it claims them. */
+  private List<Long> claimedCases() {
+    List<Long> cases = new java.util.ArrayList<>();
+    List<DocJobRepository.Claimed> next;
+    while (!(next = repository.claim(1, Duration.ofHours(1), 3)).isEmpty()) {
+      cases.add(next.get(0).job().caseReference());
+    }
+    return cases;
   }
 
   private record PendingRow(long caseRevision, int attempts, boolean leased) {

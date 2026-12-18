@@ -3,6 +3,10 @@ package uk.gov.hmcts.ccd.sdk.doctoolkit.jobs;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -40,6 +44,37 @@ class DocRequestJsonTest {
 
     assertThat(read).usingRecursiveComparison().isEqualTo(request);
     assertThat(DocRequestJson.write(read)).isEqualTo(stored);
+  }
+
+  /**
+   * A stored request's fingerprint is the md5 of its JSON, so any change to the JSON (a renamed
+   * component, a new field written as false rather than left out) marks every document as out of date
+   * and renders it again on its case's next event. Pinning the JSON makes such a change deliberate:
+   * bump {@link DocRequestJson#RENDERING_VERSION} if the output should change, or keep the JSON as it was.
+   * Regenerate with {@code ./gradlew -p sdk :doc-toolkit:test --tests '*DocRequestJsonTest' -PupdateGoldens}.
+   */
+  @Test
+  void aBundleIsStoredAsPinned() throws IOException {
+    assertStoredAsPinned("bundle.json", everyBundleOption());
+  }
+
+  @Test
+  void aLetterIsStoredAsPinned() throws IOException {
+    assertStoredAsPinned("letter.json", everyLetterOption());
+  }
+
+  private static void assertStoredAsPinned(String name, PdfRequest request) throws IOException {
+    Path golden = Path.of(System.getProperty("conversion.goldenDir")).resolveSibling("doc-request-json")
+        .resolve(name);
+    String stored = DocRequestJson.write(request);
+    if (Boolean.getBoolean("conversion.updateGoldens")) {
+      Files.createDirectories(golden.getParent());
+      Files.writeString(golden, stored + "\n", StandardCharsets.UTF_8);
+      return;
+    }
+    assertThat(stored + "\n")
+        .as("stored JSON of %s; a change re-renders every stored document", name)
+        .isEqualTo(Files.readString(golden, StandardCharsets.UTF_8));
   }
 
   @Test
@@ -83,11 +118,19 @@ class DocRequestJsonTest {
             .title("Coversheet").unchanged().build())
         .document(PdfPart.builder(DocSource.cdam(CLAIM)).date(LocalDate.of(2026, 1, 2))
             .confidential().build())
+        .document(PdfPart.builder(DocSource.cdam(ORDER)).fitted().build())
         .watermark(Watermark.image(PNG))
         .print(PrintOptions.bulkPrint())
         .category("letters")
         .classification(Classification.RESTRICTED)
         .build();
+  }
+
+  @Test
+  void partThatIsNotFittedIsStoredAsBefore() {
+    // Requests stored before fitting existed keep their JSON, and so their fingerprints.
+    assertThat(DocRequestJson.write(everyBundleOption())).doesNotContain("fitted");
+    assertThat(DocRequestJson.write(everyLetterOption())).contains("\"fitted\":true");
   }
 
   @Test

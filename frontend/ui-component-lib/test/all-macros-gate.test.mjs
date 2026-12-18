@@ -97,6 +97,12 @@ const PUBLISHED_MACROS = [
     mustMatch: [/hmcts-ui-create-case/, /data-create-case-cascade/]
   },
   {
+    name: 'hmctsUiCaseDetails',
+    importPath: 'case-details/macro.njk',
+    build: () => packageApi.buildCaseDetailsModel({ caseReference: '1796744590535240' }),
+    mustMatch: [/hmcts-ui-case-details/, /Case number: 1796-7445-9053-5240/]
+  },
+  {
     name: 'hmctsUiNoticeOfChange',
     importPath: 'notice-of-change/macro.njk',
     build: () => packageApi.buildNoticeOfChangeModel(),
@@ -166,6 +172,7 @@ test('all-macros gate lists every published package export builder', () => {
   const builders = Object.keys(packageApi).filter((key) => key.startsWith('build')).sort();
   assert.deepEqual(builders, [
     'buildAllWorkModel',
+    'buildCaseDetailsModel',
     'buildCreateCaseModel',
     'buildFiltersResultsPageModel',
     'buildFooterModel',

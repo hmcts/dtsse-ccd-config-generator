@@ -802,9 +802,10 @@ public class TestWithCCD extends CftlibTest {
             CaseworkerCreateBundle.CASEWORKER_CREATE_BUNDLE, Map.of());
         assertThat(HttpClientBuilder.create().build().execute(unchanged).getStatusLine().getStatusCode(),
             equalTo(201));
-        Thread.sleep(3000);
-        assertThat(db.queryForObject("SELECT count(*) FROM case_notes_documents WHERE reference = :ref",
-            Map.of("ref", caseRef), Integer.class), equalTo(versions));
+        // Hold the count for the whole window, so a document queued late fails rather than slipping past.
+        await().during(Duration.ofSeconds(3)).atMost(Duration.ofSeconds(5)).until(() ->
+            db.queryForObject("SELECT count(*) FROM case_notes_documents WHERE reference = :ref",
+                Map.of("ref", caseRef), Integer.class), equalTo(versions));
     }
 
     @Order(39)
@@ -1694,10 +1695,8 @@ public class TestWithCCD extends CftlibTest {
     await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> {
       Map<String, Object> processed = queryCurrentOutboxRow(outboxCaseId);
       assertThat(processed.get("status"), equalTo("FAILED"));
-      assertThat(
-        ((Number) processed.get("last_response_code")).intValue(),
-        anyOf(equalTo(200), equalTo(400))
-      );
+      // The poller records a failure only for a non-2xx response, so a FAILED row with 200 is itself a bug.
+      assertThat(((Number) processed.get("last_response_code")).intValue(), equalTo(400));
     });
   }
 
@@ -4424,6 +4423,40 @@ public class TestWithCCD extends CftlibTest {
                 assertThat(BaseJsonLegacyController.submittedSawCommittedData, is(true));
             }
         }
+    }
+
+    @SneakyThrows
+    @Order(219)
+    @Test
+    void carriesClientContextThroughJsonDefinitionCallbacksAndBackToTheFrontend() {
+        // As ExUI sends it, and as data-store merges a callback's context into it.
+        String frontend = Base64.getEncoder().encodeToString("{\"selectedPartyId\":\"party-1\"}".getBytes());
+        var merged = mapper.readTree(
+            "{\"selectedPartyId\":\"party-1\",\"client_context\":{\"user_task\":{\"complete_task\":true}}}");
+        BaseJsonLegacyController.reset();
+
+        var request = prepareEventRequestForCase(
+            jsonLegacyCaseRef(JsonLegacyCcdConfig.CASE_TYPE_A),
+            "TEST_CASE_WORKER_USER@mailinator.com",
+            JSON_LEGACY_EVENT_ID,
+            Map.of("note", BaseJsonLegacyController.CLIENT_CONTEXT_NOTE)
+        );
+        request.addHeader("Client-Context", frontend);
+        try (var response = HttpClientBuilder.create().build().execute(request)) {
+            assertThat(response.getStatusLine().getStatusCode(), equalTo(201));
+            assertThat("about-to-submit is sent the frontend's context",
+                BaseJsonLegacyController.aboutToSubmitClientContext, equalTo(frontend));
+            assertThat("submitted is sent the context merged with what about-to-submit returned",
+                decodedContext(BaseJsonLegacyController.submittedClientContext), equalTo(merged));
+            assertThat("the frontend gets the merged context back",
+                decodedContext(response.getFirstHeader("Client-Context").getValue()), equalTo(merged));
+        }
+    }
+
+    @SneakyThrows
+    private JsonNode decodedContext(String context) {
+        String unbracketed = context.replaceAll("^\\[|\\]$", "");
+        return mapper.readTree(Base64.getDecoder().decode(unbracketed));
     }
 
     @SneakyThrows

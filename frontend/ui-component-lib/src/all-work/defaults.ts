@@ -1,19 +1,7 @@
+import { plainHead, sortableHead } from '../my-work/defaults.js';
 import type { MyWorkTab } from '../my-work/types.js';
 
 export const DEFAULT_ALL_WORK_HEADING = 'All work';
-
-function sortableHead(text: string, sort: 'none' | 'ascending' | 'descending' = 'none') {
-  return {
-    text,
-    attributes: {
-      'aria-sort': sort
-    }
-  };
-}
-
-function plainHead(text: string) {
-  return { text };
-}
 
 /** Empty ExUI-shaped All work tabs (Tasks / Cases). Sample rows live in the demo. */
 export const DEFAULT_ALL_WORK_SECTIONS: MyWorkTab[] = [

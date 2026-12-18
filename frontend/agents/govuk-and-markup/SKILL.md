@@ -10,6 +10,7 @@ description: >-
 
 ## Requirements
 
+- **Mandatory, above all else:** the HTML and Nunjucks macros in `govuk-frontend` are the contract and the source of truth for any UI created from this repository. See [the contract](../../AGENTS.md#the-contract-govuk-frontend-comes-first). Nothing in this skill overrides it.
 - **Mandatory:** meet public sector accessibility duties; prefer Design System components that already target WCAG 2.2 AA.
 - **Mandatory:** render Design System components with official Nunjucks macros from `govuk-frontend`. Do **not** hand-write or AI-author lookalike HTML/CSS for buttons, inputs, error summaries, footers, headers, service navigation, phase banners, and other Design System components. Thin wrappers / composers that call those macros are allowed (for example `hmctsUiFooter` → `govukFooter`, or `hmctsXuiHeader` composing official macros); reinvented component markup is not.
 - **Recommended:** keep host Sass/`govuk-frontend` peer wiring current so macro output stays styled by the package version you depend on.
@@ -54,7 +55,9 @@ SCSS: `examples/court-order/application.scss` uses `@use "govuk-frontend/dist/go
 | Fonts | Self-hosted GDS Transport in `ui-component-lib.css` with `font-display: fallback` | Keep self-hosting; do not hotlink fonts |
 | Demo CSS | `demo/application.scss` compiles `@use "govuk-frontend/dist/govuk/index"` via `sass-embedded` (`npm run build:demo-styles`) | Prefer Sass over linking release `govuk-frontend.min.css`; hosts may later import only the components they use |
 
-Footer meta links open in a new tab with `(opens in a new tab)` text and `rel="noreferrer noopener"` — preserve that when refactoring (`footer/defaults.ts`).
+Footer support links open in the **same tab**, as in the Design System footer (`footer/defaults.ts`). If a link ever has to open a new tab, follow the [links guidance](https://design-system.service.gov.uk/styles/links/#opening-links-in-a-new-tab): "(opens in new tab)" in the link text and `rel="noreferrer noopener"`.
+
+**Header and footer scope.** The Design System says the GOV.UK header (crown) must only be used on gov.uk, service.gov.uk and blog.gov.uk domains, and scopes the GOV.UK footer to services on the GOV.UK website. Manage Cases is not on GOV.UK, which is why the header has no crown. The [Generic header](https://design-system.service.gov.uk/components/generic-header/) (6.3.0) is the GDS route for services that are not on GOV.UK. Changing to it, or changing the footer, is a design decision: see Known gaps in `frontend/AGENTS.md`.
 
 ## Semantic HTML rules
 
@@ -65,17 +68,30 @@ Footer meta links open in a new tab with `(opens in a new tab)` text and `rel="n
 
 ## CSS architecture
 
+### How GDS says to extend GOV.UK Frontend
+
+[Extending and modifying components](https://design-system.service.gov.uk/get-started/extending-and-modifying-components/) gives an order of preference. This repo follows it, minus the last step:
+
+1. **Override classes first:** spacing, width, typography, display (`govuk-!-margin-bottom-4`, `govuk-!-width-two-thirds`). They are the Design System's own API and carry `!important` *inside GOV.UK Frontend*. Using the classes is fine. Writing `!important` yourself is never allowed.
+2. **Your own prefix** for every new class, macro and Sass variable: `hmcts-` or a package prefix (`hmcts-xui-header`, `hmcts-ui-*`, `docweave-*`).
+3. **BEM modifiers with your prefix** for small variations (`hmcts-xui-header__logo--judicial`).
+4. **Do not overwrite GOV.UK selectors.** GDS warns this can break when you update. Where an override is unavoidable, it goes in `govuk-overrides`, scoped under an `hmcts-` or theme parent (`.hmcts-xui-header .govuk-service-navigation__container`), and is rechecked on every upgrade.
+5. **Forking** (copying a component and renaming its prefix) is the GDS last resort. It is **not allowed here**, because it breaks the contract. A need that only a fork can meet goes back to design as a requirement change.
+
+Recheck any modified component against WCAG 2.2 AA. Its accessibility is now ours.
+
 **Do**
 
 - Prefer GOV.UK Frontend classes and Sass APIs over new custom design tokens.
 - Scope package-specific rules under clear prefixes (`.ui-component-lib-footer`, `.xui-header`, `.docweave-*`).
 - Ship plain CSS/SCSS that works if JavaScript fails (no CSS-in-JS).
-- Resolve style clashes with **standard CSS specificity** (more specific selectors, correct cascade order).
+- Resolve style clashes with **standard CSS specificity** (more specific selectors, correct cascade order). That is the only way to win a clash.
 - Put intentional GOV.UK / host overrides in a dedicated **`govuk-overrides`** CSS or SCSS file (`govuk-overrides.css` / `govuk-overrides.scss`), and load that file **last** so it overrides other stylesheets.
 
 **Do not**
 
-- Use `!important` — it is a code smell and must not be used to win specificity battles.
+- Use `!important`, under any circumstances. No exceptions, approvals or temporary uses.
+- Add inline styles to HTML elements, under any circumstances. That covers a `style` attribute in templates or HTML strings, `style` passed through a macro's `attributes`, and styles set from JavaScript (`element.style`, `style.cssText`, `setAttribute('style', …)`). Use a class in a stylesheet, or the `hidden` attribute.
 - Scatter GOV.UK override rules across component stylesheets; keep them in `govuk-overrides`.
 - Re-implement a Design System component’s entire stylesheet when the npm package can supply it.
 - Introduce utility-framework-only styling (Tailwind-as-architecture, etc.) without approval.
@@ -92,6 +108,8 @@ Fixtures live under `node_modules/govuk-frontend/dist/govuk/components/<name>/fi
 For a full upgrade checklist (bump both packages, keep peer/dev pins aligned, and require **100% byte-for-byte** fixture parity via `test/govuk-parity.test.mjs`), follow [govuk-frontend-upgrade/SKILL.md](../govuk-frontend-upgrade/SKILL.md).
 
 ## Content design
+
+Full pattern and content rules: [patterns-and-content/SKILL.md](../patterns-and-content/SKILL.md).
 
 - User-facing strings in shared packages (footer links, skip link, open-in-new-window text) are product content — change only with content design review.
 - Follow [Writing for GOV.UK](https://www.gov.uk/guidance/content-design/writing-for-gov-uk) and Design System content guidance on component pages.

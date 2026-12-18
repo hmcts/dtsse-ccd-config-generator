@@ -5,8 +5,11 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectReader;
 import jakarta.servlet.http.HttpServletRequest;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.net.URI;
@@ -30,9 +33,11 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.core.MethodParameter;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpOutputMessage;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.stereotype.Component;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -41,12 +46,16 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToSubmit;
 import uk.gov.hmcts.ccd.sdk.api.callback.Submitted;
 import uk.gov.hmcts.ccd.sdk.config.CcdCaseDataMapperConfiguration;
+import uk.gov.hmcts.ccd.sdk.impl.ClientContextPassthrough;
+import uk.gov.hmcts.ccd.sdk.json.JsonCallbackHandler;
+import uk.gov.hmcts.reform.ccd.client.model.CallbackRequest;
 import uk.gov.hmcts.reform.ccd.client.model.SignificantItem;
 import uk.gov.hmcts.reform.ccd.client.model.SubmittedCallbackResponse;
 
@@ -56,6 +65,7 @@ public class JsonCallbackBridge {
 
   private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {};
   private static final String SERVICE_AUTHORIZATION = "ServiceAuthorization";
+  private static final String CLIENT_CONTEXT = ClientContextPassthrough.CLIENT_CONTEXT;
   private static final String LOCAL_CALLBACK_PLACEHOLDER = "decentralisation.local-callback-placeholder";
   private static final String EXTERNAL_CALLBACK_BASE_URLS = "decentralisation.external-callback-base-urls";
   private static final String EXTERNAL_CALLBACK_TIMEOUT = "decentralisation.external-callback-timeout";
@@ -64,6 +74,8 @@ public class JsonCallbackBridge {
   private final ApplicationContext applicationContext;
   private final ObjectMapper mapper;
   private final ObjectMapper requestMapper;
+  private final ObjectReader responseReader;
+  private final RequestMappingHandlerAdapter handlerAdapter;
   private final HttpClient httpClient;
   private final Map<String, List<HandlerMethod>> routes;
   private final String localCallbackPlaceholder;
@@ -75,12 +87,18 @@ public class JsonCallbackBridge {
                      ObjectMapper mapper,
                      @Qualifier("requestMappingHandlerMapping")
                      RequestMappingHandlerMapping handlerMapping,
+                     @Qualifier("requestMappingHandlerAdapter")
+                     RequestMappingHandlerAdapter handlerAdapter,
                      Environment environment) {
     this.applicationContext = applicationContext;
+    this.handlerAdapter = handlerAdapter;
     this.mapper = mapper;
     this.requestMapper = mapper.copy()
         .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
         .setSerializationInclusion(JsonInclude.Include.ALWAYS);
+    // A callback's decimals are kept as it wrote them, rather than rounded to the nearest double.
+    this.responseReader = mapper.readerFor(Object.class)
+        .with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
     this.externalCallbackTimeout = externalCallbackTimeout(environment);
     // Application Gateway rejects the h2c upgrade attempted by the default client for HTTP URLs.
     this.httpClient = HttpClient.newBuilder()
@@ -96,7 +114,9 @@ public class JsonCallbackBridge {
 
   public void validate(String callbackUrl) {
     if (shouldInvokeLocally(callbackUrl)) {
-      localHandler(callbackUrl);
+      if (serviceHandler(callbackUrl).isEmpty()) {
+        localHandler(callbackUrl);
+      }
     } else {
       externalUri(callbackUrl);
     }
@@ -172,18 +192,19 @@ public class JsonCallbackBridge {
       return invokeExternal(callbackUrl, payload);
     }
 
+    HttpHeaders headers = callbackHeaders();
+    Optional<JsonCallbackHandler> serviceHandler = serviceHandler(callbackUrl);
+    if (serviceHandler.isPresent()) {
+      CallbackRequest request = requestMapper.convertValue(payload, CallbackRequest.class);
+      return body(callbackUrl, serviceHandler.get().handle(normalise(callbackUrl), request, headers));
+    }
+
     HandlerMethod handler = localHandler(callbackUrl);
     Object bean = resolveBean(handler);
     Method method = handler.getMethod();
-    HttpHeaders headers = callbackHeaders();
     Object[] args = resolveArguments(method, payload, headers);
     try {
-      Object result = method.invoke(bean, args);
-      if (result instanceof ResponseEntity<?> response) {
-        assertSuccessfulResponse(callbackUrl, response.getStatusCode());
-        return response.getBody();
-      }
-      return result;
+      return body(callbackUrl, method.invoke(bean, args));
     } catch (IllegalAccessException e) {
       throw new IllegalStateException("Unable to invoke JSON callback " + callbackUrl, e);
     } catch (InvocationTargetException e) {
@@ -196,6 +217,51 @@ public class JsonCallbackBridge {
       }
       throw new IllegalStateException("JSON callback failed " + callbackUrl, target);
     }
+  }
+
+  /**
+   * Returns a local callback's response as CCD would read it had the callback been called over HTTP.
+   *
+   * <p>Over HTTP the application's own Spring MVC message converters write the response, so its ObjectMapper
+   * settings, such as leaving out empty values, decide which fields CCD receives and stores. Converting the
+   * returned object with this bridge's mapper instead would store values the application never sends. So the
+   * response is written with the converter Spring MVC would pick, and read back as an external callback's is.
+   */
+  private Object asSentOverHttp(String callbackUrl, Object body) {
+    if (body == null) {
+      return null;
+    }
+    for (HttpMessageConverter<?> converter : handlerAdapter.getMessageConverters()) {
+      if (converter.canWrite(body.getClass(), MediaType.APPLICATION_JSON)) {
+        return written(callbackUrl, body, converter);
+      }
+    }
+    throw new IllegalStateException("No HTTP message converter can write the response of JSON callback "
+        + callbackUrl);
+  }
+
+  @SuppressWarnings("unchecked")
+  private Object written(String callbackUrl, Object body, HttpMessageConverter<?> converter) {
+    BufferedOutputMessage message = new BufferedOutputMessage();
+    try {
+      ((HttpMessageConverter<Object>) converter).write(body, MediaType.APPLICATION_JSON, message);
+      return read(message.body.toByteArray());
+    } catch (IOException e) {
+      throw new IllegalStateException("Unable to read the response of JSON callback " + callbackUrl, e);
+    }
+  }
+
+  /**
+   * Reads a callback's response body, local or external: decimals as the callback wrote them, and an empty body as
+   * no response.
+   */
+  private Object read(byte[] json) throws IOException {
+    for (byte b : json) {
+      if (!Character.isWhitespace(b)) {
+        return responseReader.readValue(json);
+      }
+    }
+    return null;
   }
 
   private Map<String, List<HandlerMethod>> indexPostRoutes(RequestMappingHandlerMapping handlerMapping) {
@@ -227,6 +293,31 @@ public class JsonCallbackBridge {
     HandlerMethod handler = handlers.getFirst();
     validateSupported(handler);
     return handler;
+  }
+
+  /**
+   * A service's own handler takes precedence over resolving the callback to a controller method by its path.
+   * Looked up per call because the handlers are application beans, created after this bridge.
+   */
+  private Optional<JsonCallbackHandler> serviceHandler(String callbackUrl) {
+    String path = normalise(callbackUrl);
+    List<JsonCallbackHandler> handlers = applicationContext.getBeanProvider(JsonCallbackHandler.class)
+        .orderedStream()
+        .filter(handler -> handler.handles(path))
+        .toList();
+    if (handlers.size() > 1) {
+      throw new IllegalStateException("Multiple JsonCallbackHandlers handle JSON callback " + callbackUrl);
+    }
+    return handlers.stream().findFirst();
+  }
+
+  private Object body(String callbackUrl, Object result) {
+    if (result instanceof ResponseEntity<?> response) {
+      assertSuccessfulResponse(callbackUrl, response.getStatusCode());
+      ClientContextPassthrough.returned(response.getHeaders().getFirst(CLIENT_CONTEXT));
+      return asSentOverHttp(callbackUrl, response.getBody());
+    }
+    return asSentOverHttp(callbackUrl, result);
   }
 
   private void validateSupported(HandlerMethod handler) {
@@ -306,6 +397,7 @@ public class JsonCallbackBridge {
     HttpHeaders headers = new HttpHeaders();
     headers.set(HttpHeaders.AUTHORIZATION, currentRequestHeader(HttpHeaders.AUTHORIZATION));
     headers.set(SERVICE_AUTHORIZATION, currentRequestHeader(SERVICE_AUTHORIZATION));
+    ClientContextPassthrough.current().ifPresent(clientContext -> headers.set(CLIENT_CONTEXT, clientContext));
     return headers;
   }
 
@@ -326,7 +418,9 @@ public class JsonCallbackBridge {
   }
 
   private boolean isSupportedHeader(String name) {
-    return "authorization".equalsIgnoreCase(name) || "serviceauthorization".equalsIgnoreCase(name);
+    return "authorization".equalsIgnoreCase(name)
+        || "serviceauthorization".equalsIgnoreCase(name)
+        || CLIENT_CONTEXT.equalsIgnoreCase(name);
   }
 
   private String headerName(RequestHeader requestHeader) {
@@ -341,13 +435,13 @@ public class JsonCallbackBridge {
     URI uri = externalUri(callbackUrl);
     HttpHeaders headers = callbackHeaders();
     try {
-      HttpResponse<String> response = httpClient.send(
+      HttpResponse<byte[]> response = httpClient.send(
           externalRequest(uri, payload, headers),
-          HttpResponse.BodyHandlers.ofString()
+          HttpResponse.BodyHandlers.ofByteArray()
       );
       assertSuccessfulResponse(callbackUrl, HttpStatusCode.valueOf(response.statusCode()));
-      String body = response.body();
-      return body == null || body.isBlank() ? null : mapper.readValue(body, Object.class);
+      response.headers().firstValue(CLIENT_CONTEXT).ifPresent(ClientContextPassthrough::returned);
+      return read(response.body());
     } catch (HttpTimeoutException e) {
       log.warn("External JSON callback timed out after {}: {}", externalCallbackTimeout, callbackUrl);
       throw new IllegalStateException("External JSON callback timed out " + callbackUrl, e);
@@ -366,6 +460,7 @@ public class JsonCallbackBridge {
         .POST(HttpRequest.BodyPublishers.ofByteArray(requestMapper.writeValueAsBytes(payload)));
     copyHeader(request, headers, HttpHeaders.AUTHORIZATION);
     copyHeader(request, headers, SERVICE_AUTHORIZATION);
+    copyHeader(request, headers, CLIENT_CONTEXT);
     return request.build();
   }
 
@@ -478,10 +573,13 @@ public class JsonCallbackBridge {
   }
 
   private Optional<URI> absoluteUri(String value) {
+    if (value == null) {
+      return Optional.empty();
+    }
     try {
       URI uri = new URI(value);
       return uri.isAbsolute() ? Optional.of(uri) : Optional.empty();
-    } catch (URISyntaxException | NullPointerException e) {
+    } catch (URISyntaxException e) {
       return Optional.empty();
     }
   }
@@ -507,5 +605,20 @@ public class JsonCallbackBridge {
   }
 
   private record Placeholder(String name, String path) {
+  }
+
+  private static final class BufferedOutputMessage implements HttpOutputMessage {
+    private final HttpHeaders headers = new HttpHeaders();
+    private final ByteArrayOutputStream body = new ByteArrayOutputStream();
+
+    @Override
+    public OutputStream getBody() {
+      return body;
+    }
+
+    @Override
+    public HttpHeaders getHeaders() {
+      return headers;
+    }
   }
 }

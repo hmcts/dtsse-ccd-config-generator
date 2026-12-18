@@ -1,8 +1,10 @@
 package uk.gov.hmcts.ccd.sdk.doctoolkit.pdf;
 
 import java.io.IOException;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -19,6 +21,8 @@ import uk.gov.hmcts.ccd.sdk.doctoolkit.PageNumbers;
 
 final class PdfUtility {
   static final int LINE_HEIGHT = 18;
+  static final DateTimeFormatter DATE_FORMAT =
+      DateTimeFormatter.ofPattern("d MMM yyyy", Locale.UK);
 
   private static final Logger log = LoggerFactory.getLogger(PdfUtility.class);
   private static final int EDGE_OFFSET = 20;
@@ -87,7 +91,7 @@ final class PdfUtility {
     addText(document, page, label, xxOffset, yyOffset, font, 13, lineWidthFor(page));
   }
 
-  static float getStringWidth(String string, PDFont font, float fontSize) {
+  private static float getStringWidth(String string, PDFont font, float fontSize) {
     try {
       // The text must be sanitised: getStringWidth() rejects characters the font cannot draw.
       return font.getStringWidth(sanitizeText(string, font)) / 1000 * fontSize;
@@ -114,7 +118,7 @@ final class PdfUtility {
   }
 
   // Drops the characters the font has no glyph for, which it would otherwise refuse to draw.
-  static String sanitizeText(String rawString, PDFont font) {
+  private static String sanitizeText(String rawString, PDFont font) {
     StringBuilder sb = new StringBuilder();
     rawString.codePoints().forEach(codePoint -> {
       String character = Character.toString(codePoint);
@@ -158,7 +162,7 @@ final class PdfUtility {
     return lines.toArray(new String[0]);
   }
 
-  static int lineWidthFor(PDPage page) {
+  private static int lineWidthFor(PDPage page) {
     return (int) page.getCropBox().getWidth();
   }
 

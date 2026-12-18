@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import uk.gov.hmcts.ccd.sdk.CCDDefinitionGenerator;
 import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
@@ -136,6 +137,7 @@ class JsonEventReplacementIntegrationTest {
         .withUserConfiguration(TestConfiguration.class, JsonCCDConfigSupport.class, JsonCallbackBridge.class)
         .withBean(CcdCaseDataMapperConfiguration.CCD_CASE_DATA_OBJECT_MAPPER, ObjectMapper.class, ObjectMapper::new)
         .withBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class, RequestMappingHandlerMapping::new)
+        .withBean("requestMappingHandlerAdapter", RequestMappingHandlerAdapter.class, RequestMappingHandlerAdapter::new)
         .withPropertyValues("definitions=" + definitions.toUri());
     return java == null ? runner : runner.withBean("javaConfig", JavaConfig.class, () -> new JavaConfig(java));
   }

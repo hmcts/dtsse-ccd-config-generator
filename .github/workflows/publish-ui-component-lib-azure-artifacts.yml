@@ -12,9 +12,6 @@ on:
         required: true
         default: alpha
   push:
-    paths-ignore:
-      - '**/*.md'
-      - '*.md'
     tags:
       - 'hmcts-cft-ui-component-lib/v*'
 
@@ -24,29 +21,32 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: frontend/ui-component-lib
 
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: recursive
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 26.14.0
+          node-version: 26.15.1
           cache: npm
           cache-dependency-path: frontend/ui-component-lib/package-lock.json
 
       - name: Resolve release metadata
         id: release
         shell: bash
+        # Inputs reach the script as environment variables, not as text pasted into it, so a value cannot run as shell.
+        env:
+          INPUT_RELEASE_VERSION: ${{ inputs.release_version }}
+          INPUT_NPM_DIST_TAG: ${{ inputs.npm_dist_tag }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-            release_version='${{ inputs.release_version }}'
-            npm_dist_tag='${{ inputs.npm_dist_tag }}'
+            release_version="$INPUT_RELEASE_VERSION"
+            npm_dist_tag="$INPUT_NPM_DIST_TAG"
           else
             release_version="${GITHUB_REF_NAME#hmcts-cft-ui-component-lib/v}"
             case "$release_version" in
@@ -69,7 +69,9 @@ jobs:
         run: npm ci
 
       - name: Set publish version
-        run: npm version --no-git-tag-version --allow-same-version "${{ steps.release.outputs.release_version }}"
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.release_version }}
+        run: npm version --no-git-tag-version --allow-same-version "$RELEASE_VERSION"
 
       - name: Test package
         run: npm test
@@ -98,4 +100,6 @@ jobs:
           EOF
 
       - name: Publish package
-        run: npm publish --tag "${{ steps.release.outputs.npm_dist_tag }}"
+        env:
+          NPM_DIST_TAG: ${{ steps.release.outputs.npm_dist_tag }}
+        run: npm publish --tag "$NPM_DIST_TAG"

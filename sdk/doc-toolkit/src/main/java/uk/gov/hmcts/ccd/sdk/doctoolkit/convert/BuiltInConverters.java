@@ -49,7 +49,7 @@ final class BuiltInConverters {
         Path work, Path output) throws ConversionException, IOException {
       try (PDDocument document = DocumentConverter.named(source,
           () -> PdfChecks.openUsablePdf(source.file(), work))) {
-        return renderer.renderPdf(document, title, output);
+        return renderer.renderPdf(document, source.fileName(), title, output);
       }
     }
   }
