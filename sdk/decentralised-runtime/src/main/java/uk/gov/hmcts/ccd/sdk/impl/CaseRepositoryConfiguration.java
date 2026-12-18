@@ -1,6 +1,7 @@
 package uk.gov.hmcts.ccd.sdk.impl;
 
 import org.springframework.beans.factory.InjectionPoint;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.beans.factory.config.DependencyDescriptor;
 import org.springframework.context.annotation.Bean;
@@ -18,15 +19,21 @@ class CaseRepositoryConfiguration {
 
   static final String CCD_SDK_CASE_REPOSITORY = "ccdSdkCaseRepository";
 
-  /** Named so that it does not clash with a service's own bean called {@code caseRepository}. */
+  /**
+   * Named so that it does not clash with a service's own bean called {@code caseRepository}.
+   *
+   * <p>The projection service is looked up on first use, not when the repository is created: it holds every
+   * {@link uk.gov.hmcts.ccd.sdk.CaseView}, and a view may depend on a bean that holds a repository.
+   */
   @Bean(CCD_SDK_CASE_REPOSITORY)
   @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   @SuppressWarnings({"rawtypes", "unchecked"})
-  CaseRepository ccdSdkCaseRepository(InjectionPoint injectionPoint, CaseProjectionService projectionService) {
+  CaseRepository ccdSdkCaseRepository(InjectionPoint injectionPoint,
+                                     ObjectProvider<CaseProjectionService> projectionService) {
     ResolvableType declared = declaredType(injectionPoint).as(CaseRepository.class);
     Class caseType = declared.getGeneric(0).resolve(Object.class);
     Class stateType = declared.getGeneric(1).resolve(Enum.class);
-    return caseReference -> projectionService.find(caseReference, caseType, stateType);
+    return caseReference -> projectionService.getObject().find(caseReference, caseType, stateType);
   }
 
   private static ResolvableType declaredType(InjectionPoint injectionPoint) {

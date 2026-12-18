@@ -186,10 +186,31 @@ class CaseRepositoryIntegrationTest {
     }
   }
 
+  /** Used by a view, and holding a repository for its own background work. */
+  @Component
+  static class NoteService {
+    final CaseRepository<Appeal, AppealState> appeals;
+
+    NoteService(CaseRepository<Appeal, AppealState> appeals) {
+      this.appeals = appeals;
+    }
+
+    String summarise(Appeal appeal, AppealState state) {
+      return appeal.appellant() + " at " + state;
+    }
+  }
+
+  /** Depends on a bean holding a repository, so creating a repository must not need the views. */
   static class AppealView implements CaseView<Appeal, AppealState> {
+    private final NoteService notes;
+
+    AppealView(NoteService notes) {
+      this.notes = notes;
+    }
+
     @Override
     public Appeal getCase(CaseViewRequest<AppealState> request, Appeal blobCase) {
-      return new Appeal(blobCase.appellant(), blobCase.appellant() + " at " + request.state());
+      return new Appeal(blobCase.appellant(), notes.summarise(blobCase, request.state()));
     }
   }
 
@@ -234,7 +255,8 @@ class CaseRepositoryIntegrationTest {
       DefinitionMapperConfiguration.class,
       CcdCaseDataMapperConfiguration.class,
       CCDDefinitionGenerator.class,
-      Consumer.class
+      Consumer.class,
+      NoteService.class
   })
   @ImportAutoConfiguration({
       DecentralisedFlywayAutoConfiguration.class,
@@ -259,8 +281,8 @@ class CaseRepositoryIntegrationTest {
     }
 
     @Bean
-    AppealView appealView() {
-      return new AppealView();
+    AppealView appealView(NoteService notes) {
+      return new AppealView(notes);
     }
 
     @Bean

@@ -19,7 +19,8 @@ import java.util.Optional;
  * The read joins the caller's transaction if there is one, so within an event or a system event it sees that
  * transaction's writes.
  *
- * <p>Do not call this from a {@link CaseView}: the view would call itself.
+ * <p>Do not call this from a {@link CaseView}: the view would call itself. A view may depend on a bean that holds a
+ * repository, as long as the view does not use it while presenting a case.
  *
  * @param <CaseType> the case type's {@link CaseView} case class, or a supertype of it
  * @param <StateType> the case type's state enum

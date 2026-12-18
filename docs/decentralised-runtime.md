@@ -143,7 +143,8 @@ class FinalDecisionNotifications {
 `find` returns what the case type's `CaseView` returns for the case, with its typed state, case type and revision, or empty if
 there is no such case. If the case's view does not produce the declared types it fails with an `IllegalStateException`. No lock
 is taken; within a transaction, such as an event or a system event, it sees that transaction's writes. Each call costs what the
-`CaseView` costs, and it must not be called from a `CaseView`.
+`CaseView` costs, and it must not be called from a `CaseView`. A view may depend on a bean that holds a repository, as long as
+the view does not use it while presenting a case.
 
 This is a system-level API: the case is returned with no access checks. A service that shows it to users is responsible for
 deciding what each user may see.
