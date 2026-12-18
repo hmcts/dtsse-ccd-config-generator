@@ -6,6 +6,7 @@ import static uk.gov.hmcts.ccd.sdk.doctoolkit.pdf.Pdfs.described;
 import static uk.gov.hmcts.ccd.sdk.doctoolkit.pdf.Pdfs.doc;
 import static uk.gov.hmcts.ccd.sdk.doctoolkit.pdf.Pdfs.fixture;
 import static uk.gov.hmcts.ccd.sdk.doctoolkit.pdf.Pdfs.folder;
+import static uk.gov.hmcts.ccd.sdk.doctoolkit.pdf.Pdfs.io;
 import static uk.gov.hmcts.ccd.sdk.doctoolkit.pdf.Pdfs.request;
 import static uk.gov.hmcts.ccd.sdk.doctoolkit.pdf.Pdfs.textPdf;
 import static uk.gov.hmcts.ccd.sdk.doctoolkit.pdf.Pdfs.tocOnly;
@@ -80,6 +81,21 @@ class PdfBundleAssemblerTest {
     assertThat(Pdfs.outline(pdf)).filteredOn(entry -> !entry.startsWith("    ")).containsExactly(
         "Title of the bundle -> 1", "  " + PdfBundleAssembler.TITLE_PAGE_BOOKMARK + " -> 1",
         "  " + TocRenderer.INDEX_PAGE + " -> 2", "  Bundle Doc 1 -> 3", "  Bundle Doc 2 -> 5");
+  }
+
+  @Test
+  void opensAtTheFirstPageRatherThanWhereASourceDocumentSaysToOpen() throws IOException {
+    Path opensOnItsPage = fixture("one-page.pdf");
+    assertThat(hasOpenAction(opensOnItsPage)).isTrue();
+
+    AssemblyResult result = assembler.assemble(described(tocOnly(), true, List.of(
+        doc("Opens on its page", opensOnItsPage), doc("Bundle Doc 2", twoPage))), workDir);
+
+    assertThat(hasOpenAction(result.outputPdf())).isFalse();
+  }
+
+  private static boolean hasOpenAction(Path pdf) {
+    return Pdfs.read(pdf, d -> io(() -> d.getDocumentCatalog().getOpenAction() != null));
   }
 
   @Test

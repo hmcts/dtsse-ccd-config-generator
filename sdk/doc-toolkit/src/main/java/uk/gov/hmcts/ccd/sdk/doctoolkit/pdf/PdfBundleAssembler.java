@@ -131,6 +131,9 @@ public final class PdfBundleAssembler {
         stampPageNumbers();
         stampConfidentialMarkings();
         outline.setRootDestination();
+        // The merger copies the first source's open action, which points at that source's page: a
+        // viewer would open the bundle there, often at zoom 0. A bundle opens at its first page.
+        merged.getDocumentCatalog().setOpenAction(null);
 
         merged.save(output.toFile());
         return new AssemblyResult(output, merged.getNumberOfPages(), assembledItems);
