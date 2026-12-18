@@ -124,7 +124,7 @@ public final class TaskListSummaryRenderer {
           continue;
         }
         for (AnswerField field : pages.fieldsOf(pageId)) {
-          if (listed.contains(field.id()) || !isShown(field, answers)) {
+          if (listed.contains(field.id()) || !field.isShown(answers, answers)) {
             continue;
           }
           List<Row> fieldRows = rowsOf(field, slots.get(field.id()), context, pages.pageLabel(pageId).orElse(""));
@@ -157,10 +157,6 @@ public final class TaskListSummaryRenderer {
 
   private static String multiline(String text) {
     return Html.escape(text).replace("\r\n", "\n").replace("\r", "\n").replace("\n", LINE_BREAK);
-  }
-
-  private static boolean isShown(AnswerField field, JsonNode answers) {
-    return field.showCondition() == null || ShowConditionEvaluator.isVisible(field.showCondition(), answers);
   }
 
   private List<Row> rowsOf(AnswerField field, Slot slot, Context context, String fallbackLabel) {
@@ -215,7 +211,7 @@ public final class TaskListSummaryRenderer {
       Slot slot = memberSlots.get(member.id());
       JsonNode value = complex.get(member.id());
       String memberPath = path + "." + member.id();
-      if (!isShown(member, context.answers()) || AnswerValues.isEmpty(value)) {
+      if (!member.isShown(complex, context.answers()) || AnswerValues.isEmpty(value)) {
         continue;
       }
       Optional<String> custom = context.custom(memberPath, value, slot);

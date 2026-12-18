@@ -1,5 +1,6 @@
 package uk.gov.hmcts.ccd.sdk.api;
 
+import static com.google.common.base.Strings.emptyToNull;
 import static com.google.common.base.Strings.isNullOrEmpty;
 import static org.springframework.util.StringUtils.capitalize;
 import static uk.gov.hmcts.ccd.sdk.FieldUtils.isUnwrappedField;
@@ -50,6 +51,12 @@ public class FieldCollection {
   private List<TaskListSection<?>> sections;
 
   private String rootFieldname;
+
+  /**
+   * For a complex nested in a complex, which is not registered as a field, the {@code @CCD(showCondition)} of the
+   * property that holds it.
+   */
+  private String rootDeclaredShowCondition;
 
   private String unwrappedParentPrefix;
 
@@ -298,6 +305,7 @@ public class FieldCollection {
       if (null != cf) {
         fieldBuilder.label(cf.label());
         fieldBuilder.hint(cf.hint());
+        fieldBuilder.declaredShowCondition(emptyToNull(cf.showCondition()));
       }
 
       fieldBuilder.mutableList();
@@ -367,6 +375,7 @@ public class FieldCollection {
       if (null != cf) {
         f.label(cf.label());
         f.hint(cf.hint());
+        f.declaredShowCondition(emptyToNull(cf.showCondition()));
       }
       return f;
     }
@@ -671,6 +680,10 @@ public class FieldCollection {
 
       FieldCollectionBuilder<U, StateType, FieldCollectionBuilder<Type, StateType, Parent>> builder =
           complex(fieldName, c);
+      CCD cf = propertyUtils.getAnnotationOfProperty(dataClass, getter, CCD.class);
+      if (null != cf) {
+        builder.rootDeclaredShowCondition = emptyToNull(cf.showCondition());
+      }
       if (null == this.rootFieldname && isUnwrapped.isEmpty()) {
         // The root field registered above is what a setter chained after .done() applies to.
         scopeOpenedAt = -1;

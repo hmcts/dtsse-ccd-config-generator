@@ -49,12 +49,35 @@ public final class EventPages {
    * @param members for a complex answer, the members the user can answer, each with its own members when it is a
    *     complex
    * @param mandatory whether the user must answer the question when it is shown
+   * @param memberShowCondition for a member of a complex, the condition its complex type declares, which is read
+   *     against the complex that holds the member and applies only when the event sets no {@code showCondition}
    */
   public record AnswerField(String id, String label, String showCondition, List<AnswerField> members,
-                            boolean mandatory) {
+                            boolean mandatory, String memberShowCondition) {
 
     public AnswerField(String id, String label, String showCondition, List<AnswerField> members) {
       this(id, label, showCondition, members, false);
+    }
+
+    public AnswerField(String id, String label, String showCondition, List<AnswerField> members,
+                       boolean mandatory) {
+      this(id, label, showCondition, members, mandatory, null);
+    }
+
+    /**
+     * Whether Manage Case shows the question. The event's condition is read against the case data, as Manage Case
+     * reads a CaseEventToComplexTypes condition, which replaces the complex type's own. That one names the other
+     * members of the same complex, so it is read against {@code holder}, the complex or collection item that holds
+     * this member.
+     *
+     * @param holder the value that holds the question: the case data for a field of the case
+     * @param data the case data
+     */
+    public boolean isShown(JsonNode holder, JsonNode data) {
+      if (showCondition != null) {
+        return ShowConditionEvaluator.isVisible(showCondition, data);
+      }
+      return memberShowCondition == null || ShowConditionEvaluator.isVisible(memberShowCondition, holder);
     }
   }
 
@@ -107,7 +130,7 @@ public final class EventPages {
             if (isEditable(field)) {
               editableKeys.add(field.getId());
               answerFields.computeIfAbsent(field.getPage(), page -> new ArrayList<>())
-                  .add(answerField(field, membersByRoot));
+                  .add(answerField(field, membersByRoot, null));
             }
           }
         }
@@ -126,10 +149,11 @@ public final class EventPages {
   }
 
   @SuppressWarnings({"rawtypes", "unchecked"})
-  private static AnswerField answerField(Field field, Map<String, List<AnswerField>> membersByRoot) {
+  private static AnswerField answerField(Field field, Map<String, List<AnswerField>> membersByRoot,
+                                         String memberShowCondition) {
     return new AnswerField(field.getId(), labelOf(field), field.getShowCondition(),
         membersByRoot.getOrDefault(field.getId(), List.of()),
-        field.getContext() == DisplayContext.Mandatory);
+        field.getContext() == DisplayContext.Mandatory, memberShowCondition);
   }
 
   @SuppressWarnings("rawtypes")
@@ -164,14 +188,23 @@ public final class EventPages {
       for (Field.FieldBuilder builder : complex.getFields()) {
         Field field = builder.build();
         if (isEditable(field)) {
-          members.add(answerField(field, nested));
+          members.add(answerField(field, nested, field.getDeclaredShowCondition()));
         }
       }
     }
     // A complex member of a complex is not registered as a field, only as a scope of its own.
+    Map<String, String> nestedConditions = new HashMap<>();
+    if (complex.getComplexFields() != null) {
+      for (FieldCollection.FieldCollectionBuilder scope : complex.getComplexFields()) {
+        FieldCollection built = scope.build();
+        if (built.getRootDeclaredShowCondition() != null) {
+          nestedConditions.putIfAbsent(built.getRootFieldname(), built.getRootDeclaredShowCondition());
+        }
+      }
+    }
     nested.forEach((root, nestedMembers) -> {
       if (members.stream().noneMatch(member -> member.id().equals(root))) {
-        members.add(new AnswerField(root, "", null, nestedMembers));
+        members.add(new AnswerField(root, "", null, nestedMembers, false, nestedConditions.get(root)));
       }
     });
     return members;
@@ -186,7 +219,8 @@ public final class EventPages {
       } else if (!candidate.members().isEmpty()) {
         AnswerField present = merged.get(index);
         merged.set(index, new AnswerField(present.id(), present.label(), present.showCondition(),
-            mergeMembers(present.members(), candidate.members()), present.mandatory()));
+            mergeMembers(present.members(), candidate.members()), present.mandatory(),
+            present.memberShowCondition()));
       }
     }
     return merged;
@@ -308,7 +342,7 @@ public final class EventPages {
     Tally tally = new Tally();
     fieldsOf(pageId).stream()
         .filter(field -> owned.contains(field.id()))
-        .forEach(field -> tally.add(field, answers, data));
+        .forEach(field -> tally.add(field, answers, data, data));
     if (tally.mandatory > 0) {
       return tally.missing == 0;
     }
@@ -320,13 +354,18 @@ public final class EventPages {
     private int missing;
     private int valued;
 
-    void add(AnswerField field, JsonNode container, JsonNode data) {
-      if (!ShowConditionEvaluator.isVisible(field.showCondition(), data)) {
+    /**
+     * Counts the question, whose value is read from {@code container} and whose condition is read against
+     * {@code holder}, the same value in {@code data}.
+     */
+    void add(AnswerField field, JsonNode container, JsonNode holder, JsonNode data) {
+      if (!field.isShown(holder, data)) {
         return;
       }
       JsonNode value = container == null ? null : container.get(field.id());
       if (!field.members().isEmpty() && (value == null || value.isObject())) {
-        field.members().forEach(member -> add(member, value, data));
+        JsonNode memberHolder = holder == null ? null : holder.get(field.id());
+        field.members().forEach(member -> add(member, value, memberHolder, data));
         return;
       }
       boolean filled = hasValue(value);

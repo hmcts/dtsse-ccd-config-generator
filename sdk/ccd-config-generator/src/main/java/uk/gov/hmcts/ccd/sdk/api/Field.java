@@ -18,6 +18,11 @@ public class Field<Type, StateType, Parent, Grandparent> {
   DisplayContext context;
   String displayContextParameter;
   String showCondition;
+  /**
+   * The property's {@code @CCD(showCondition)}. For a complex-type member it is the condition ComplexTypes holds,
+   * which Manage Case reads against the complex that holds the member, and which {@link #showCondition} replaces.
+   */
+  String declaredShowCondition;
   String page;
   String caseEventFieldLabel;
   String caseEventFieldHint;
