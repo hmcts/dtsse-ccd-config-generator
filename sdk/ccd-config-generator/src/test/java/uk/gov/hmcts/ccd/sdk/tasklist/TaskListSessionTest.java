@@ -479,7 +479,7 @@ public class TaskListSessionTest {
 
     assertThat(values).containsEntry("makeClaimTaskListShown", "Yes")
         .containsEntry("aboutYouStatus", "IN_PROGRESS")
-        .containsEntry("aboutYouEntryPage", "aboutPage")
+        .containsEntry("aboutYouEntryPage", "defendantPage")
         .containsEntry("checkAndSubmitStatus", "NOT_AVAILABLE_YET");
   }
 
