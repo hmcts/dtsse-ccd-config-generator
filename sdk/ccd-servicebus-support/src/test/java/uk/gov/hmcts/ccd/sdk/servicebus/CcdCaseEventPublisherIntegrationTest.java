@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.jms.JMSException;
 import jakarta.jms.Message;
 import java.lang.reflect.Proxy;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -18,8 +19,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -61,9 +65,116 @@ class CcdCaseEventPublisherIntegrationTest {
   @Autowired
   private PlatformTransactionManager transactionManager;
 
+  @Autowired
+  private DataSource dataSource;
+
   @BeforeEach
   void setUp() {
     jdbc.update("delete from ccd.case_data");
+  }
+
+  @Test
+  void publishesAMessageAsSoonAsItIsCommittedWhenListening() throws Exception {
+    seedCases(CASE_A, CASE_B);
+    var broker = new RecordingJmsTemplate(any -> false);
+    // Longer than the waits below, so only a notification can publish in time.
+    var poller = poller(broker, Duration.ofMinutes(1), true);
+    poller.start();
+    try {
+      awaitListening();
+      // The first may be sent by the run on connecting; once it is published, only a notification can send the
+      // second within the poll interval.
+      long first = enqueue(CASE_A);
+      awaitUntil(() -> publishedIds().contains(first));
+      long second = enqueue(CASE_B);
+
+      // A send is recorded before its row is marked published, so wait for the row.
+      awaitUntil(() -> publishedIds().contains(second));
+      assertThat(broker.sentIds()).containsExactly(first, second);
+      assertThat(publishedIds()).containsExactlyInAnyOrder(first, second);
+    } finally {
+      poller.stop();
+    }
+  }
+
+  @Test
+  void defersPublishingForAPollIntervalAfterTheBrokerFails() throws Exception {
+    seedCases(CASE_A, CASE_B);
+    var firstSend = new AtomicBoolean(true);
+    var broker = new RecordingJmsTemplate(id -> firstSend.getAndSet(false));
+    var poller = poller(broker, Duration.ofSeconds(3), true);
+    poller.start();
+    try {
+      awaitListening();
+      long failed = enqueue(CASE_A);
+      awaitUntil(() -> !broker.sentIds().isEmpty());
+      assertThat(broker.sentIds()).containsExactly(failed);
+
+      // Every send in that run failed, so this commit waits for the poll interval rather than publishing at once.
+      long next = enqueue(CASE_B);
+      Thread.sleep(1_000);
+      assertThat(broker.sentIds()).containsExactly(failed);
+
+      awaitUntil(() -> publishedIds().size() == 2);
+      assertThat(publishedIds()).containsExactlyInAnyOrder(failed, next);
+    } finally {
+      poller.stop();
+    }
+  }
+
+  @Test
+  void treatsTheBrokerAsAvailableWhenOnlySomeCasesFail() {
+    seedCases(CASE_A, CASE_B);
+    long poisoned = enqueue(CASE_A);
+    enqueue(CASE_B);
+
+    // A message that always fails must not stop other cases being published on commit.
+    assertThat(publisher(new RecordingJmsTemplate(id -> id == poisoned), 3).publishPendingCaseEvents())
+        .isTrue();
+    assertThat(publisher(new RecordingJmsTemplate(id -> true), 3).publishPendingCaseEvents()).isFalse();
+  }
+
+  @Test
+  void publishesOnThePollWhenNotListening() throws Exception {
+    seedCases(CASE_A);
+    var broker = new RecordingJmsTemplate(any -> false);
+    var poller = poller(broker, Duration.ofMillis(200), false);
+    poller.start();
+    try {
+      long id = enqueue(CASE_A);
+      awaitUntil(() -> publishedIds().contains(id));
+      assertThat(broker.sentIds()).containsExactly(id);
+    } finally {
+      poller.stop();
+    }
+  }
+
+  private CcdCaseEventPoller poller(JmsTemplate broker, Duration pollInterval, boolean listen) {
+    var properties = properties(3);
+    properties.setPollInterval(pollInterval);
+    properties.setListenEnabled(listen);
+    return new CcdCaseEventPoller(dataSource, publisher(broker, 3), properties);
+  }
+
+  private static void awaitUntil(BooleanSupplier condition) throws InterruptedException {
+    long deadline = System.currentTimeMillis() + 10_000;
+    while (!condition.getAsBoolean() && System.currentTimeMillis() < deadline) {
+      Thread.sleep(20);
+    }
+  }
+
+  private void awaitListening() throws InterruptedException {
+    long deadline = System.currentTimeMillis() + 5_000;
+    while (System.currentTimeMillis() < deadline) {
+      Integer listeners = jdbc.queryForObject(
+          "select count(*) from pg_stat_activity where state = 'idle' and query = 'LISTEN "
+              + CcdCaseEventPoller.CHANNEL + "'", Integer.class);
+      if (listeners != null && listeners > 0) {
+        return;
+      }
+      Thread.sleep(20);
+    }
+    throw new AssertionError("Listener did not start listening");
   }
 
   @Test
@@ -335,7 +446,9 @@ class CcdCaseEventPublisherIntegrationTest {
     }
 
     List<Long> sentIds() {
-      return sends.stream().map(Send::id).toList();
+      synchronized (sends) {
+        return sends.stream().map(Send::id).toList();
+      }
     }
 
     private void send(long id, long reference) {
