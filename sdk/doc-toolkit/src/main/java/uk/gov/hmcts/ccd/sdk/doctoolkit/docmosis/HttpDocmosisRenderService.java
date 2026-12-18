@@ -107,11 +107,11 @@ public final class HttpDocmosisRenderService implements DocmosisRenderService {
       size = Files.size(source);
     } catch (IOException e) {
       throw new DocmosisRenderException(
-          "Could not read the size of source file " + fileName + " before conversion.", false, e);
+          "Could not read the size of the source file before conversion.", false, e);
     }
     if (size > connection.maxSourceBytes()) {
       throw new DocmosisRenderException(
-          "Source " + fileName + " is " + size + " bytes, above the configured Docmosis ceiling"
+          "The source is " + size + " bytes, above the configured Docmosis ceiling"
               + " of " + connection.maxSourceBytes() + " bytes; it was not sent for conversion."
               + " Raise maxSourceBytes or reduce the document.",
           false);
@@ -124,7 +124,7 @@ public final class HttpDocmosisRenderService implements DocmosisRenderService {
       body.addFile("file", fileName, mediaType, source);
     } catch (FileNotFoundException e) {
       throw new DocmosisRenderException(
-          "Source file for " + fileName + " does not exist or is not readable.", false, e);
+          "The source file does not exist or is not readable.", false, e);
     }
   }
 

@@ -125,7 +125,7 @@ class DocumentConverterTest {
       assertThat(pdf.mediaType()).isEqualTo("image/png");
       assertThat(pdf.warnings()).singleElement().satisfies(warning -> {
         assertThat(warning.code()).isEqualTo(Code.MEDIA_TYPE_MISMATCH);
-        assertThat(warning.message()).contains("photo.jpg", "image/jpeg", "image/png");
+        assertThat(warning.message()).contains("image/jpeg", "image/png").doesNotContain("photo.jpg");
       });
     }
   }
@@ -146,12 +146,12 @@ class DocumentConverterTest {
     ConversionException unsupported = conversionFailure(
         ConversionSource.of(zip, "archive.zip", "application/zip"));
     assertThat(unsupported.reason()).isEqualTo(Reason.UNSUPPORTED_MEDIA_TYPE);
-    assertThat(unsupported.getMessage()).contains("archive.zip", "application/zip");
+    assertThat(unsupported.getMessage()).contains("application/zip").doesNotContain("archive.zip");
 
     ConversionException conflict = conversionFailure(
         ConversionSource.of(zip, "claim.pdf", "application/pdf"));
     assertThat(conflict.reason()).isEqualTo(Reason.MEDIA_TYPE_CONFLICT);
-    assertThat(conflict.getMessage()).contains("claim.pdf", "ZIP");
+    assertThat(conflict.getMessage()).contains("ZIP").doesNotContain("claim.pdf");
 
     ConversionException untyped = conversionFailure(
         ConversionSource.of(Fixtures.text(inputs, "notes", "plain words"), "notes"));
@@ -165,7 +165,7 @@ class DocumentConverterTest {
     ConversionException encrypted = conversionFailure(ConversionSource.of(
         Fixtures.encryptedPdf(inputs), "locked.pdf", "application/pdf"));
     assertThat(encrypted.reason()).isEqualTo(Reason.ENCRYPTED);
-    assertThat(encrypted.getMessage()).contains("locked.pdf");
+    assertThat(encrypted.getMessage()).contains("password").doesNotContain("locked.pdf");
 
     Path truncated = inputs.resolve("truncated.pdf");
     Files.write(truncated, "%PDF-1.4\n1 0 obj << /Type /Catalog".getBytes());
@@ -185,7 +185,7 @@ class DocumentConverterTest {
             Fixtures.real(inputs, "wordDocument2.docx"), "letter.docx", DOCX),
             PrintOptions.bulkPrint()));
     assertThat(failure.reason()).isEqualTo(Reason.CONVERTER_NOT_CONFIGURED);
-    assertThat(failure.getMessage()).contains("letter.docx", "ccd.doc-toolkit.docmosis");
+    assertThat(failure.getMessage()).contains("ccd.doc-toolkit.docmosis").doesNotContain("letter.docx");
   }
 
   @Test
@@ -376,7 +376,7 @@ class DocumentConverterTest {
       assertThat(Files.size(pdf.file())).isEqualTo(grey);
       assertThat(pdf.warnings()).singleElement().satisfies(warning -> {
         assertThat(warning.code()).isEqualTo(Code.COLOUR_REDUCED_FOR_SIZE);
-        assertThat(warning.message()).contains("large-photo.jpg", "80%");
+        assertThat(warning.message()).contains("80%").doesNotContain("large-photo.jpg");
       });
       PrintRequirements.assertPrintReady(pdf.file(),
           tight.toBuilder().colour(PrintColour.GRAYSCALE).build());

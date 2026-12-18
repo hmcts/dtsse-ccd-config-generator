@@ -189,9 +189,12 @@ class LegacyCallbackSubmissionHandler implements CaseSubmissionHandler {
     for (int attempt = 0; attempt < retries; attempt++) {
       try {
         SubmittedCallbackResponse submitted = executor.submitted(request);
-        log.debug("Submitted callback returned header={} body={}",
-            submitted != null ? submitted.getConfirmationHeader() : null,
-            submitted != null ? submitted.getConfirmationBody() : null);
+        // Lengths only: confirmation text often names the parties.
+        log.debug("Submitted callback returned headerLength={} bodyLength={}",
+            submitted == null || submitted.getConfirmationHeader() == null
+                ? null : submitted.getConfirmationHeader().length(),
+            submitted == null || submitted.getConfirmationBody() == null
+                ? null : submitted.getConfirmationBody().length());
         return Optional.ofNullable(submitted);
       } catch (Exception ex) {
         log.warn("Unsuccessful submitted callback for caseType={} eventId={}", caseType, eventId, ex);

@@ -71,9 +71,9 @@ final class PrintAnnotations {
    * own to print (hyperlinks, unticked boxes, unsigned signature fields, empty or password
    * fields) are left as they are.
    */
-  static void checkPage(PDDocument source, PDPage page, String name, int number)
+  static void checkPage(PDDocument source, PDPage page, int number)
       throws ConversionException {
-    String location = name + ": page " + number;
+    String location = "Page " + number;
     String detail = location;
     try {
       Map<COSDictionary, PDField> fields = null;

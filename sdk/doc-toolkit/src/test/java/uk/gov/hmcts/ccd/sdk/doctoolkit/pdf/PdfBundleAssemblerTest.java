@@ -194,7 +194,7 @@ class PdfBundleAssemblerTest {
   }
 
   @Test
-  void corruptSourceFailsNamingTheDocumentAndLeavesNoStaleOutput() throws IOException {
+  void corruptSourceFailsNamingTheDocumentsPositionAndLeavesNoStaleOutput() throws IOException {
     assembler.assemble(request(tocOnly(), doc("Doc 1", twoPage)), workDir);
     assertThat(workDir.resolve("stitched.pdf")).exists();
     Path encrypted = Pdfs.pdf(tmp, "encrypted-", document -> {
@@ -205,10 +205,10 @@ class PdfBundleAssemblerTest {
     assertThatThrownBy(() -> assembler.assemble(request(tocOnly(), doc("Doc 1", twoPage),
         doc("Bundle Doc 2", fixture("TestExcelConversion.xlsx"))), workDir))
         .isInstanceOf(IOException.class)
-        .hasMessage("Error processing, document title: Bundle Doc 2, file name: TestExcelConversion.xlsx");
+        .hasMessage("Error processing document 2 of the bundle");
     assertThat(workDir.resolve("stitched.pdf")).as("stale output of the earlier run").doesNotExist();
     assertThatThrownBy(() -> assembler.assemble(request(tocOnly(), doc("Sealed Doc", encrypted)), workDir))
-        .isInstanceOf(IOException.class).hasMessageContaining("Sealed Doc");
+        .isInstanceOf(IOException.class).hasMessage("Error processing document 1 of the bundle");
     assertThat(workDir).as("failed assemblies leave nothing behind").isEmptyDirectory();
   }
 

@@ -85,8 +85,8 @@ final class PassThroughContent {
    *
    * @throws ConversionException with {@link Reason#INVALID_CONTENT}
    */
-  static void checkPage(PDPage page, String name, int number) throws ConversionException {
-    String location = name + ": page " + number;
+  static void checkPage(PDPage page, int number) throws ConversionException {
+    String location = "Page " + number;
     Set<COSBase> seen = Collections.newSetFromMap(new IdentityHashMap<>());
     try {
       VisibleText text = new VisibleText();
