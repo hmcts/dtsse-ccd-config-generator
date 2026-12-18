@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -158,6 +159,19 @@ public final class TaskList<T> {
    */
   public List<SectionStatus<T>> statuses(T data, Set<String> savedPageIds, Set<String> hiddenPages,
                                          Function<TaskListSection<T>, QuestionProgress> progress) {
+    return statuses(data, savedPageIds, hiddenPages, progress, null);
+  }
+
+  /**
+   * As {@link #statuses(Object, Set, Set, Function)}, where a section with a question answered is entered at its
+   * first shown question page that {@code answeredPage} does not accept, so a user who left it partway through
+   * returns there. A section that opens with the summary page is always entered there.
+   *
+   * @param answeredPage whether a question page is answered, or null to enter every section at its entry page
+   */
+  public List<SectionStatus<T>> statuses(T data, Set<String> savedPageIds, Set<String> hiddenPages,
+                                         Function<TaskListSection<T>, QuestionProgress> progress,
+                                         Predicate<String> answeredPage) {
     List<TaskListSection<T>> applicable = sections.stream()
         .filter(section -> section.appliesTo(data))
         .filter(section -> section.getPageIds().stream().filter(page -> !isSummaryPage(page))
@@ -169,8 +183,19 @@ public final class TaskList<T> {
         .map(section -> new SectionStatus<>(
             section,
             statusOf(section, applicable, data, savedPageIds, hiddenPages, progress, resolved),
-            section.entryPageFor(data, hiddenPages)))
+            entryPage(section, data, hiddenPages, progress, answeredPage)))
         .toList();
+  }
+
+  private String entryPage(TaskListSection<T> section, T data, Set<String> hiddenPages,
+                           Function<TaskListSection<T>, QuestionProgress> progress, Predicate<String> answeredPage) {
+    String entry = section.entryPageFor(data, hiddenPages);
+    if (answeredPage == null || isSummaryPage(entry) || progress.apply(section).answered() == 0) {
+      return entry;
+    }
+    EventPages pages = getEventPages();
+    return section.resumePageFor(data, hiddenPages,
+        page -> pages.isQuestionPage(page) && !answeredPage.test(page));
   }
 
   private TaskStatus statusOf(TaskListSection<T> section, List<TaskListSection<T>> applicable, T data,

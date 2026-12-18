@@ -121,6 +121,19 @@ public final class TaskListSection<T> {
   }
 
   /**
+   * The page a user who has begun the section comes back to: the first shown page from its entry page on that
+   * {@code unanswered} accepts, so they return where they stopped rather than to its start. The entry page when
+   * there is none, as when every page is answered.
+   */
+  public String resumePageFor(T data, Set<String> hiddenPages, Predicate<String> unanswered) {
+    String entry = entryPageFor(data, hiddenPages);
+    return pageIds.subList(pageIds.indexOf(entry), pageIds.size()).stream()
+        .filter(page -> !hiddenPages.contains(page))
+        .filter(unanswered)
+        .findFirst().orElse(entry);
+  }
+
+  /**
    * The pages that complete the section for the data; the section's last page when none were declared.
    */
   public Set<String> completedByFor(T data) {

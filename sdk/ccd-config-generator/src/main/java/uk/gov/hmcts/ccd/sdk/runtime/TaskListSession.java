@@ -411,7 +411,7 @@ public final class TaskListSession {
     JsonNode chosen = withoutUnansweredDefaults((ObjectNode) data, Set.of());
     Map<String, TaskList.QuestionProgress> progress = new HashMap<>();
     return taskList.statuses(evaluated, saved, hidden, section -> progress.computeIfAbsent(section.getId(),
-        id -> progressOf(section, hidden, saved, data, chosen)));
+        id -> progressOf(section, hidden, saved, data, chosen)), page -> isAnswered(page, saved, data, chosen));
   }
 
   /**
@@ -431,9 +431,12 @@ public final class TaskListSession {
   private TaskList.QuestionProgress progressOf(TaskListSection<Object> section, Set<String> hidden,
                                                Set<String> saved, JsonNode data, JsonNode chosen) {
     List<String> shown = shownQuestionPages(section, hidden);
-    long answered = shown.stream().filter(page -> saved.contains(page)
-        ? pages.isAnswered(page, data, true) : pages.isAnswered(page, chosen, data, false)).count();
+    long answered = shown.stream().filter(page -> isAnswered(page, saved, data, chosen)).count();
     return new TaskList.QuestionProgress(shown.size(), (int) answered);
+  }
+
+  private boolean isAnswered(String page, Set<String> saved, JsonNode data, JsonNode chosen) {
+    return saved.contains(page) ? pages.isAnswered(page, data, true) : pages.isAnswered(page, chosen, data, false);
   }
 
   /**
