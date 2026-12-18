@@ -42,7 +42,7 @@ jobs:
     outputs:
       docs_only: ${{ steps.changes.outputs.docs_only }}
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 0
         submodules: recursive
@@ -71,16 +71,16 @@ jobs:
       run: echo "Docs-only change; skipping build."
     - name: Set up JDK
       if: steps.changes.outputs.docs_only != 'true'
-      uses: actions/setup-java@v6
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         distribution: 'zulu'
         java-version: 21
     - name: Set up Gradle
       if: steps.changes.outputs.docs_only != 'true'
-      uses: gradle/actions/setup-gradle@v6
+      uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
     - name: Az CLI login
       if: steps.changes.outputs.docs_only != 'true'
-      uses: azure/login@532459ea530d8321f2fb9bb10d1e0bcf23869a43
+      uses: azure/login@532459ea530d8321f2fb9bb10d1e0bcf23869a43 # v3.0.0
       with:
         client-id: 7dbe3da2-315b-4937-bac6-3ab22a9c7b91
         tenant-id: 531ff96d-0ae9-462a-8d2d-bec7c0b42082
@@ -98,7 +98,7 @@ jobs:
     - name: Upload test reports
       # With -i the run log is too long to find a failing assertion in; the HTML reports show it directly.
       if: failure() && steps.changes.outputs.docs_only != 'true'
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ${{ matrix.name }}-test-reports
         path: |
@@ -114,7 +114,7 @@ jobs:
         find sdk test-projects/e2e -path '*/build/jacoco/*.exec' -exec cp --parents {} coverage-data/ \;
     - name: Upload coverage data
       if: steps.changes.outputs.docs_only != 'true'
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ${{ matrix.name }}-coverage-data
         path: coverage-data/
@@ -129,7 +129,7 @@ jobs:
       contents: read
       id-token: write
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 0
         submodules: recursive
@@ -158,16 +158,16 @@ jobs:
       run: echo "Docs-only change; skipping e2e checks."
     - name: Set up JDK
       if: steps.changes.outputs.docs_only != 'true'
-      uses: actions/setup-java@v6
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         distribution: 'zulu'
         java-version: 21
     - name: Set up Gradle
       if: steps.changes.outputs.docs_only != 'true'
-      uses: gradle/actions/setup-gradle@v6
+      uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
     - name: Az CLI login
       if: steps.changes.outputs.docs_only != 'true'
-      uses: azure/login@532459ea530d8321f2fb9bb10d1e0bcf23869a43
+      uses: azure/login@532459ea530d8321f2fb9bb10d1e0bcf23869a43 # v3.0.0
       with:
         client-id: 7dbe3da2-315b-4937-bac6-3ab22a9c7b91
         tenant-id: 531ff96d-0ae9-462a-8d2d-bec7c0b42082
@@ -193,7 +193,7 @@ jobs:
     - name: Upload test reports
       # With -i the run log is too long to find a failing assertion in; the HTML reports show it directly.
       if: failure() && steps.changes.outputs.docs_only != 'true'
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: e2e-test-reports
         path: test-projects/e2e/build/reports/tests/
@@ -207,7 +207,7 @@ jobs:
         find sdk test-projects/e2e -path '*/build/jacoco/*.exec' -exec cp --parents {} coverage-data/ \;
     - name: Upload coverage data
       if: steps.changes.outputs.docs_only != 'true'
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: e2e-coverage-data
         path: coverage-data/
@@ -221,18 +221,18 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         submodules: recursive
     - name: Set up JDK
-      uses: actions/setup-java@v6
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         distribution: 'zulu'
         java-version: 21
     - name: Set up Gradle
-      uses: gradle/actions/setup-gradle@v6
+      uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
     - name: Download coverage data
-      uses: actions/download-artifact@v8
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         pattern: '*-coverage-data'
         merge-multiple: true
@@ -281,7 +281,8 @@ jobs:
             f.write(body)
         "
     - name: Comment coverage on PR
-      if: github.event_name == 'pull_request'
+      # A pull request from a fork gets a read-only token, so commenting would fail the job; the summary still shows.
+      if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
@@ -297,7 +298,7 @@ jobs:
           gh pr comment "$PR_NUMBER" --body-file coverage-body.md
         fi
     - name: Upload coverage report
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: sdk-coverage-report
         path: sdk/build/reports/jacoco/aggregate/
@@ -312,7 +313,7 @@ jobs:
       contents: read
       id-token: write
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 0
         submodules: recursive
@@ -344,16 +345,16 @@ jobs:
       run: sudo apt-get update && sudo apt-get install -y postgresql-client
     - name: Set up JDK
       if: steps.changes.outputs.docs_only != 'true'
-      uses: actions/setup-java@v6
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         distribution: 'zulu'
         java-version: 21
     - name: Set up Gradle
       if: steps.changes.outputs.docs_only != 'true'
-      uses: gradle/actions/setup-gradle@v6
+      uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
     - name: Az CLI login
       if: steps.changes.outputs.docs_only != 'true'
-      uses: azure/login@532459ea530d8321f2fb9bb10d1e0bcf23869a43
+      uses: azure/login@532459ea530d8321f2fb9bb10d1e0bcf23869a43 # v3.0.0
       with:
         client-id: 7dbe3da2-315b-4937-bac6-3ab22a9c7b91
         tenant-id: 531ff96d-0ae9-462a-8d2d-bec7c0b42082

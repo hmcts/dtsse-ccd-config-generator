@@ -27,10 +27,13 @@ jobs:
         working-directory: frontend/ui-component-lib
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history, so the release step can tell whether the commit is on master.
+          fetch-depth: 0
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.15.1
           cache: npm
@@ -59,6 +62,13 @@ jobs:
 
           if [ -z "$release_version" ]; then
             echo "Unable to resolve release version" >&2
+            exit 1
+          fi
+
+          # Consumers install the latest dist-tag by default, so only a commit merged to master may publish to it.
+          # Prereleases (alpha, beta, rc) may come from any branch for trying out a change.
+          if [ "$npm_dist_tag" = "latest" ] && ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+            echo "::error::Publishing $release_version to latest needs a commit on master; $GITHUB_SHA is not." >&2
             exit 1
           fi
 

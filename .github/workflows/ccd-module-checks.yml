@@ -127,7 +127,7 @@ jobs:
             changePath: test-projects/ia-case-api
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           submodules: recursive
@@ -169,14 +169,14 @@ jobs:
 
       - name: Set up JDK
         if: steps.changes.outputs.docs_only != 'true'
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'zulu'
           java-version: 21
 
       - name: Set up Gradle
         if: steps.changes.outputs.docs_only != 'true'
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Compile ${{ matrix.module }} test classes
         if: matrix.compileTests && steps.changes.outputs.docs_only != 'true'
@@ -188,7 +188,7 @@ jobs:
 
       - name: Checkout base branch
         if: matrix.runSemanticDiff && steps.changes.outputs.docs_only != 'true' && steps.changes.outputs.module_changed != 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}
           path: base
