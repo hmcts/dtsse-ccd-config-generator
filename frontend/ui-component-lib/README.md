@@ -575,11 +575,13 @@ legal-representative page template. The submodule checkout is never modified.
 For manual browser testing, start that prepared PCS application and its local
 dependencies with `./gradlew :ui-component-lib:pcsConsumerRun`.
 
-The gitlink tracks PCS frontend `master`, but remains pinned until deliberately
-updated and committed:
+The submodule currently comes from a fork (`Nooshu/pcs-frontend`, branch
+`feat/govuk-overrides-css-last-on-pin`; see `.gitmodules`) until
+[hmcts/pcs-frontend#2477](https://github.com/hmcts/pcs-frontend/pull/2477) merges. After that it should point at
+`hmcts/pcs-frontend` `master`. Either way the gitlink stays pinned until deliberately updated and committed:
 
 ```bash
-git -C test-projects/pcs-frontend fetch origin master
-git -C test-projects/pcs-frontend checkout --detach origin/master
+git -C test-projects/pcs-frontend fetch origin feat/govuk-overrides-css-last-on-pin
+git -C test-projects/pcs-frontend checkout --detach FETCH_HEAD
 git add test-projects/pcs-frontend
 ```

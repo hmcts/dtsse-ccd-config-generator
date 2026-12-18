@@ -141,7 +141,7 @@ class PrintReadyGoldenTest {
       assertThat(letter.pageCount()).isEqualTo(8);
       assertThat(letter.warnings()).singleElement().satisfies(warning -> {
         assertThat(warning.code()).isEqualTo(ConversionWarning.Code.STANDARD_NOT_CLAIMED);
-        assertThat(warning.message()).contains("Claim pack", "PDF/X-1a:2001");
+        assertThat(warning.message()).contains("PDF/X-1a:2001").doesNotContain("Claim pack");
       });
       PrintRequirements.assertPrintReady(letter.file(), PrintOptions.bulkPrint(), 2);
       try (PDDocument document = Loader.loadPDF(letter.file().toFile())) {

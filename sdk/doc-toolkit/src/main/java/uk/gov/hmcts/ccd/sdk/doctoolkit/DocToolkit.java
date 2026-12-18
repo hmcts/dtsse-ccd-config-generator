@@ -76,7 +76,7 @@ public final class DocToolkit {
             request.classification().name());
       } catch (RuntimeException e) {
         throw new DocToolkitException(DocToolkitException.Reason.UPLOAD_FAILED,
-            result.fileName() + " could not be stored in CDAM for case " + caseReference + ": "
+            "The PDF could not be stored in CDAM for case " + caseReference + ": "
                 + e.getMessage(), true, e);
       }
       request.category().ifPresent(stored.document()::setCategoryId);

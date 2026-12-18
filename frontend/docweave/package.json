@@ -1,6 +1,7 @@
 {
   "name": "@hmcts-cft/docweave",
   "version": "0.0.0-local",
+  "license": "MIT",
   "description": "Rich-text editor for generated documents that stay editable and machine-readable",
   "type": "module",
   "main": "./dist/lib/index.js",
@@ -15,7 +16,8 @@
   "files": [
     "dist/lib",
     "dist/docweave.css",
-    "src/editor.scss"
+    "src/editor.scss",
+    "LICENSE"
   ],
   "exports": {
     ".": {

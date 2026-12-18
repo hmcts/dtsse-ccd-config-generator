@@ -159,7 +159,7 @@ class HttpDocmosisRenderServiceTest {
         () -> service.convertToPdf(source, "letter.docx", DOC));
     assertThat(exception.isTransientFailure()).isFalse();
     assertThat(exception.getMessage())
-        .contains("letter.docx").contains(String.valueOf(SOURCE_BYTES.length)).contains("10");
+        .contains(String.valueOf(SOURCE_BYTES.length)).contains("10").doesNotContain("letter.docx");
     assertThat(requests).isEmpty();
   }
 
