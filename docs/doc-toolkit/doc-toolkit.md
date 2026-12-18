@@ -235,7 +235,8 @@ A document made once, such as an order, is submitted under a key of its own:
 docJobs.submit(caseReference, "order-" + order.getId(), orderRequest);
 ```
 
-It is never superseded, and submitting it again does nothing.
+It is never superseded, and submitting it again does nothing; the handler tells documents apart
+by `job.key()`.
 
 Submit from a `CaseEventHook`, after the event writes the case row and before it commits.
 The case lock orders submissions, and rolling back the event also rolls back the queued job.
@@ -248,7 +249,7 @@ request may hold up to 10 MiB inline, room for a document the service generates 
 the case already has are referred to by CDAM id.
 
 A worker renders each queued request, stores the PDF in CDAM unattached and hands it to your
-service's `DocJobHandler`:
+service's one `DocJobHandler`:
 
 ```java
 @Component
@@ -261,19 +262,6 @@ class Bundles implements DocJobHandler {
   public void failed(DocJob job, DocJobFailure failure) {
     orders.markFailed(job.key(), failure.reason());
   }
-}
-```
-
-A service with several kinds of document gives each a handler of its own, which says what its keys
-start with. No prefix may start with another's, and a job whose key no handler takes fails.
-
-```java
-@Component
-class Orders implements DocJobHandler {
-  public String keyPrefix() {
-    return "order-";
-  }
-  ...
 }
 ```
 

@@ -1,9 +1,8 @@
 package uk.gov.hmcts.ccd.sdk.doctoolkit;
 
 /**
- * Receives each version of the documents {@link DocJobs#submit submitted}. A service with one
- * kind of document provides one bean; one with several provides a bean for each, told apart by
- * {@link #keyPrefix()}.
+ * Receives each version of the documents {@link DocJobs#submit submitted}. A service using jobs
+ * provides exactly one bean; it tells documents apart by {@link DocJob#key()}.
  *
  * <p>It runs in one database transaction with the worker's own bookkeeping, using the
  * application's transaction manager, and only while the worker holds the job and no newer request
@@ -38,13 +37,5 @@ public interface DocJobHandler {
    * keeps its last version.
    */
   default void failed(DocJob job, DocJobFailure failure) throws Exception {
-  }
-
-  /**
-   * What the keys of this handler's documents start with, such as {@code "order-"}. Every key by
-   * default, for a service's only handler. No handler's prefix may start with another's.
-   */
-  default String keyPrefix() {
-    return "";
   }
 }

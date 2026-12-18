@@ -202,7 +202,7 @@ class DocToolkitAutoConfigurationTest {
     jobsRunner()
         .withPropertyValues("ccd.doc-toolkit.jobs.enabled=true")
         .run(context -> assertThat(context).hasFailed().getFailure()
-            .rootCause().hasMessageContaining("a DocJobHandler bean"));
+            .rootCause().hasMessageContaining("one DocJobHandler bean"));
     jobsRunner()
         .withBean(DocJobHandler.class, NoOpHandler::new)
         .withPropertyValues("ccd.doc-toolkit.jobs.enabled=true")

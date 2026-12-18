@@ -13,7 +13,6 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.DocJobHandler;
-import uk.gov.hmcts.ccd.sdk.doctoolkit.DocJobHandlers;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.DocJobWorker;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.DocJobs;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.DocToolkit;
@@ -50,9 +49,9 @@ public class DocJobsAutoConfiguration {
       ObjectProvider<PlatformTransactionManager> transactionManagers, DataSource dataSource,
       DocToolkitProperties properties) {
     List<DocJobHandler> found = handlers.orderedStream().toList();
-    if (found.isEmpty()) {
-      throw new IllegalStateException("The doc job worker needs a DocJobHandler bean to hand"
-          + " finished documents to. Provide one, or set"
+    if (found.size() != 1) {
+      throw new IllegalStateException("The doc job worker needs one DocJobHandler bean to hand"
+          + " finished documents to, but found " + found.size() + ". Provide one, or set"
           + " ccd.doc-toolkit.jobs.worker.enabled=false on instances that only queue jobs.");
     }
     // The handler and the worker's bookkeeping share the application's transaction manager, so a
@@ -63,7 +62,7 @@ public class DocJobsAutoConfiguration {
     DocJobWorker.Settings settings = DocJobWorker.Settings.defaults()
         .withMaxConcurrentRenders(worker.getMaxConcurrentRenders())
         .withPollDelay(worker.getPollDelay());
-    return new DocJobWorkerLifecycle(new DocJobWorker(repository, toolkit, new DocJobHandlers(found),
+    return new DocJobWorkerLifecycle(new DocJobWorker(repository, toolkit, found.getFirst(),
         new TransactionTemplate(transactionManager), settings));
   }
 
