@@ -96,16 +96,6 @@ and [`frontend/AGENTS.md`](frontend/AGENTS.md).
 * Gradle 8.14.5 or later for Spring Boot 4 (this repository uses 8.14.9)
 * Java 21
 
-## Versions and branches
-
-| Branch | Releases | Spring Boot |
-|---|---|---|
-| `master` | 8.x | 4 |
-| `7.x` | 7.x | 3 |
-
-New work goes to `master`. Fixes that services still on Spring Boot 3 need are also made on `7.x`. A
-doc-toolkit change that alters rendered output must go to both (see [AGENTS.md](AGENTS.md)).
-
 Services moving to Spring Boot 4 should follow the
 [Spring Boot 4 upgrade guide](docs/upgrading-to-spring-boot-4.md). It covers the required Jackson 2
 configuration and the JSON contract issues found while upgrading the reference services.

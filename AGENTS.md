@@ -47,10 +47,6 @@ This runs the e2e app's unit tests and `e2e:cftlibTest`. To run only the cftlib 
 
 /scripts - CCD data migration (FDW) scripts. /projects - design notes and ADRs for decentralisation work.
 
-# Branches
-
-`master` carries the 8.x releases (Spring Boot 4). `7.x` carries the 7.x releases for services still on Spring Boot 3. New work goes to master. A fix those services need is also made on 7.x.
-
 # Frontend UI: GOV.UK Frontend is the contract
 
 Above all else, the HTML and Nunjucks macros in `govuk-frontend` are the contract and the source of truth for any UI created from this repository. CSS changes rely on standard CSS specificity. `!important` is never used, under any circumstances, and neither are inline styles on HTML elements. Details: [frontend/AGENTS.md](frontend/AGENTS.md#the-contract-govuk-frontend-comes-first).
@@ -69,7 +65,7 @@ Services & CCD are cyclically dependent
 
 # Doc toolkit: bump RENDERING_VERSION when output changes
 
-If a change to `sdk/doc-toolkit` means the same request could now produce a different PDF (layout, page numbering, conversion, or which files are accepted), bump `DocRequestJson.RENDERING_VERSION` in the same PR, on both 7.x and master.
+If a change to `sdk/doc-toolkit` means the same request could now produce a different PDF (layout, page numbering, conversion, or which files are accepted), bump `DocRequestJson.RENDERING_VERSION` in the same PR.
 
 The renderer does not read it. It is part of each stored request, so it changes the fingerprint `DocJobs.submit` uses to decide whether a document is up to date. Without the bump, documents already delivered are skipped and keep their old output, even when submitted again.
 
