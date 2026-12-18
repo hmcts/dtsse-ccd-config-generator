@@ -120,7 +120,7 @@ class UploadTest {
   /** Stores and attaches, as the worker does with what it renders. */
   private static UploadedDoc upload(DocToolkit toolkit, PdfRequest request) {
     DocToolkit.Stored stored = toolkit.renderAndStore(request, CASE_ID);
-    toolkit.attach(stored, CASE_ID);
+    toolkit.attach(stored);
     return stored.uploaded();
   }
 }

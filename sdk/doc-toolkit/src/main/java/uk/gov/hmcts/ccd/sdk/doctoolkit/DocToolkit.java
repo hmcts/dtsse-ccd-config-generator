@@ -52,16 +52,21 @@ public final class DocToolkit {
   }
 
   /**
-   * A rendered document in CDAM, not yet attached; {@code hashToken} is what attaching needs.
+   * A rendered document in CDAM, not yet attached; {@code hashToken} is what attaching needs, and
+   * {@code caseReference} the case it was stored for and is attached to.
    */
-  record Stored(UploadedDoc uploaded, String hashToken) {
+  public record Stored(UploadedDoc uploaded, String hashToken, long caseReference) {
   }
 
   /**
    * Renders the request and stores the PDF in CDAM without attaching it to the case, so CDAM's
-   * time to live deletes it unless it is {@link #attach attached}.
+   * time to live deletes it unless it is {@link #attach attached}. For a document a service makes
+   * once in a background task of its own: call this with no transaction open, then attach the
+   * result in the transaction that records the document, such as a system event.
+   *
+   * @throws DocToolkitException if it cannot be rendered or stored
    */
-  Stored renderAndStore(PdfRequest request, long caseReference) {
+  public Stored renderAndStore(PdfRequest request, long caseReference) {
     Validate.requireNonNull(request, "request");
     requireCdam();
     // A worker running a job has already put the case in the logging context; leave it there.
@@ -81,7 +86,7 @@ public final class DocToolkit {
       }
       request.category().ifPresent(stored.document()::setCategoryId);
       return new Stored(new UploadedDoc(stored.document(), result.pageCount(), result.failures()),
-          stored.hashToken());
+          stored.hashToken(), caseReference);
     } finally {
       if (addedCase) {
         MDC.remove("caseReference");
@@ -89,9 +94,10 @@ public final class DocToolkit {
     }
   }
 
-  /** Attaches a stored document to its case; attaching it again does nothing. */
-  void attach(Stored stored, long caseReference) {
+  /** Attaches a stored document to the case it was stored for; attaching it again does nothing. */
+  public void attach(Stored stored) {
     requireCdam();
+    long caseReference = stored.caseReference();
     try {
       cdam.attach(new CdamDocuments.Stored(stored.uploaded().document(), stored.hashToken()),
           caseReference);

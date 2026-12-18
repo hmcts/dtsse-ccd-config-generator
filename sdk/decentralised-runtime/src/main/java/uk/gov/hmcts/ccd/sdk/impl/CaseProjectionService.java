@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -18,12 +19,14 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ClassUtils;
 import org.springframework.util.function.SingletonSupplier;
 import uk.gov.hmcts.ccd.decentralised.dto.DecentralisedCaseDetails;
+import uk.gov.hmcts.ccd.domain.model.definition.CaseDetails;
 import uk.gov.hmcts.ccd.domain.service.common.DefaultObjectMapperService;
 import uk.gov.hmcts.ccd.domain.service.processor.GlobalSearchProcessorService;
 import uk.gov.hmcts.ccd.sdk.CaseView;
 import uk.gov.hmcts.ccd.sdk.CaseViewRequest;
 import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
 import uk.gov.hmcts.ccd.sdk.ResolvedConfigRegistry;
+import uk.gov.hmcts.ccd.sdk.StoredCase;
 import uk.gov.hmcts.ccd.sdk.config.CcdCaseDataMapperConfiguration;
 
 /**
@@ -78,25 +81,31 @@ class CaseProjectionService {
         .collect(Collectors.toList());
   }
 
+  /**
+   * The case as its view presents it, typed, or empty if there is no such case. The view's types are checked
+   * against the caller's before the view runs.
+   */
+  @Transactional(readOnly = true)
+  <C, S extends Enum<S>> Optional<StoredCase<C, S>> find(long caseRef, Class<C> caseType, Class<S> stateType) {
+    return caseDataRepository.getCases(List.of(caseRef)).stream().findFirst().map(raw -> {
+      var caseDetails = raw.getCaseDetails();
+      CaseViewBinding binding = binding(caseDetails.getCaseTypeId());
+      if (!caseType.isAssignableFrom(binding.caseDataType()) || !stateType.isAssignableFrom(binding.stateType())) {
+        throw new IllegalStateException(
+            "Case type %s is viewed as %s with state %s, not the requested %s with state %s".formatted(
+                caseDetails.getCaseTypeId(), binding.caseDataType().getName(), binding.stateType().getName(),
+                caseType.getName(), stateType.getName()));
+      }
+      return new StoredCase<>(Enum.valueOf(stateType, caseDetails.getState()), raw.getRevision(),
+          caseType.cast(project(binding, caseDetails)));
+    });
+  }
+
   private DecentralisedCaseDetails applyProjection(DecentralisedCaseDetails raw) {
     var caseDetails = raw.getCaseDetails();
-    long reference = caseDetails.getReference();
     String caseTypeId = caseDetails.getCaseTypeId();
-    String state = caseDetails.getState();
 
-    CaseViewBinding binding = bindings.obtain().get(caseTypeId);
-    if (binding == null) {
-      throw new IllegalStateException(
-          "No CaseView registered for decentralised case type %s".formatted(caseTypeId));
-    }
-
-    Object blobCase = mapper.convertValue(caseDetails.getData(), binding.caseDataType());
-    Enum<?> typedState = Enum.valueOf((Class<? extends Enum>) binding.stateType(), state);
-
-    @SuppressWarnings("rawtypes")
-    CaseViewRequest request = new CaseViewRequest(reference, typedState);
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    Object projected = ((CaseView) binding.caseView()).getCase(request, blobCase);
+    Object projected = project(binding(caseTypeId), caseDetails);
     Map<String, JsonNode> projectedData = mapper.convertValue(projected, JSON_NODE_MAP);
     Map<String, JsonNode> serialised = definitionRegistry.find(caseTypeId)
         .filter(definition -> definition.getCaseField(SEARCH_CRITERIA).isPresent())
@@ -106,6 +115,25 @@ class CaseProjectionService {
 
     caseDetails.setData(serialised);
     return raw;
+  }
+
+  private CaseViewBinding binding(String caseTypeId) {
+    CaseViewBinding binding = bindings.obtain().get(caseTypeId);
+    if (binding == null) {
+      throw new IllegalStateException(
+          "No CaseView registered for decentralised case type %s".formatted(caseTypeId));
+    }
+    return binding;
+  }
+
+  /** The stored case converted to the view's types and passed through the view, before it is serialised. */
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  private Object project(CaseViewBinding binding, CaseDetails caseDetails) {
+    Object blobCase = mapper.convertValue(caseDetails.getData(), binding.caseDataType());
+    Enum<?> typedState = Enum.valueOf((Class<? extends Enum>) binding.stateType(), caseDetails.getState());
+
+    CaseViewRequest request = new CaseViewRequest(caseDetails.getReference(), typedState);
+    return ((CaseView) binding.caseView()).getCase(request, blobCase);
   }
 
   /**

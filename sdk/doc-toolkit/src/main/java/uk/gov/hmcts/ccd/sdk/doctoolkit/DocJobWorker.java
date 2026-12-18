@@ -62,9 +62,10 @@ public final class DocJobWorker implements AutoCloseable {
   private final DocJobHandler handler;
   private final TransactionTemplate transactions;
   private final Settings settings;
-  private final ExecutorService renders;
-  private final ScheduledExecutorService timers;
+  private final AtomicInteger renderThreads = new AtomicInteger();
   private final AtomicInteger inFlight = new AtomicInteger();
+  private volatile ExecutorService renders;
+  private volatile ScheduledExecutorService timers;
 
   /** Created by the auto-configuration. */
   public DocJobWorker(DocJobRepository repository, DocToolkit toolkit, DocJobHandler handler,
@@ -74,21 +75,32 @@ public final class DocJobWorker implements AutoCloseable {
     this.handler = Validate.requireNonNull(handler, "handler");
     this.transactions = Validate.requireNonNull(transactions, "transactions");
     this.settings = Validate.requireNonNull(settings, "settings");
-    AtomicInteger threads = new AtomicInteger();
-    this.renders = Executors.newFixedThreadPool(settings.maxConcurrentRenders(), task -> {
-      Thread thread = new Thread(task, "doc-job-render-" + threads.incrementAndGet());
+    this.renders = newRenders();
+    this.timers = newTimers();
+  }
+
+  private ExecutorService newRenders() {
+    return Executors.newFixedThreadPool(settings.maxConcurrentRenders(), task -> {
+      Thread thread = new Thread(task, "doc-job-render-" + renderThreads.incrementAndGet());
       thread.setDaemon(true);
       return thread;
     });
-    this.timers = Executors.newSingleThreadScheduledExecutor(task -> {
+  }
+
+  private static ScheduledExecutorService newTimers() {
+    return Executors.newSingleThreadScheduledExecutor(task -> {
       Thread thread = new Thread(task, "doc-job-poller");
       thread.setDaemon(true);
       return thread;
     });
   }
 
-  /** Starts polling. */
+  /** Starts polling, again if closed: Spring restarts a test context it paused. */
   public void start() {
+    if (timers.isShutdown()) {
+      renders = newRenders();
+      timers = newTimers();
+    }
     long delay = settings.pollDelay().toMillis();
     timers.scheduleWithFixedDelay(() -> {
       try {
@@ -214,7 +226,7 @@ public final class DocJobWorker implements AutoCloseable {
         } catch (Exception e) {
           throw new HandlerFailed(e);
         }
-        toolkit.attach(stored, job.caseReference());
+        toolkit.attach(stored);
       });
     } catch (NotHeld notHeld) {
       log.info("Doc job {} was superseded or lost its lease; its result is handed to nobody", job);
