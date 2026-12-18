@@ -114,7 +114,7 @@ public class CcdCaseEventNotificationListener implements SmartLifecycle {
 
   private boolean publish() {
     try {
-      return publisher.publishPendingWithoutCleanup();
+      return publisher.publishPendingCaseEvents();
     } catch (RuntimeException ex) {
       log.error("CCD Service Bus publish after notification failed", ex);
       return false;

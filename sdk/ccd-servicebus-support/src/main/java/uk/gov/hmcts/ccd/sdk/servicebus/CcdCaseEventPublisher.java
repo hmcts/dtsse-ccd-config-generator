@@ -39,21 +39,11 @@ public class CcdCaseEventPublisher {
     this.transactionTemplate.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
   }
 
-  /** Publishes pending messages, then removes published ones past the retention period. */
-  public void publishPendingCaseEvents() {
-    publish(true);
-  }
-
   /**
-   * Publishes pending messages without the retention clean-up. Returns false if the broker looks unavailable: a
-   * batch of sends failed in a row, or sends failed and none succeeded. A failing case does not count while other
-   * cases are published in the same run, but does when it is the only case pending.
+   * Publishes pending messages, then removes published ones past the retention period. Returns false if the broker
+   * looks unavailable: a batch of sends failed in a row, or sends failed and none succeeded.
    */
-  boolean publishPendingWithoutCleanup() {
-    return publish(false);
-  }
-
-  private boolean publish(boolean removeExpired) {
+  public boolean publishPendingCaseEvents() {
     String destination = properties.getDestination();
     if (destination == null || destination.isBlank()) {
       log.warn("No CCD Service Bus destination configured; skipping publish run");
@@ -85,7 +75,7 @@ public class CcdCaseEventPublisher {
           run.failedCases.size());
     }
 
-    if (removeExpired && properties.getPublishedRetentionDays() > 0) {
+    if (properties.getPublishedRetentionDays() > 0) {
       LocalDateTime cutoff = LocalDateTime.now().minusDays(properties.getPublishedRetentionDays());
       int removed = repository.deletePublishedBefore(properties.getMessageType(), cutoff);
       if (removed > 0) {
@@ -95,8 +85,8 @@ public class CcdCaseEventPublisher {
 
     if (totalPublished > 0) {
       log.info("Published {} CCD case event message(s) to {}", totalPublished, destination);
-    } else if (removeExpired) {
-      log.info("No CCD case event messages published in this run");
+    } else {
+      log.debug("No CCD case event messages published in this run");
     }
     return !run.brokerUnavailable() && (totalPublished > 0 || run.failedCases.isEmpty());
   }

@@ -127,9 +127,9 @@ class CcdCaseEventPublisherIntegrationTest {
     enqueue(CASE_B);
 
     // A message that always fails must not stop other cases being published on commit.
-    assertThat(publisher(new RecordingJmsTemplate(id -> id == poisoned), 3).publishPendingWithoutCleanup())
+    assertThat(publisher(new RecordingJmsTemplate(id -> id == poisoned), 3).publishPendingCaseEvents())
         .isTrue();
-    assertThat(publisher(new RecordingJmsTemplate(id -> true), 3).publishPendingWithoutCleanup()).isFalse();
+    assertThat(publisher(new RecordingJmsTemplate(id -> true), 3).publishPendingCaseEvents()).isFalse();
   }
 
   private static void awaitUntil(BooleanSupplier condition) throws InterruptedException {
