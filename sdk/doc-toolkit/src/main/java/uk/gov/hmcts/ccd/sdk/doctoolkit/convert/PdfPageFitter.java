@@ -43,11 +43,10 @@ final class PdfPageFitter {
    * source's content, so {@code source} must stay open until this returns.
    *
    * @param sourceFile the file {@code source} was read from
-   * @param name the source's name, for failures
    * @throws ConversionException with {@link Reason#INVALID_CONTENT} if a page's content or a
    *     form's fields cannot be read
    */
-  static int fit(PDDocument source, Path sourceFile, String name, PrintOptions options,
+  static int fit(PDDocument source, Path sourceFile, PrintOptions options,
       Path scratchDirectory, Path output) throws ConversionException, IOException {
     // Send-letter tells letters apart by their pages' outer content streams alone, which here
     // differ only in geometry: name the source and page each draws, or different evidence of the
@@ -65,15 +64,15 @@ final class PdfPageFitter {
       int number = 0;
       for (PDPage page : source.getPages()) {
         number++;
-        PrintAnnotations.checkPage(source, page, name, number);
-        PassThroughContent.checkPage(page, name, number);
+        PrintAnnotations.checkPage(source, page, number);
+        PassThroughContent.checkPage(page, number);
         try {
           out.addPage(fitted(out, page, layout, options,
               sourceDigest + " page " + number));
         } catch (IOException e) {
           // Reading the source, not local disk: the page's content is damaged.
           throw new ConversionException(Reason.INVALID_CONTENT,
-              name + ": page " + number + " could not be fitted: " + e, e);
+              "Page " + number + " could not be fitted: " + e, e);
         }
       }
       out.getDocumentInformation().setTitle(source.getDocumentInformation().getTitle());

@@ -62,7 +62,7 @@ final class PrintRenderer {
   }
 
   /** Renders each page of an open PDF; returns the page count. */
-  int renderPdf(PDDocument source, String name, String title, Path output)
+  int renderPdf(PDDocument source, String title, Path output)
       throws IOException, ConversionException {
     PrintAnnotations.prepare(source);
     try (PDDocument out = newDocument()) {
@@ -72,7 +72,7 @@ final class PrintRenderer {
       renderer.setSubsamplingAllowed(true);
       for (int i = 0; i < source.getNumberOfPages(); i++) {
         PDPage page = source.getPage(i);
-        PrintAnnotations.checkPage(source, page, name, i + 1);
+        PrintAnnotations.checkPage(source, page, i + 1);
         PDRectangle crop = page.getCropBox();
         boolean quarterTurned = page.getRotation() % 180 != 0;
         float width = quarterTurned ? crop.getHeight() : crop.getWidth();

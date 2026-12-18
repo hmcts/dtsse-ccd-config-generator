@@ -318,7 +318,7 @@ public final class PdfRequest {
       PdfRequest request = new PdfRequest(this);
       if (!request.root.hasContent()) {
         throw new IllegalArgumentException(
-            "PdfRequest '" + title + "' has no documents and no empty-section pages");
+            "The PdfRequest has no documents and no empty-section pages");
       }
       boolean anyUnchanged = request.allParts().stream().anyMatch(PdfPart::unchanged);
       if (anyUnchanged && (request.print == null || request.assembled())) {

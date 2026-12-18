@@ -159,8 +159,8 @@ public final class DocRequestJson {
           Base64.getEncoder().encodeToString(bytes.content()), bytes.mediaType(), null, null, null);
       case HtmlPage page ->
           new SourceJson("html", null, null, null, null, page.title(), page.body(), page.css());
-      case DocSource.LocalFile file -> throw new IllegalArgumentException(file.name() + " is a"
-          + " local file, which the instance running the job may not have. Queue its content"
+      case DocSource.LocalFile file -> throw new IllegalArgumentException("A DocSource.localFile(...)"
+          + " source is a local file, which the instance running the job may not have. Queue its content"
           + " with DocSource.bytes(...), or a CDAM id.");
     };
   }

@@ -47,9 +47,8 @@ final class BuiltInConverters {
     @Override
     public int renderForPrint(ConversionSource source, PrintRenderer renderer, String title,
         Path work, Path output) throws ConversionException, IOException {
-      try (PDDocument document = DocumentConverter.named(source,
-          () -> PdfChecks.openUsablePdf(source.file(), work))) {
-        return renderer.renderPdf(document, source.fileName(), title, output);
+      try (PDDocument document = PdfChecks.openUsablePdf(source.file(), work)) {
+        return renderer.renderPdf(document, title, output);
       }
     }
   }
@@ -66,7 +65,7 @@ final class BuiltInConverters {
     @Override
     public void convert(ConversionSource source, Path output)
         throws ConversionException {
-      DocumentConverter.named(source, () -> ImageToPdf.write(source.file(), output));
+      ImageToPdf.write(source.file(), output);
     }
 
     @Override
@@ -76,7 +75,7 @@ final class BuiltInConverters {
         return renderer.renderImage(source.file(), title, output);
       } catch (IOException e) {
         throw new ConversionException(Reason.INVALID_CONTENT,
-            source.fileName() + ": the image could not be decoded", e);
+            "The image could not be decoded", e);
       }
     }
   }
@@ -102,7 +101,7 @@ final class BuiltInConverters {
         converted = docmosis.convertToPdf(source.file(), source.fileName(), source.mediaType());
       } catch (DocmosisRenderException e) {
         throw new ConversionException(Reason.CONVERTER_FAILED,
-            "Docmosis could not convert " + source.fileName() + ": " + e.getMessage(),
+            "Docmosis could not convert the document: " + e.getMessage(),
             e.isTransientFailure(), e);
       }
       // Docmosis writes to its own directory; move the result so the conversion owns it.

@@ -95,7 +95,7 @@ public final class Renderer {
       return result;
     } catch (IOException e) {
       throw new DocToolkitException(Reason.IO_FAILURE,
-          "Local I/O failed while rendering " + request.fileName(), true, e);
+          "Local I/O failed while rendering a PDF", true, e);
     } finally {
       if (!handedOver) {
         JobDirectory.deleteRecursively(job);
@@ -131,8 +131,8 @@ public final class Renderer {
             request.missingDocuments())));
       } catch (DocumentFailure failure) {
         DocFailure reported = failure.reported(part, paths.get(part));
-        log.warn("{} could not be included: {} - {}", part.title(), reported.reason(),
-            reported.detail());
+        // The title stays out of the log: services choose it, and it can name the parties.
+        log.warn("A document could not be included: {} - {}", reported.reason(), reported.detail());
         failed.put(part, reported);
         failures.add(reported);
         contents.put(part, new MissingDocumentPage(reported.reason().message()));
@@ -161,7 +161,7 @@ public final class Renderer {
         AssemblyMapping.watermark(request.watermark(), job), "output.pdf");
     if (mapped.request().items().isEmpty()) {
       throw new DocToolkitException(Reason.INVALID_REQUEST,
-          request.fileName() + " has no documents and no placeholder pages", false, null);
+          "The request has no documents and no placeholder pages", false, null);
     }
     AssemblyResult assembled = assemble(mapped.request(), job, request.fileName());
     // The assembler places items in the order they were mapped.
@@ -234,7 +234,7 @@ public final class Renderer {
       return assembler.assemble(request, job.resolve("assembly"));
     } catch (IOException | RuntimeException e) {
       throw new DocToolkitException(Reason.ASSEMBLY_FAILED,
-          fileName + " could not be assembled: " + e.getMessage(), false, e);
+          "The PDF could not be assembled: " + e.getMessage(), false, e);
     }
   }
 
@@ -249,7 +249,7 @@ public final class Renderer {
     } catch (DocToolkitException e) {
       if (missing == MissingDocuments.PLACEHOLDER && e.reason() == Reason.NOT_CONFIGURED
           && e.getCause() instanceof ConversionException) {
-        log.warn("{} cannot be converted: {}", source.name(), e.getMessage());
+        log.warn("A document cannot be converted: {}", e.getMessage());
         throw new DocumentFailure(DocFailure.Reason.UNSUPPORTED_FORMAT, e.getMessage(), e);
       }
       throw e;
@@ -288,8 +288,8 @@ public final class Renderer {
       }
       case DocSource.Cdam document -> {
         if (cdam == null) {
-          throw new DocToolkitException(Reason.NOT_CONFIGURED, document.name() + " is a CDAM"
-              + " document. Configure the CDAM client and service token, and supply a"
+          throw new DocToolkitException(Reason.NOT_CONFIGURED, "A CDAM document was"
+              + " requested. Configure the CDAM client and service token, and supply a"
               + " CdamSystemUserTokenProvider bean or configure ccd.doc-toolkit.system-user.",
               false, null);
         }

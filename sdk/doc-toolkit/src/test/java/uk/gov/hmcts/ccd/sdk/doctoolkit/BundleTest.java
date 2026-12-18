@@ -184,7 +184,7 @@ class BundleTest {
 
     assertThatThrownBy(request::build)
         .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("Empty");
+        .hasMessageContaining("no documents").hasMessageNotContaining("Empty");
   }
 
   @Test

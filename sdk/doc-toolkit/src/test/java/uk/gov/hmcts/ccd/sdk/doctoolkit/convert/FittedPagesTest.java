@@ -221,8 +221,8 @@ class FittedPagesTest {
 
     ConversionException failure = catchThrowableOfType(ConversionException.class,
         () -> (route == Route.FIT ? fit(pdf) : convert(pdf)).close());
-    assertThat(failure).hasMessageContaining("evidence.pdf").hasMessageContaining("page 2")
-        .hasMessageContaining("Widget");
+    assertThat(failure).hasMessageContaining("Page 2").hasMessageContaining("Widget")
+        .hasMessageNotContaining("evidence.pdf");
     assertThat(failure.reason()).isEqualTo(ConversionException.Reason.INVALID_CONTENT);
   }
 
@@ -345,8 +345,8 @@ class FittedPagesTest {
     }
     ConversionException failure = catchThrowableOfType(ConversionException.class,
         () -> fit(pdf).close());
-    assertThat(failure).hasMessageContaining("evidence.pdf").hasMessageContaining("page 1")
-        .hasMessageContaining("Square");
+    assertThat(failure).hasMessageContaining("Page 1").hasMessageContaining("Square")
+        .hasMessageNotContaining("evidence.pdf");
     assertThat(failure.reason()).isEqualTo(ConversionException.Reason.INVALID_CONTENT);
   }
 
@@ -365,8 +365,8 @@ class FittedPagesTest {
 
     ConversionException failure = catchThrowableOfType(ConversionException.class,
         () -> fit(pdf).close());
-    assertThat(failure).as(detail).hasMessageContaining("evidence.pdf")
-        .hasMessageContaining("page 1").hasMessageContaining(baseFont);
+    assertThat(failure).as(detail).hasMessageContaining("Page 1").hasMessageContaining(baseFont)
+        .hasMessageNotContaining("evidence.pdf");
     assertThat(failure.reason()).isEqualTo(ConversionException.Reason.INVALID_CONTENT);
   }
 
@@ -467,8 +467,8 @@ class FittedPagesTest {
 
     ConversionException failure = catchThrowableOfType(ConversionException.class,
         () -> fit(pdf).close());
-    assertThat(failure).hasMessageContaining("evidence.pdf").hasMessageContaining("page 1")
-        .hasMessageContaining("JPEG 2000").hasMessageContaining("no colour space");
+    assertThat(failure).hasMessageContaining("Page 1").hasMessageContaining("JPEG 2000")
+        .hasMessageContaining("no colour space").hasMessageNotContaining("evidence.pdf");
     assertThat(failure.reason()).isEqualTo(ConversionException.Reason.INVALID_CONTENT);
   }
 
