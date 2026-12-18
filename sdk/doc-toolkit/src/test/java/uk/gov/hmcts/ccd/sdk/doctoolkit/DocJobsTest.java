@@ -377,6 +377,20 @@ class DocJobsTest {
   }
 
   @Test
+  void aWorkerStartedAgainAfterBeingClosedRunsJobs() {
+    worker.close();
+    worker = new DocJobWorker(repository, toolkit, handler, tx,
+        QUICK.withPollDelay(Duration.ofMillis(20)));
+    worker.start();
+    worker.close();
+
+    worker.start();
+    submit(bundleOf("one-page.pdf"));
+
+    await().atMost(Duration.ofSeconds(60)).until(() -> handled().size() == 1);
+  }
+
+  @Test
   void aFailingHandlerIsRolledBackAndTheJobRenderedAgain() {
     handler.failuresBeforeSuccess.set(1);
 

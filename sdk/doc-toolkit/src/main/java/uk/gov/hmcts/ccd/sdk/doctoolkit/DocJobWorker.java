@@ -62,9 +62,10 @@ public final class DocJobWorker implements AutoCloseable {
   private final DocJobHandler handler;
   private final TransactionTemplate transactions;
   private final Settings settings;
-  private final ExecutorService renders;
-  private final ScheduledExecutorService timers;
+  private final AtomicInteger renderThreads = new AtomicInteger();
   private final AtomicInteger inFlight = new AtomicInteger();
+  private volatile ExecutorService renders;
+  private ScheduledExecutorService timers;
 
   /** Created by the auto-configuration. */
   public DocJobWorker(DocJobRepository repository, DocToolkit toolkit, DocJobHandler handler,
@@ -74,21 +75,33 @@ public final class DocJobWorker implements AutoCloseable {
     this.handler = Validate.requireNonNull(handler, "handler");
     this.transactions = Validate.requireNonNull(transactions, "transactions");
     this.settings = Validate.requireNonNull(settings, "settings");
-    AtomicInteger threads = new AtomicInteger();
-    this.renders = Executors.newFixedThreadPool(settings.maxConcurrentRenders(), task -> {
-      Thread thread = new Thread(task, "doc-job-render-" + threads.incrementAndGet());
-      thread.setDaemon(true);
-      return thread;
-    });
-    this.timers = Executors.newSingleThreadScheduledExecutor(task -> {
-      Thread thread = new Thread(task, "doc-job-poller");
+    this.renders = newRenders();
+  }
+
+  private ExecutorService newRenders() {
+    return Executors.newFixedThreadPool(settings.maxConcurrentRenders(), task -> {
+      Thread thread = new Thread(task, "doc-job-render-" + renderThreads.incrementAndGet());
       thread.setDaemon(true);
       return thread;
     });
   }
 
-  /** Starts polling. */
-  public void start() {
+  /**
+   * Starts polling. A closed worker can be started again, as Spring does to a test context it
+   * paused.
+   */
+  public synchronized void start() {
+    if (timers != null && !timers.isShutdown()) {
+      return;
+    }
+    if (renders.isShutdown()) {
+      renders = newRenders();
+    }
+    timers = Executors.newSingleThreadScheduledExecutor(task -> {
+      Thread thread = new Thread(task, "doc-job-poller");
+      thread.setDaemon(true);
+      return thread;
+    });
     long delay = settings.pollDelay().toMillis();
     timers.scheduleWithFixedDelay(() -> {
       try {
@@ -101,8 +114,10 @@ public final class DocJobWorker implements AutoCloseable {
 
   /** Stops polling and lets running jobs finish; an unfinished job is retried by another worker. */
   @Override
-  public void close() {
-    timers.shutdownNow();
+  public synchronized void close() {
+    if (timers != null) {
+      timers.shutdownNow();
+    }
     renders.shutdown();
   }
 
