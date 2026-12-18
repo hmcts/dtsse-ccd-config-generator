@@ -391,6 +391,51 @@ class DocJobsTest {
   }
 
   @Test
+  void eachDocumentGoesToTheHandlerWithItsKeyPrefix() {
+    List<String> orders = new CopyOnWriteArrayList<>();
+    List<String> bundles = new CopyOnWriteArrayList<>();
+    worker = new DocJobWorker(repository, toolkit, new DocJobHandlers(List.of(
+        prefixed("order-", orders), prefixed("bundle-", bundles))), tx, QUICK);
+
+    tx.executeWithoutResult(status -> {
+      jobs.submit(CASE, "order-1", bundleOf("one-page.pdf"));
+      jobs.submit(CASE, "bundle-1", bundleOf("one-page.pdf"));
+      jobs.submit(CASE, "letter-1", bundleOf("one-page.pdf"));
+    });
+    runUntil(() -> jdbc.queryForObject("select count(*) from bundling.doc_job", Map.of(),
+        Integer.class) == 0);
+
+    assertThat(orders).containsExactly("order-1");
+    assertThat(bundles).containsExactly("bundle-1");
+    assertThat(logged.list).extracting(ILoggingEvent::getFormattedMessage)
+        .anyMatch(message -> message.contains("letter-1") && message.contains("HANDLER_FAILED"));
+  }
+
+  @Test
+  void handlersWhoseKeyPrefixesOverlapAreRejected() {
+    assertThatThrownBy(() -> new DocJobHandlers(List.of(
+        prefixed("order-", List.of()), prefixed("order-draft-", List.of()))))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("order-draft-");
+    assertThatThrownBy(() -> new DocJobHandlers(List.of(handler, prefixed("order-", List.of()))))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  private static DocJobHandler prefixed(String prefix, List<String> completed) {
+    return new DocJobHandler() {
+      @Override
+      public void completed(DocJob job, UploadedDoc uploaded) {
+        completed.add(job.key());
+      }
+
+      @Override
+      public String keyPrefix() {
+        return prefix;
+      }
+    };
+  }
+
+  @Test
   void aFailingHandlerIsRolledBackAndTheJobRenderedAgain() {
     handler.failuresBeforeSuccess.set(1);
 
