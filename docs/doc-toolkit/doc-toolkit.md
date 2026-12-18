@@ -301,6 +301,23 @@ Behaviour:
 - A change to the toolkit's rendering bumps `DocRequestJson.RENDERING_VERSION`, which changes
   every request, so each document re-renders on its next submit.
 
+## Storing a document from a task of your own
+
+A document made once and recorded with a system event, such as a notice sent to the parties, does
+not need the job queue. Render and store it with no transaction open, then attach it in the
+transaction that records it:
+
+```java
+DocToolkit.Stored stored = docToolkit.renderAndStore(request, caseReference);
+systemEvents.execute(caseReference, idempotencyKey, context -> {
+  docToolkit.attach(stored, caseReference);
+  notices.save(caseReference, stored.uploaded().document());
+  return SystemEventResult.withoutStateTransition("noticeIssued", "Notice issued");
+});
+```
+
+A stored document that is never attached is deleted by CDAM's time to live.
+
 ## Storage
 
 Two tables, created by the SDK's library migrations (location `bundling-db`) after the runtime's
