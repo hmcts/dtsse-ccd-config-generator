@@ -19,6 +19,7 @@ dependencies {
     compileOnly project(':decentralised-runtime')
 
     implementation 'com.fasterxml.jackson.core:jackson-databind'
+    implementation 'org.postgresql:postgresql'
     implementation 'org.springframework.boot:spring-boot-jackson2'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'

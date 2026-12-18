@@ -39,11 +39,35 @@ public class CcdCaseEventPublisher {
     this.transactionTemplate.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
   }
 
+  /** Publishes pending messages, then removes published ones past the retention period. */
   public void publishPendingCaseEvents() {
+    int published = publishPending();
+    if (published < 0) {
+      return;
+    }
+
+    if (properties.getPublishedRetentionDays() > 0) {
+      LocalDateTime cutoff = LocalDateTime.now().minusDays(properties.getPublishedRetentionDays());
+      int removed = repository.deletePublishedBefore(properties.getMessageType(), cutoff);
+      if (removed > 0) {
+        log.info("Removed {} published message_queue_candidates record(s) older than {}", removed, cutoff);
+      }
+    }
+
+    if (published == 0) {
+      log.info("No CCD case event messages published in this run");
+    }
+  }
+
+  /**
+   * Publishes pending messages without the retention clean-up, and returns how many were published, or -1 if no
+   * destination is configured.
+   */
+  int publishPending() {
     String destination = properties.getDestination();
     if (destination == null || destination.isBlank()) {
       log.warn("No CCD Service Bus destination configured; skipping publish run");
-      return;
+      return -1;
     }
 
     int totalPublished = 0;
@@ -70,20 +94,10 @@ public class CcdCaseEventPublisher {
       log.error("Failed to publish message_queue_candidates for {} case(s); they will be retried in a later run",
           run.failedCases.size());
     }
-
-    if (properties.getPublishedRetentionDays() > 0) {
-      LocalDateTime cutoff = LocalDateTime.now().minusDays(properties.getPublishedRetentionDays());
-      int removed = repository.deletePublishedBefore(properties.getMessageType(), cutoff);
-      if (removed > 0) {
-        log.info("Removed {} published message_queue_candidates record(s) older than {}", removed, cutoff);
-      }
-    }
-
     if (totalPublished > 0) {
       log.info("Published {} CCD case event message(s) to {}", totalPublished, destination);
-    } else {
-      log.info("No CCD case event messages published in this run");
     }
+    return totalPublished;
   }
 
   private BatchResult publishBatch(PublishRun run) {

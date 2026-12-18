@@ -20,6 +20,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -61,9 +62,47 @@ class CcdCaseEventPublisherIntegrationTest {
   @Autowired
   private PlatformTransactionManager transactionManager;
 
+  @Autowired
+  private DataSource dataSource;
+
   @BeforeEach
   void setUp() {
     jdbc.update("delete from ccd.case_data");
+  }
+
+  @Test
+  void publishesAMessageAsSoonAsItIsCommittedWhenListening() throws Exception {
+    seedCases(CASE_A);
+    var broker = new RecordingJmsTemplate(any -> false);
+    var listener = new CcdCaseEventNotificationListener(dataSource, publisher(broker, 3), properties(3));
+    listener.start();
+    try {
+      awaitListening();
+      long id = enqueue(CASE_A);
+
+      long deadline = System.currentTimeMillis() + 5_000;
+      while (broker.sentIds().isEmpty() && System.currentTimeMillis() < deadline) {
+        Thread.sleep(20);
+      }
+      assertThat(broker.sentIds()).containsExactly(id);
+      assertThat(publishedIds()).containsExactly(id);
+    } finally {
+      listener.stop();
+    }
+  }
+
+  private void awaitListening() throws InterruptedException {
+    long deadline = System.currentTimeMillis() + 5_000;
+    while (System.currentTimeMillis() < deadline) {
+      Integer listeners = jdbc.queryForObject(
+          "select count(*) from pg_stat_activity where query = 'LISTEN " + CcdCaseEventNotificationListener.CHANNEL
+              + "'", Integer.class);
+      if (listeners != null && listeners > 0) {
+        return;
+      }
+      Thread.sleep(20);
+    }
+    throw new AssertionError("Listener did not start listening");
   }
 
   @Test
