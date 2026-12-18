@@ -96,9 +96,8 @@ class CaseProjectionService {
                 caseDetails.getCaseTypeId(), binding.caseDataType().getName(), binding.stateType().getName(),
                 caseType.getName(), stateType.getName()));
       }
-      Projection projection = project(binding, caseDetails);
-      return new StoredCase<>(caseDetails.getReference(), caseDetails.getCaseTypeId(),
-          stateType.cast(projection.state()), raw.getRevision(), caseType.cast(projection.data()));
+      return new StoredCase<>(Enum.valueOf(stateType, caseDetails.getState()), raw.getRevision(),
+          caseType.cast(project(binding, caseDetails)));
     });
   }
 
@@ -106,7 +105,7 @@ class CaseProjectionService {
     var caseDetails = raw.getCaseDetails();
     String caseTypeId = caseDetails.getCaseTypeId();
 
-    Object projected = project(binding(caseTypeId), caseDetails).data();
+    Object projected = project(binding(caseTypeId), caseDetails);
     Map<String, JsonNode> projectedData = mapper.convertValue(projected, JSON_NODE_MAP);
     Map<String, JsonNode> serialised = definitionRegistry.find(caseTypeId)
         .filter(definition -> definition.getCaseField(SEARCH_CRITERIA).isPresent())
@@ -129,16 +128,13 @@ class CaseProjectionService {
 
   /** The stored case converted to the view's types and passed through the view, before it is serialised. */
   @SuppressWarnings({"rawtypes", "unchecked"})
-  private Projection project(CaseViewBinding binding, CaseDetails caseDetails) {
+  private Object project(CaseViewBinding binding, CaseDetails caseDetails) {
     Object blobCase = mapper.convertValue(caseDetails.getData(), binding.caseDataType());
     Enum<?> typedState = Enum.valueOf((Class<? extends Enum>) binding.stateType(), caseDetails.getState());
 
     CaseViewRequest request = new CaseViewRequest(caseDetails.getReference(), typedState);
-    Object projected = ((CaseView) binding.caseView()).getCase(request, blobCase);
-    return new Projection(typedState, projected);
+    return ((CaseView) binding.caseView()).getCase(request, blobCase);
   }
-
-  private record Projection(Enum<?> state, Object data) {}
 
   /**
    * Data store's processor gives each SearchCriteria item a new random id, and a case is projected afresh on every
