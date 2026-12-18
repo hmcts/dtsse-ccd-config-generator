@@ -29,7 +29,7 @@ class ReadOnlyEventTest {
 }
 ```
 
-Omit `repositories` and `entities` when the selected view does not use JPA. The focused context resolves the selected configs with `CCDDefinitionGenerator.loadConfigs()`, so case type grouping and validation use the production path. It includes the SDK's case data mapper, JSON callback bridge, MVC, the SDK's persistence and callback endpoints, JPA and database migrations. It does not scan the rest of the application. Callback URL validation for unrelated JSON events is skipped; a JSON callback that the test submits still needs its route or external URL to work.
+Omit `repositories` and `entities` when the selected view does not use JPA. The focused context resolves the selected configs with `CCDDefinitionGenerator.loadConfigs()`, so case type grouping and validation use the production path. It includes the SDK's case data mapper, JSON callback bridge, MVC, the SDK's persistence and callback endpoints, `CaseRepository`, JPA and database migrations, so a selected component that reads cases through `CaseRepository` works as it does in the application. It does not scan the rest of the application. Callback URL validation for unrelated JSON events is skipped; a JSON callback that the test submits still needs its route or external URL to work.
 
 The SDK's [focused integration test](../sdk/ccd-sdk-test-support/src/test/java/uk/gov/hmcts/ccd/sdk/testing/CcdSdkTestIntegrationTest.java) is an executable example. Its event returns a default submit response, while its view adds a projection:
 

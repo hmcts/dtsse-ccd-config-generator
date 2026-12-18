@@ -16,6 +16,7 @@ import uk.gov.hmcts.ccd.sdk.runtime.CcdCallbackExecutor;
     AuditEventService.class,
     CaseDataRepository.class,
     CaseProjectionService.class,
+    CaseRepositoryConfiguration.class,
     DefinitionRegistry.class,
     CcdCallbackExecutor.class,
     IdamExternalUserResolver.class,

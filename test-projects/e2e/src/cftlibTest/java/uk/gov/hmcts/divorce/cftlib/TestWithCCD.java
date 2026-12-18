@@ -149,6 +149,8 @@ import uk.gov.hmcts.ccd.sdk.RetainAndDisposePolicy;
 import uk.gov.hmcts.ccd.sdk.SystemEventExecutionResult;
 import uk.gov.hmcts.ccd.sdk.CaseEventHistory;
 import uk.gov.hmcts.ccd.sdk.CaseHistoryEvent;
+import uk.gov.hmcts.ccd.sdk.CaseRepository;
+import uk.gov.hmcts.ccd.sdk.StoredCase;
 import uk.gov.hmcts.ccd.sdk.SystemEventExecutor;
 import uk.gov.hmcts.ccd.sdk.SystemEventResult;
 import uk.gov.hmcts.ccd.sdk.retention.RetainAndDisposeProperties;
@@ -206,6 +208,12 @@ public class TestWithCCD extends CftlibTest {
 
     @Autowired
     private CaseEventHistory caseEventHistory;
+
+    @Autowired
+    private CaseRepository<CaseData, State> cases;
+
+    @Autowired
+    private CaseRepository<SimpleCaseData, SimpleCaseState> simpleCases;
 
     @Autowired
     private ExternalGreetingEvent greetingEvent;
@@ -586,6 +594,20 @@ public class TestWithCCD extends CftlibTest {
         assertThat(caseData.getNotes().size(), equalTo(2));
         // Notes are ordered by creation desc
         assertThat(caseData.getNotes().get(0).getValue().getNote(), equalTo("Test note 1"));
+
+        // Services can load the case as its view presents it, without calling CCD
+        StoredCase<CaseData, State> stored = cases.find(caseRef).orElseThrow();
+        assertThat(stored.reference(), equalTo(caseRef));
+        assertThat(stored.caseTypeId(), equalTo(result.get("case_type")));
+        assertThat(stored.state().name(), equalTo(result.get("state")));
+        assertThat(stored.revision(), equalTo(db.queryForObject(
+            "select case_revision from ccd.case_data where reference = :reference",
+            Map.of("reference", caseRef), Long.class)));
+        // Notes are added by the view, not stored with the case
+        assertThat(stored.data().getNotes().stream().map(note -> note.getValue().getNote()).toList(),
+            equalTo(caseData.getNotes().stream().map(note -> note.getValue().getNote()).toList()));
+        assertThat(stored.data().getHyphenatedCaseRef(), equalTo(CaseData.formatCaseRef(caseRef)));
+        assertThat(cases.find(1_000_000_000_000_000L).isEmpty(), is(true));
     }
 
     @Order(3)
@@ -3662,6 +3684,16 @@ public class TestWithCCD extends CftlibTest {
         // The hook saw the state the handler's response set and its outcome is what CCD stored.
         assertThat(storedData.getPostEventHookOutcome(), equalTo(SimpleCaseConfiguration.postEventHookOutcome(
             SimpleCaseConfiguration.CREATE_EVENT, SimpleCaseState.CREATED)));
+
+        // A second case type, with its own case class, is loaded through its own view
+        var simpleCase = simpleCases.find(simpleCaseRef).orElseThrow();
+        assertThat(simpleCase.caseTypeId(), equalTo(SimpleCaseConfiguration.CASE_TYPE));
+        assertThat(simpleCase.state(), equalTo(SimpleCaseState.CREATED));
+        assertThat(simpleCase.data().getDescription(), equalTo("Initial simple case description"));
+        assertThat(simpleCase.data().getHyphenatedCaseRef(),
+            equalTo(String.format("%016d", simpleCaseRef).replaceAll("(\\d{4})(?=\\d)", "$1-")));
+        // The case's types are checked against the ones the caller declared
+        assertThrows(IllegalStateException.class, () -> cases.find(simpleCaseRef));
     }
 
     @SneakyThrows
