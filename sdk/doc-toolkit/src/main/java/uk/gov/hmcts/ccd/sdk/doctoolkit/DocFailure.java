@@ -45,6 +45,11 @@ public record DocFailure(Optional<String> id, String title, List<String> section
     NOT_FOUND("The document could not be found. It may have been deleted."),
     /** The system user may not read it. */
     ACCESS_DENIED("The service was not given permission to open the document."),
+    /**
+     * The document store rejected the service's own credentials (for example a CDAM 401 after a
+     * fresh system-user token was tried). Worth trying again; never a placeholder.
+     */
+    CREDENTIALS_REJECTED("The service could not authenticate to open the document."),
     /** It could not be fetched or converted for a reason that may pass, such as an outage. */
     UNAVAILABLE("The document could not be retrieved because of a temporary technical problem."),
     /** Its type cannot be converted. */
@@ -69,7 +74,15 @@ public record DocFailure(Optional<String> id, String title, List<String> section
 
     /** Whether trying again later may succeed. */
     public boolean isTransient() {
-      return this == UNAVAILABLE;
+      return this == UNAVAILABLE || this == CREDENTIALS_REJECTED;
+    }
+
+    /**
+     * Whether this reason must fail the render under {@link MissingDocuments#PLACEHOLDER}: auth
+     * faults are for the service to fix, not to publish as a missing-document page.
+     */
+    public boolean forbidsPlaceholder() {
+      return this == ACCESS_DENIED || this == CREDENTIALS_REJECTED;
     }
   }
 }
