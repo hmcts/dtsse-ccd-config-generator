@@ -40,6 +40,7 @@ import uk.gov.hmcts.ccd.sdk.api.SearchCases.SearchCasesBuilder;
 import uk.gov.hmcts.ccd.sdk.api.SearchCriteria.SearchCriteriaBuilder;
 import uk.gov.hmcts.ccd.sdk.api.SearchParty.SearchPartyBuilder;
 import uk.gov.hmcts.ccd.sdk.api.Tab.TabBuilder;
+import uk.gov.hmcts.ccd.sdk.api.TabField;
 import uk.gov.hmcts.ccd.sdk.api.TypedPropertyGetter;
 import uk.gov.hmcts.ccd.sdk.api.callback.PostEventHook;
 import uk.gov.hmcts.ccd.sdk.api.callback.Start;
@@ -152,6 +153,7 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
               TaskListTab.MAX_FIELD_ID_LENGTH));
         }
       });
+      addConditionsTab(event);
       Optional.ofNullable(shownConditionsOfCreatedTabs.get(tab.getTabID())).ifPresent(conditions -> {
         conditions.add(TaskListTab.shownCondition(taskList));
         event.getGrants().keySet().stream().filter(role -> !event.getHistoryOnlyRoles().contains(role.getRole()))
@@ -171,6 +173,34 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
     shownConditionsOfCreatedTabs.forEach((tabId, conditions) -> config.tabs.stream()
         .filter(tab -> tab.getTabID().equals(tabId))
         .forEach(tab -> tab.setShowCondition(String.join(" OR ", conditions))));
+  }
+
+  /**
+   * Adds the never-shown tab that gives Manage Case the values that the event's show conditions read from other
+   * pages, readable only by the roles that can use the event, as these are answers other users need not see. A field
+   * the service already has on a tab is left out, as the case view holds its value already.
+   */
+  private void addConditionsTab(Event<T, R, S> event) {
+    var taskList = event.getTaskList();
+    Set<String> onTabs = config.tabs.stream().flatMap(tab -> tab.getFields().stream()).map(TabField::getId)
+        .collect(Collectors.toSet());
+    var fields = TaskListTab.conditionFields(taskList).stream().filter(field -> !onTabs.contains(field.getId()))
+        .toList();
+    if (fields.isEmpty()) {
+      return;
+    }
+    String tabId = TaskListTab.conditionsTabId(taskList);
+    if (config.tabs.stream().anyMatch(candidate -> candidate.getTabID().equals(tabId))) {
+      throw new IllegalStateException(("Event '%s' task list generates the tab '%s', but the service declares a tab"
+          + " with that ID").formatted(event.getId(), tabId));
+    }
+    var tab = TabBuilder.<T, R>builder(config.caseClass, propertyUtils)
+        .tabID(tabId).labelText("Task list conditions").build();
+    tab.setShowCondition(TaskListTab.NEVER_SHOW);
+    tab.getFields().addAll(fields);
+    event.getGrants().keySet().stream().filter(role -> !event.getHistoryOnlyRoles().contains(role.getRole()))
+        .forEach(tab.getReadRoles()::add);
+    config.tabs.add(tab);
   }
 
   /**

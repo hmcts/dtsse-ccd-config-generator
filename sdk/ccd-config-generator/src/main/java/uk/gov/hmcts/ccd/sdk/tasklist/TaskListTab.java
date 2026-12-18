@@ -128,6 +128,22 @@ public final class TaskListTab {
   }
 
   /**
+   * The ID of the hidden tab that holds the event's fields whose values show conditions on other pages read.
+   */
+  public static String conditionsTabId(TaskList<?> taskList) {
+    return camelCase(taskList.getEventId()) + "TaskListConditions";
+  }
+
+  /**
+   * The event's fields whose values show conditions on other pages read, hidden. Manage Case reads a field's
+   * condition against the case as viewed and the pages visited in the session, so it has these values only from a
+   * tab when the user enters the event at a later page from the task list.
+   */
+  public static List<TabField> conditionFields(TaskList<?> taskList) {
+    return taskList.getEventPages().otherPageConditionKeys().stream().map(TaskListTab::hidden).toList();
+  }
+
+  /**
    * The case fields the task list needs the definition to declare, with the type of each.
    */
   public static <T> Map<String, String> fieldTypes(TaskList<T> taskList) {

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.databind.node.TextNode;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -468,10 +469,36 @@ public final class TaskListSession {
    * case as a submission merges it, so the tab and the submit check agree.
    */
   public Map<String, String> viewValues(JsonNode projectedCase) {
-    JsonNode answers = loadDraft().map(this::readTree)
+    return TaskListTab.values(taskList, sectionStatuses(viewAnswers(projectedCase)));
+  }
+
+  /**
+   * As {@link #viewValues}, with the values of the keys that show conditions on other pages read, which the tab
+   * holds hidden. They come from the same answers, with the routing the service derives, so Manage Case shows the
+   * fields of a page entered from the task list as the statuses count them. A key with no value is left out.
+   */
+  public Map<String, JsonNode> viewFields(JsonNode projectedCase) {
+    JsonNode answers = viewAnswers(projectedCase);
+    Map<String, JsonNode> fields = new HashMap<>();
+    Set<String> conditionKeys = pages.otherPageConditionKeys();
+    if (!conditionKeys.isEmpty()) {
+      JsonNode derived = snapshot(withDerivedRouting(answers));
+      conditionKeys.forEach(key -> {
+        JsonNode value = derived.get(key);
+        if (value != null && !value.isNull()) {
+          fields.put(key, value);
+        }
+      });
+    }
+    TaskListTab.values(taskList, sectionStatuses(answers))
+        .forEach((field, value) -> fields.put(field, TextNode.valueOf(value)));
+    return fields;
+  }
+
+  private JsonNode viewAnswers(JsonNode projectedCase) {
+    return loadDraft().map(this::readTree)
         .map(draft -> (JsonNode) mergeDraft(draft, (ObjectNode) projectedCase.deepCopy(), null, true))
         .orElse(projectedCase);
-    return TaskListTab.values(taskList, sectionStatuses(answers));
   }
 
   /**

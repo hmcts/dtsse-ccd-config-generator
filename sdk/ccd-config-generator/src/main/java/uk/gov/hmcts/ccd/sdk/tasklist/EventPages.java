@@ -39,6 +39,7 @@ public final class EventPages {
   private final Set<String> answerKeys;
   private final Set<String> fieldKeys;
   private final Map<String, String> pageLabels;
+  private final Set<String> otherPageConditionKeys;
 
   /**
    * A question the user answers on a page.
@@ -99,6 +100,14 @@ public final class EventPages {
   public EventPages(Map<String, Set<String>> ownedKeys, Map<String, String> showConditions,
                     Map<String, List<AnswerField>> members, Map<String, List<AnswerField>> pageFields,
                     Set<String> answerKeys, Set<String> fieldKeys, Map<String, String> pageLabels) {
+    this(ownedKeys, showConditions, members, pageFields, answerKeys, fieldKeys, pageLabels, Set.of());
+  }
+
+  private EventPages(Map<String, Set<String>> ownedKeys, Map<String, String> showConditions,
+                     Map<String, List<AnswerField>> members, Map<String, List<AnswerField>> pageFields,
+                     Set<String> answerKeys, Set<String> fieldKeys, Map<String, String> pageLabels,
+                     Set<String> otherPageConditionKeys) {
+    this.otherPageConditionKeys = otherPageConditionKeys;
     this.pageLabels = pageLabels;
     this.ownedKeys = ownedKeys;
     this.showConditions = showConditions;
@@ -145,7 +154,71 @@ public final class EventPages {
         question -> owned.computeIfAbsent(page, id -> new HashSet<>()).add(question.id())));
     return new EventPages(owned, conditions, membersByRoot, answerFields, editableKeys, pagesByKey.keySet(),
         fieldCollection == null || fieldCollection.getPageLabels() == null ? Map.of()
-            : Map.copyOf(fieldCollection.getPageLabels()));
+            : Map.copyOf(fieldCollection.getPageLabels()),
+        conditionKeysFromOtherPages(fieldCollection, pagesByKey));
+  }
+
+  /**
+   * The keys of the event that a field's or a complex member's show condition reads but that are on none of the
+   * pages the field is on. Manage Case reads such a condition against the case as viewed and the fields of the
+   * pages visited in the session, so a user who enters at a later page has none of these values unless the case
+   * view holds them.
+   */
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  private static Set<String> conditionKeysFromOtherPages(FieldCollection fieldCollection,
+                                                        Map<String, Set<String>> pagesByKey) {
+    Set<String> keys = new TreeSet<>();
+    if (fieldCollection == null || fieldCollection.getFields() == null) {
+      return keys;
+    }
+    for (Field.FieldBuilder builder : fieldCollection.getFields()) {
+      Field field = builder.build();
+      if (field.getPage() != null && field.getId() != null) {
+        addOtherPageKeys(field.getShowCondition(), Set.of(field.getPage()), pagesByKey, keys);
+      }
+    }
+    if (fieldCollection.getComplexFields() != null) {
+      for (FieldCollection.FieldCollectionBuilder complex : fieldCollection.getComplexFields()) {
+        FieldCollection built = complex.build();
+        addMemberConditionKeys(built, pagesByKey.getOrDefault(built.getRootFieldname(), Set.of()), pagesByKey, keys);
+      }
+    }
+    return keys;
+  }
+
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  private static void addMemberConditionKeys(FieldCollection complex, Set<String> pages,
+                                             Map<String, Set<String>> pagesByKey, Set<String> keys) {
+    if (pages.isEmpty()) {
+      return;
+    }
+    if (complex.getFields() != null) {
+      for (Field.FieldBuilder builder : complex.getFields()) {
+        addOtherPageKeys(builder.build().getShowCondition(), pages, pagesByKey, keys);
+      }
+    }
+    if (complex.getComplexFields() != null) {
+      for (FieldCollection.FieldCollectionBuilder nested : complex.getComplexFields()) {
+        addMemberConditionKeys(nested.build(), pages, pagesByKey, keys);
+      }
+    }
+  }
+
+  private static void addOtherPageKeys(String condition, Set<String> pages, Map<String, Set<String>> pagesByKey,
+                                       Set<String> keys) {
+    if (condition == null || condition.isBlank()) {
+      return;
+    }
+    Set<String> references;
+    try {
+      references = ShowConditionEvaluator.fieldReferences(condition);
+    } catch (IllegalArgumentException e) {
+      return;
+    }
+    references.stream()
+        .map(reference -> reference.split("\\.")[0])
+        .filter(key -> pagesByKey.containsKey(key) && pagesByKey.get(key).stream().noneMatch(pages::contains))
+        .forEach(keys::add);
   }
 
   @SuppressWarnings({"rawtypes", "unchecked"})
@@ -233,6 +306,14 @@ public final class EventPages {
       }
     }
     return -1;
+  }
+
+  /**
+   * The keys that show conditions of fields read from pages other than their own, which the case view must hold
+   * for Manage Case to show those fields as the task list does.
+   */
+  public Set<String> otherPageConditionKeys() {
+    return otherPageConditionKeys;
   }
 
   /**

@@ -5,7 +5,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.databind.node.TextNode;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -157,7 +156,7 @@ public class TaskListRuntime {
         open(config, event, caseReference, state).ifPresent(session -> {
           ObjectNode view = mapper.createObjectNode();
           projected.forEach(view::set);
-          session.viewValues(view).forEach((field, value) -> projected.put(field, TextNode.valueOf(value)));
+          projected.putAll(session.viewFields(view));
         });
       } catch (RuntimeException e) {
         log.warn("The task list of event {} on case {} cannot be shown ({}), so its fields are left out of the case"
