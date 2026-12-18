@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Set;
 import lombok.Builder;
 import lombok.Data;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskListTab;
 
 @Builder
 @Data
@@ -19,6 +20,8 @@ public class Tab<T, R extends HasRole> {
   private String showCondition;
   private List<TabField> fields;
   private Set<R> forRoles;
+  // Roles allowed to read the tab's fields when the tab itself is for every role; empty for no restriction.
+  private Set<R> readRoles;
 
   public List<String> getForRolesAsString() {
     return forRoles.stream().map(HasRole::getRole).sorted().collect(toList());
@@ -35,6 +38,7 @@ public class Tab<T, R extends HasRole> {
       result.propertyUtils = propertyUtils;
       result.fields = new ArrayList<>();
       result.forRoles = new HashSet<>();
+      result.readRoles = new HashSet<>();
       return result;
     }
 
@@ -60,6 +64,15 @@ public class Tab<T, R extends HasRole> {
 
     public TabBuilder<T, R> field(String fieldName, String showCondition) {
       fields.add(TabField.builder().id(fieldName).showCondition(showCondition).build());
+      return this;
+    }
+
+    /**
+     * Marks where the task list of the event is drawn on this tab, among the tab's own fields. Without a marker
+     * the task list is added after them.
+     */
+    public TabBuilder<T, R> taskList(String eventId) {
+      fields.add(TabField.builder().id(TaskListTab.markerFor(eventId)).build());
       return this;
     }
 

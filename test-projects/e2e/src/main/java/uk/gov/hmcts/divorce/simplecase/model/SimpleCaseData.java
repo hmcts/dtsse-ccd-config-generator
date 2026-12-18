@@ -62,6 +62,18 @@ public class SimpleCaseData {
     @Builder.Default
     private List<ListValue<SimpleCaseLink>> caseLinks = new ArrayList<>();
 
+    @CCD(label = "Claimant name", access = {CaseworkerAccess.class})
+    private String claimantName;
+
+    @CCD(label = "Claimant email", access = {CaseworkerAccess.class})
+    private String claimantEmail;
+
+    @CCD(label = "Rent amount", access = {CaseworkerAccess.class})
+    private String rentAmount;
+
+    @CCD(label = "Statement of truth", access = {CaseworkerAccess.class})
+    private String statementOfTruth;
+
     @CCD(access = {CaseworkerAccess.class})
     private String hyphenatedCaseRef;
 

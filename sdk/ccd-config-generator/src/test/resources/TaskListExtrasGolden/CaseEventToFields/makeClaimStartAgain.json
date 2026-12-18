@@ -1,0 +1,27 @@
+[
+  {
+    "CaseEventFieldLabel": "Do you want to delete your answers and start again?",
+    "CaseEventID": "makeClaimStartAgain",
+    "CaseFieldID": "makeClaimStartAgainConfirm",
+    "CaseTypeID": "TaskListExtrasGolden",
+    "DisplayContext": "MANDATORY",
+    "LiveFrom": "01/01/2017",
+    "PageColumnNumber": 1,
+    "PageDisplayOrder": 1,
+    "PageFieldDisplayOrder": 2,
+    "PageID": "startAgain",
+    "PageLabel": "Start your claim again"
+  },
+  {
+    "CaseEventID": "makeClaimStartAgain",
+    "CaseFieldID": "makeClaimStartAgainWarning",
+    "CaseTypeID": "TaskListExtrasGolden",
+    "DisplayContext": "READONLY",
+    "LiveFrom": "01/01/2017",
+    "PageColumnNumber": 1,
+    "PageDisplayOrder": 1,
+    "PageFieldDisplayOrder": 1,
+    "PageID": "startAgain",
+    "PageLabel": "Start your claim again"
+  }
+]

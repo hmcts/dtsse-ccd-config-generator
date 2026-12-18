@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import lombok.AccessLevel;
@@ -30,6 +31,11 @@ import uk.gov.hmcts.ccd.sdk.api.external.ExternalSubmitHandler;
 import uk.gov.hmcts.ccd.sdk.api.external.ExternalSubmitRequest;
 import uk.gov.hmcts.ccd.sdk.api.external.ExternalSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.api.external.ExternalUser;
+import uk.gov.hmcts.ccd.sdk.tasklist.GeneratedPages;
+import uk.gov.hmcts.ccd.sdk.tasklist.GeneratedSubmission;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskList;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskListBuilder;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskListFactory;
 
 @Builder
 @Data
@@ -73,8 +79,14 @@ public class Event<T, R extends HasRole, S> {
   private Class<?> submitType;
   @Setter(AccessLevel.NONE)
   private Class<?> startType;
+  // The generated fields only this event asks, which the runtime keeps out of the case data and hands to its handler.
+  @Setter(AccessLevel.NONE)
+  private Set<String> ownGeneratedFields;
   private FieldCollection fields;
   private boolean concurrent;
+  // The sections of a multi-page event the user works through from a case tab; null for other events.
+  @Setter(AccessLevel.NONE)
+  private TaskList<T> taskList;
 
   public void name(String s) {
     name = s;
@@ -99,6 +111,10 @@ public class Event<T, R extends HasRole, S> {
 
   private Class dataClass;
   private static int eventCount;
+
+  public Set<String> getOwnGeneratedFields() {
+    return ownGeneratedFields == null ? Set.of() : ownGeneratedFields;
+  }
 
   /** True for decentralised events, whose submit handler replaces the callback lifecycle. */
   public boolean hasSubmitHandler() {
@@ -130,7 +146,8 @@ public class Event<T, R extends HasRole, S> {
 
   /**
    * Runs the submit handler. The frontend's payload and the user who sent it are an external
-   * event's; both are null for a decentralised event.
+   * event's; both are null for a decentralised event, except that an event the SDK generates is given the values of
+   * its own generated fields as the payload, and does nothing without them.
    */
   public SubmitResponse<S> submit(EventPayload<T, S> event, Object payload, ExternalUser user) {
     return onSubmit.apply(event, payload, user);
@@ -157,6 +174,7 @@ public class Event<T, R extends HasRole, S> {
 
     private FieldCollection.FieldCollectionBuilder<T, S, EventBuilder<T, R, S>> fieldsBuilder;
     private boolean concurrent = true;
+    private TaskListBuilder taskListConfig;
 
     public static <T, R extends HasRole, S> EventBuilder<T, R, S> builder(
         String id, Class dataClass, PropertyUtils propertyUtils,
@@ -180,6 +198,42 @@ public class Event<T, R extends HasRole, S> {
       Event<T, R, S> result = build();
       // Complete the building of the nested builder.
       result.fields = fieldsBuilder.build();
+      if (taskListConfig != null) {
+        if (result.isExternal()) {
+          throw new IllegalStateException(
+              "Event '%s' is an external event, which cannot declare a taskList(...)".formatted(id));
+        }
+        if (!result.hasSubmitHandler()) {
+          throw new IllegalStateException(
+              "Event '%s' declares a taskList(...) but is not a decentralised event".formatted(id));
+        }
+        if (result.getPreState() == null || result.getPreState().isEmpty()) {
+          throw new IllegalStateException(("Event '%s' creates the case, so its pages have no case to save progress"
+              + " on and it cannot declare a taskList(...)").formatted(id));
+        }
+        if (result.callbackUrls.containsKey(Webhook.AboutToStart)) {
+          throw new IllegalStateException(("Event '%s' has an about-to-start callback URL, which bypasses the SDK so"
+              + " the saved answers are never brought back at start; use an about-to-start handler instead")
+              .formatted(id));
+        }
+        GeneratedPages.addSummaryPage(id, taskListConfig, result.fields, fieldsBuilder);
+        result.taskList = TaskListFactory.create(id, taskListConfig, result.fields);
+        // Every page saves the user's progress, so every page needs a mid-event callback to do it.
+        for (var section : result.taskList.getSections()) {
+          for (String page : section.getPageIds()) {
+            if (!result.fields.getPagesToMidEvent().containsKey(page)) {
+              result.fields.getPagesToMidEvent().put(page, null);
+            }
+          }
+        }
+        if (result.onStart == null && result.aboutToStartCallback == null) {
+          // The saved answers are brought back at start, so a task list event always has a start phase, unless it
+          // has an about-to-start callback, which the executor gives the saved answers.
+          result.onStart = (event, user, clientContext) -> event.caseData();
+        }
+      } else if (!result.fields.getSections().isEmpty()) {
+        throw new IllegalStateException("Event '%s' declares sections but no taskList(...)".formatted(id));
+      }
       return result;
     }
 
@@ -480,12 +534,39 @@ public class Event<T, R extends HasRole, S> {
       this.onSubmit = value;
     }
 
+    // Hides lombok's generated method; a task list is declared with taskList(Consumer).
+    private void taskList(TaskList<T> value) {
+      this.taskList = value;
+    }
+
+    /**
+     * Makes this a task list event: its pages are grouped into sections, declared with {@code section(...)} on
+     * {@link #fields()}, which the user works through from a tab of the case. The runtime keeps the user's answers
+     * as they move between pages, and refuses to submit until every section that applies is done.
+     */
+    public EventBuilder<T, R, S> taskList(Consumer<TaskListBuilder> config) {
+      TaskListBuilder builder = new TaskListBuilder();
+      config.accept(builder);
+      this.taskListConfig = builder;
+      return this;
+    }
+
     private void onStart(StartSlot<T, S> value) {
       this.onStart = value;
     }
 
     private void callbackUrls(Map<Webhook, String> value) {
       this.callbackUrls = value;
+    }
+
+    /**
+     * Sets the submit handler of an event the SDK generates. It is given the values of {@code ownFields}, the fields
+     * only this event asks, which the runtime takes out of the case data.
+     */
+    public EventBuilder<T, R, S> generatedSubmitHandler(Set<String> ownFields, GeneratedSubmitHandler<T, S> handler) {
+      this.ownGeneratedFields = Set.copyOf(ownFields);
+      this.onSubmit = (event, payload, user) -> handler.submit(event, (GeneratedSubmission) payload);
+      return this;
     }
 
     /** Sets a decentralised event's submit handler. */

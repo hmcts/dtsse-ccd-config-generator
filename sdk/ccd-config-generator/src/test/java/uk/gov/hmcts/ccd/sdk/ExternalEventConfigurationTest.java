@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.google.common.collect.ImmutableSet;
 import java.util.Map;
+import java.util.Set;
 import org.junit.Test;
+import uk.gov.hmcts.ccd.sdk.api.Event;
 import uk.gov.hmcts.ccd.sdk.api.external.ExternalEventId;
 import uk.gov.hmcts.ccd.sdk.api.external.ExternalSubmitResponse;
 import uk.gov.hmcts.reform.fpl.enums.State;
@@ -21,6 +23,17 @@ public class ExternalEventConfigurationTest {
         assertThatThrownBy(() -> newBuilder().externalEvent(NOTE, submit -> accepted()).forStates())
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("needs at least one state");
+    }
+
+    @Test
+    public void anExternalEventCannotDeclareATaskList() {
+        var event = Event.EventBuilder.<CaseData, UserRole, State>builder("note", CaseData.class,
+                new PropertyUtils(), Set.of(State.Open), Set.of(State.Open))
+            .external(NOTE, submit -> accepted())
+            .taskList(list -> list.tab("nextSteps"));
+
+        assertThatThrownBy(event::doBuild).isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("external event");
     }
 
     private static ExternalSubmitResponse<State> accepted() {

@@ -11,6 +11,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ResolvableType;
 import org.springframework.stereotype.Service;
@@ -25,6 +27,7 @@ import uk.gov.hmcts.ccd.sdk.CaseViewRequest;
 import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
 import uk.gov.hmcts.ccd.sdk.ResolvedConfigRegistry;
 import uk.gov.hmcts.ccd.sdk.config.CcdCaseDataMapperConfiguration;
+import uk.gov.hmcts.ccd.sdk.runtime.TaskListRuntime;
 
 /**
  * Central place for loading {@link DecentralisedCaseDetails} with the
@@ -32,6 +35,7 @@ import uk.gov.hmcts.ccd.sdk.config.CcdCaseDataMapperConfiguration;
  * {@link CaseDataRepository} for persistence, but the orchestration lives here so
  * callers stay agnostic of how the raw data is sourced.
  */
+@Slf4j
 @Service
 class CaseProjectionService {
 
@@ -45,16 +49,19 @@ class CaseProjectionService {
   private final SingletonSupplier<Map<String, CaseViewBinding>> bindings;
   private final DefinitionRegistry definitionRegistry;
   private final GlobalSearchProcessorService globalSearchProcessorService;
+  private final ObjectProvider<TaskListRuntime> taskLists;
 
   CaseProjectionService(CaseDataRepository caseDataRepository,
                         @Qualifier(CcdCaseDataMapperConfiguration.CCD_CASE_DATA_OBJECT_MAPPER)
                         ObjectMapper mapper,
                         List<CaseView<?, ?>> caseViews,
                         ResolvedConfigRegistry configRegistry,
-                        DefinitionRegistry definitionRegistry) {
+                        DefinitionRegistry definitionRegistry,
+                        ObjectProvider<TaskListRuntime> taskLists) {
     this.caseDataRepository = caseDataRepository;
     this.mapper = mapper;
     this.definitionRegistry = definitionRegistry;
+    this.taskLists = taskLists;
     this.globalSearchProcessorService = new GlobalSearchProcessorService(new DefaultObjectMapperService(mapper));
     this.bindings = SingletonSupplier.of(() -> buildBindings(caseViews, configRegistry.asMap()));
   }
@@ -64,6 +71,9 @@ class CaseProjectionService {
    * such as case event history, use. Without one, a view that holds a connection, as JPA does under open-in-view,
    * borrows a second for each SDK read, and concurrent loads can exhaust the pool.
    * Standalone reads are read-only. Event submissions join the existing writable transaction.
+   *
+   * <p>Loads one case for a write path, such as the audit snapshot of a submitted event: the case view's fields
+   * only, never the task list fields, which exist for a user viewing the case.
    */
   @Transactional(readOnly = true)
   DecentralisedCaseDetails load(long caseRef) {
@@ -71,6 +81,9 @@ class CaseProjectionService {
     return applyProjection(raw);
   }
 
+  /**
+   * Loads cases as CCD reads them, without the task list fields, which {@link #withTaskListFields} adds.
+   */
   @Transactional(readOnly = true)
   List<DecentralisedCaseDetails> load(List<Long> caseRefs) {
     return caseDataRepository.getCases(caseRefs).stream()
@@ -78,6 +91,9 @@ class CaseProjectionService {
         .collect(Collectors.toList());
   }
 
+  /**
+   * Projects the case through its case view.
+   */
   private DecentralisedCaseDetails applyProjection(DecentralisedCaseDetails raw) {
     var caseDetails = raw.getCaseDetails();
     long reference = caseDetails.getReference();
@@ -98,14 +114,39 @@ class CaseProjectionService {
     @SuppressWarnings({"rawtypes", "unchecked"})
     Object projected = ((CaseView) binding.caseView()).getCase(request, blobCase);
     Map<String, JsonNode> projectedData = mapper.convertValue(projected, JSON_NODE_MAP);
+    Map<String, JsonNode> viewed = projectedData;
     Map<String, JsonNode> serialised = definitionRegistry.find(caseTypeId)
         .filter(definition -> definition.getCaseField(SEARCH_CRITERIA).isPresent())
         .map(caseTypeDefinition -> stabiliseSearchCriteriaIds(
-            globalSearchProcessorService.populateGlobalSearchData(caseTypeDefinition, projectedData)))
-        .orElse(projectedData);
+            globalSearchProcessorService.populateGlobalSearchData(caseTypeDefinition, viewed)))
+        .orElse(viewed);
 
     caseDetails.setData(serialised);
     return raw;
+  }
+
+  /**
+   * Adds the task list fields to the case of a request for a single case, which is a case view; a request for
+   * several is a search or a list, which does not show them. The draft store is the service's and its reads cost a
+   * query for each task list, so this is not part of {@link #load(List)}'s transaction: a store that fails, or marks
+   * its own transaction rollback-only, then cannot leave the projection's transaction unable to commit, and no
+   * second connection is borrowed while that transaction holds one. A failure leaves the case without the fields.
+   */
+  List<DecentralisedCaseDetails> withTaskListFields(List<DecentralisedCaseDetails> cases) {
+    TaskListRuntime runtime = taskLists.getIfAvailable();
+    if (runtime == null || cases.size() != 1) {
+      return cases;
+    }
+    var details = cases.get(0).getCaseDetails();
+    Map<String, JsonNode> withFields = new HashMap<>(details.getData());
+    try {
+      runtime.addViewFields(details.getCaseTypeId(), details.getReference(), details.getState(), withFields);
+      details.setData(withFields);
+    } catch (RuntimeException e) {
+      log.warn("The task list fields of case {} cannot be added ({}), so the case is shown without them",
+          details.getReference(), e.getMessage(), e);
+    }
+    return cases;
   }
 
   /**

@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -43,14 +44,21 @@ public class CcdCallbackExecutor {
   private final ResolvedConfigRegistry registry;
   private final ObjectMapper mapper;
   private final ObjectProvider<ExternalUserResolver> users;
+  private final ObjectProvider<TaskListRuntime> taskLists;
   private final Map<String, JavaType> caseTypeToJavaType = Maps.newHashMap();
+
+  public CcdCallbackExecutor(ResolvedConfigRegistry registry, ObjectMapper mapper,
+                             ObjectProvider<ExternalUserResolver> users) {
+    this(registry, mapper, users, null);
+  }
 
   @Autowired
   public CcdCallbackExecutor(ResolvedConfigRegistry registry, ObjectMapper mapper,
-                             ObjectProvider<ExternalUserResolver> users) {
+                             ObjectProvider<ExternalUserResolver> users, ObjectProvider<TaskListRuntime> taskLists) {
     this.registry = registry;
     this.mapper = mapper;
     this.users = users;
+    this.taskLists = taskLists;
     for (ResolvedCCDConfig<?, ?, ?> config : registry.getAll()) {
       this.caseTypeToJavaType.put(config.getCaseType(),
           mapper.getTypeFactory().constructParametricType(CaseDetails.class, config.getCaseClass(),
@@ -65,11 +73,17 @@ public class CcdCallbackExecutor {
 
     var event = findCaseEvent(request);
 
+    Optional<TaskListSession> session = taskList(request);
     if (event.hasStartHandler()) {
-      Map<String, Object> data = request.getCaseDetails().getData();
+      Map<String, Object> data = registry.withoutTaskListFields(request.getCaseDetails().getCaseTypeId(),
+          request.getCaseDetails().getData());
       // An external event's start handler loads what it needs itself, so the case is not read here.
-      var domainClass = event.isExternal() ? null
+      Object domainClass = event.isExternal() ? null
           : mapper.convertValue(data, registry.getRequired(request.getCaseDetails().getCaseTypeId()).getCaseClass());
+      if (domainClass != null) {
+        Object unmerged = domainClass;
+        domainClass = session.map(open -> open.mergeSavedAnswers(unmerged, null)).orElse(unmerged);
+      }
       ClientContext context = clientContext(clientContext);
       EventPayload payload = new EventPayload<>(
           request.getCaseDetails().getId(),
@@ -81,8 +95,9 @@ public class CcdCallbackExecutor {
       );
 
       if (!event.isExternal()) {
+        Object started = event.start(payload, null, context);
         return AboutToStartOrSubmitResponse.builder()
-            .data(event.start(payload, null, context)).build();
+            .data(session.map(open -> open.withSummary(started)).orElse(started)).build();
       }
       // Only an external event's start is told who started it.
       Object response = event.start(payload, externalUser(authorisation), context);
@@ -98,8 +113,27 @@ public class CcdCallbackExecutor {
       };
     }
 
-    return findCallback(request, Event::getAboutToStartCallback)
-        .handle(convertCaseDetails(request.getCaseDetails()));
+    var callback = findCallback(request, Event::getAboutToStartCallback);
+    CaseDetails details = convertCaseDetails(request.getCaseDetails());
+    session.ifPresent(open -> details.setData(open.mergeSavedAnswers(details.getData(), null)));
+    AboutToStartOrSubmitResponse response = callback.handle(details);
+    if (session.isPresent() && response != null && (response.getData() != null || session.get().hasSummary())) {
+      // No data from the callback leaves the case as it is, so the summary goes on the case as it is.
+      Object kept = response.getData() != null ? response.getData() : details.getData();
+      response.setData(session.get().withSummary(kept));
+    }
+    return response;
+  }
+
+  private Optional<TaskListSession> taskList(CallbackRequest request) {
+    Long caseReference = request.getCaseDetails().getId();
+    if (caseReference == null) {
+      return Optional.empty();
+    }
+    TaskListRuntime runtime = taskLists == null ? null : taskLists.getIfAvailable();
+    return runtime == null ? Optional.empty()
+        : runtime.open(request.getCaseDetails().getCaseTypeId(), request.getEventId(), caseReference,
+            request.getCaseDetails().getState());
   }
 
   /** The case's state as CCD sent it, null when the event is creating the case. */
@@ -199,15 +233,26 @@ public class CcdCallbackExecutor {
   @SneakyThrows
   public AboutToStartOrSubmitResponse midEvent(CallbackRequest request, String page) {
     log.info("Mid event callback: {} for page {}", request.getEventId(), page);
-    MidEvent<?, ?> callback = findCaseEvent(request).getFields().getPagesToMidEvent().get(page);
+    Event<?, ?, ?> event = findCaseEvent(request);
+    MidEvent<?, ?> callback = event.getFields().getPagesToMidEvent().get(page);
 
-    if (callback == null) {
+    if (callback == null && (event.getTaskList() == null
+        || !event.getFields().getPagesToMidEvent().containsKey(page))) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Handler not found for "
           + request.getEventId() + " for page " + page);
     }
-    return callback.handle(convertCaseDetails(request.getCaseDetails()),
-        convertCaseDetails(request.getCaseDetailsBefore(),
-            request.getCaseDetails().getCaseTypeId()));
+    CaseDetails details = convertCaseDetails(request.getCaseDetails());
+    CaseDetails detailsBefore = convertCaseDetails(request.getCaseDetailsBefore(),
+        request.getCaseDetails().getCaseTypeId());
+    var session = taskList(request);
+    if (session.isPresent()) {
+      return session.get().midEvent(page, details, detailsBefore, callback);
+    }
+    if (callback == null) {
+      // A task list page with no handler of its own, outside a task list session, has nothing to do.
+      return AboutToStartOrSubmitResponse.builder().data(details.getData()).build();
+    }
+    return callback.handle(details, detailsBefore);
   }
 
   private <T> T findCallback(CallbackRequest request, TypedPropertyGetter<Event<?, ?, ?>, T> getter) {
@@ -249,7 +294,8 @@ public class CcdCallbackExecutor {
 
     if (ccdDetails != null) {
       try {
-        Map<String, Object> migratedData = registry.applyPreEventHooks(caseType, ccdDetails.getData());
+        Map<String, Object> migratedData = registry.applyPreEventHooks(caseType,
+            registry.withoutTaskListFields(caseType, ccdDetails.getData()));
         ccdDetails.setData(migratedData);
       } catch (Exception e) {
         log.error("Error running pre-event hooks", e);

@@ -285,6 +285,113 @@ private ExternalSubmitResponse<State> submit(ExternalSubmitRequest<ReviewDecisio
 
 A decentralised event's handler registers work the same way, through `EventPayload.afterCommit(Runnable)`.
 
+## Task lists
+
+A decentralised event with many pages can be worked through as a task list on a case tab: sections the user enters in any order the rules allow, each with a status. Declare the sections on the event; the SDK generates the tab and the fields behind it, and the runtime keeps the user's answers as they move between pages.
+
+```java
+configBuilder.decentralisedEvent("makeClaim", this::submit, this::start)
+    .forStates(State.Draft)
+    .grant(Permission.CRU, UserRole.SOLICITOR)
+    .taskList(t -> t.tab("nextSteps").submitSection("checkAndSubmit"))
+    .fields()
+    .section("aboutYou", "About you and your contact preferences", s -> s
+        .group("1. Your claim")
+        .entryPage(data -> data.isWales() ? "aboutYouWales" : "claimantInformation") // default: first shown page
+        .completedBy("contactPreferences")       // default: last shown page; may depend on the data
+        .appliesWhen(data -> true)               // default: always
+        .requires("otherSectionId"))             // sections declared earlier
+    .page("claimantInformation", this::midEvent)
+    .mandatory(CaseData::getClaimantName)
+    .page("contactPreferences")
+    .optional(CaseData::getContactEmail)
+    .section("checkAndSubmit", "Check your answers and submit", s -> s.group("2. Submit"))
+    .page("statementOfTruth")
+    .mandatory(CaseData::getStatementOfTruth);
+```
+
+A section is Not available yet until the sections it requires have every question they show answered, Available until a question is answered, In progress until every question is answered and one of its `completedBy` pages has been saved, then Done. The submit section waits for every other section that applies to be Done, and the event cannot be submitted until they are. A section whose pages are all hidden for the current answers does not apply: it has no row on the tab, is ignored by `requires`, and does not hold up the submit.
+
+The declaration is checked when the definition is generated, and the build fails when:
+
+- the task list names no tab, has no section, or a section has no pages or an ID that is not letters and digits, optionally joined by hyphens;
+- a section is declared twice or its pages are not contiguous, a page belongs to two sections or to none, or an event declares `section(...)` without `taskList(...)`;
+- two sections of one event have IDs that are the same once camel-cased, such as `about-you` and `aboutYou`, or a section ID is used by another task list event of the case type;
+- a generated field ID clashes with another task list event's, or with a case field;
+- a completing page is not one of the section's pages; a `requires` names the section itself, an unknown section or one declared later; the submit section is not a declared section;
+- a page or field show condition is one the SDK's `ShowConditionEvaluator`, which follows Manage Case's parser, cannot read;
+- the event is external, is not decentralised, or creates the case, so its pages have no case to save progress on;
+- a page has a mid-event callback URL, or the event an about-to-start callback URL, which bypass the SDK so progress could never be saved or brought back at start; use a handler instead.
+
+A condition on case metadata such as `[STATE]` is evaluated against the case's state, reference, case type and jurisdiction; a condition on metadata the runtime does not hold, such as a date, is treated as true.
+
+The results of `entryPage(Function)` and `completedBy(Function)` depend on the data, so they are checked at runtime, not when the definition is generated. An entry page that is not a page of the section, `null` included, is replaced by the section's first shown page, and a completing page that is not in the section is ignored; both are logged as warnings. A declared completing page that is hidden does not count; when every declared one is hidden, the last shown page of the section completes it.
+
+### Generated definition
+
+For each task list event the generator adds, on the tab named in `taskList(...)` (created when the service has not declared it, with a show condition that holds only while a task list is shown for the case, and a single tab for every user; only the roles granted on the task list events, history-only roles excluded, are given read on its generated fields, so CCD drops the tab for everyone else; a tab the service declared keeps its own roles and condition):
+
+- a label for each status of each section, shown by a show condition on the section's status field, so Manage Case can translate the fixed text. The link is `/cases/case-details/<jurisdiction>/<caseType>/${[CASE_REFERENCE]}/trigger/<event>/<event>${<section>EntryPage}`;
+- a heading for each `group(...)`, shown only while at least one section of the group, which runs to the next named group, has a status (`<section>Status="*"`, joined with `OR`), so a group whose sections do not apply shows no heading;
+- hidden case fields `<section>Status`, `<section>EntryPage` and `<event>TaskListShown`, for which `TaskListTab.notShownCondition(eventId)` returns the condition `<event>TaskListShown!="Yes"` that a service uses to hide wording that stands in for the task list. A section ID such as `about-you` is written `aboutYou`. Section IDs name case fields, so the generated IDs must be unique across a case type's task list events, after camel-casing, and must not clash with a case field.
+- Label IDs are `taskList_<section>_<status>` and `taskList_<section>_group`, with the section written as in the field IDs. CCD allows a case field ID 70 characters, so the build fails with the ID named when a generated ID is longer; shorten the event or section ID.
+- On a tab the service declared, the labels follow the tab's own fields. To place them among those fields, add `.taskList("<eventId>")` to the tab builder at the point the list should appear; the build fails when no task list event with that id uses the tab.
+
+Every page of the event gets a mid-event callback, served by the SDK, that saves progress.
+
+### Runtime
+
+The service provides a draft store, which the runtime uses for every task list event:
+
+```java
+@Component
+class ClaimDraftStore implements TaskListDraftStore {
+    Optional<String> load(long caseReference, String eventId) { ... }          // the draft as JSON
+    void patch(long caseReference, String eventId, TaskListDraftChanges changes) { ... }
+    void reset(long caseReference, String eventId) { ... }
+}
+```
+
+A draft is one JSON object of case data keys with the saved pages under `savedPageIds`. `patch` receives the keys to set whole and to remove and the pages to record or withdraw; `patch` must be atomic per draft, so two concurrent patches both take effect with no lost update. A store that keeps the document as one value reads it, calls `changes.applyTo(existing)` and writes the result in one transaction that locks the row (`SELECT ... FOR UPDATE`), or writes with a version check and repeats the read, apply and write when another patch got in first; `applyTo` has no side effects, so repeating it is safe. The store reads the current user or organisation from the service's own context to choose the draft.
+
+With a task list event, the runtime:
+
+- at start, mid-event and submit, puts the saved draft underneath the payload, because Manage Case sends only the pages the user visited in the session. The draft wins for the answers the user can give; a key the user cannot answer, such as one a callback wrote, keeps the stored case's value when it has one. The answers of pages whose show condition is false are left out (at submit, every hidden page's answers, stored values included);
+- after each page's handler, writes back what changed, records the page as saved unless its handler returned errors (warnings do not stop it: CCD holds the user at the page itself until they acknowledge them), replaces the page's own answers whole, removes those the user emptied or a callback cleared, and withdraws the confirmation of the page's section when an earlier answer in it changed;
+- when the case is viewed in a state the event can start from, works out each section's status from the answers and saved pages and fills the generated fields;
+- refuses a submission with the submit section's error until every section that applies is Done, and discards the draft once a successful submission has committed, so a rollback leaves it.
+
+A service tunes this with a `TaskListHooks<CaseData>` bean, every method of which is optional: `usesTaskList(caseReference, eventId)` to switch the task list off for some users (for example citizens), `deriveRouting(data)` to work out the flags its callbacks set and show conditions read, `ignoredDraftKeys(draft)` for keys that are routing rather than answers, `completesEvent(data)` to tell a final submission from a save for later, and `submitWithoutDraftAllowed(caseReference, eventId, data)` (or the data-only form) to let a completing submission through when the event has no draft or an empty one, as for a service that submits the event from an API with the full payload. Without it such a submission is held to the task list. As an empty draft counts as none, a service that must refuse a stale submit after it emptied the draft decides from its own store in this hook, for example allowing only when no draft row has ever existed for the case and event. `EventPages.pageLabel(pageId)` gives the label a page declares with `pageLabel(...)`. A draft with no `savedPageIds` has no progress. A hooks bean must be a class implementing `TaskListHooks<CaseData>` (or override `caseTypeIds()`), and only one may be for each case type; otherwise the first use fails with an error naming the bean. A draft with no answers and no saved pages, empty or missing, is treated as no draft. If the draft store fails when the draft is discarded after the commit, the failure is logged and the request still succeeds; the leftover draft is harmless.
+
+### Summary page, start again and wording
+
+Three options of `taskList(...)` are opt-in. Manage Case's own check your answers page lists only the pages visited in the current session, so a task list event needs a summary of its own, and a user who has saved answers needs a way to delete them.
+
+```java
+.taskList(t -> t
+    .tab("nextSteps").submitSection("checkAndSubmit")
+    .summaryPage("checkAnswers", "Check your answers", "Check your answers before you continue to the statement of truth.")
+    .summaryUnavailable("<p class=\"govuk-body\">Your answers cannot be shown right now.</p>")
+    .startAgain("Start again", "Start your claim again",
+        "If you start again, all the answers you have given so far will be deleted. You cannot undo this.",
+        "Do you want to delete your answers and start again?", "Continue")
+    .intro("Provide more details about your claim", "Your answers will be saved from this point.",
+        "Resume claim", "You've already answered some questions about this claim.")
+    .cancelLink("Cancel", "/cases"))
+```
+
+All the wording comes from the service. The older `tab.taskList(eventId)` marker on a declared tab still places the list, and the three options' labels go round it.
+
+**Summary page.** `summaryPage(pageId, label, intro)` adds a read-only page as the first page of the submit section; `summaryPage(sectionId, pageId, label, intro)` opens the named section instead. The page holds a hidden text field `<event>Summary`, a label for the intro and a label `${<event>Summary}`. The page ID must not be a page the event declares. The page has the show condition `<event>Summary="*"`, so it is shown only once the runtime has filled the summary, and not, empty, when the service turns the task list off for a user. The runtime fills the field with GOV.UK summary-list HTML when the event starts and when the user continues from a page that can come directly before the summary page: the page before it, and the pages before that for as long as the pages between have a show condition and so may be hidden. The summary groups the answers by section in declared order and lists only shown pages and the editable questions with an answer; questions are labelled as their page asks them, with `${field}` placeholders replaced, a question without a label takes its page's `pageLabel`, and everything is HTML-escaped. It is worked out from the saved draft merged over the case, with the routing the service derives, as the statuses are. Values are formatted by type: Yes or No, enums (`HasLabel` gives the label), dates, money (`@CCD(typeOverride = MoneyGBP)`), addresses, dynamic lists, collections, documents, and the members of a complex as rows of their own. A summary that cannot be built is logged (the exception class only, as its message can quote answers) and the field is set to empty, which hides the page and replaces a summary kept from an earlier page; `summaryUnavailable(html)` on the task list builder sets HTML (not escaped) that the field holds instead, so the page is still shown. The build fails when `summaryUnavailable` is set without a summary page. A service writes an answer itself with `TaskListHooks.formatSummaryValue(SummaryField field, JsonNode value)`, which returns plain text that the SDK escapes (a new line becomes a line break), and an empty result leaves the answer to the SDK. `SummaryField` gives the dotted `id` (a complex member is `parent.member`), the Java `type` as a Jackson `JavaType` and the `member` (the case data's field or getter, an `AnnotatedElement`), so a service can read its own annotations such as `@JacksonMoneyGBP`. The hook is also called for each item of a collection, whatever the item is, after the call for the whole collection: the `id` and `member` are the collection's, `type` is the type of its items and `item` is true, which tells it from the call for the whole collection. `money` is true for a member declared `@CCD(typeOverride = MoneyGBP)`. Text it returns for an item stands in for that item, and items that mix such text with nested lists are shown as separate blocks. The shorter `formatSummaryValue(String fieldId, JsonNode value)` is what the longer one calls by default. `SummaryValues.isAddress(JsonNode)` and `SummaryValues.ADDRESS_PARTS` tell an address from another complex, as the SDK does. The summary field is never saved in the draft, and like the other generated fields it is removed from the case data a callback or handler is given and ignored when reading it.
+
+**Start again.** `startAgain(linkText, eventName, warning, question)` adds a decentralised event `<event>StartAgain` for the same states as the task list event, hidden from the next step list, with one page holding the warning and a mandatory Yes or No field `<event>StartAgainConfirm`. The event name is at most 30 characters. By default the event has the grants of the task list event's roles that are not history-only and whose grant includes C, so a read-only role gets none; `startAgainRoles(HasRole...)` limits it to the roles named instead, each of which must meet the same rule, so a role the service does not want asked the question, such as a citizen, never gets it. Only the roles of the event read the tab's link to it. `startAgain(linkText, eventName, warning, question, endButtonLabel)` also sets the label of the event's end button, which is "Save and continue" otherwise. On a Yes the runtime calls `TaskListDraftStore.reset(caseReference, eventId)` for the task list event in the event's submit handler, so a failing store fails the event and Manage Case shows an error instead of saying the answers were deleted; on a No it does nothing. A Yes is refused with the error "You cannot start this again", and nothing is reset, when `TaskListHooks.usesTaskList` is false for the user. The case's state is unchanged and the answer is not kept in the event data. The tab gets a link to the event, shown while any section is In progress or Done.
+
+**Intro and cancel link.** `intro(startHeading, startText, resumeHeading, resumeText)` adds a heading and text above the list, the first while no section is In progress or Done and the second after. `cancelLink(text, href)` adds a link below the list, shown whenever the task list is. They, and the start again link, are shown by the hidden field `<event>TaskListStarted`, which holds Yes once any section is In progress or Done and No before, because a show condition naming every section could outgrow the 1000 characters CCD allows.
+
+The build also fails when the summary page names a section that is not declared, or the event has none to default to; when the generated IDs are longer than 70 characters or clash with a case field or another event; when the start again event name is too long; or when the service already declares an event `<event>StartAgain`.
+
+Not covered: Welsh translation of the labels beyond their being fixed text, and of the wording the service supplies.
+
 ## Supplementary data
 
 Supplementary data operations are implemented and persisted in the `ccd.case_data` table via [`SupplementaryDataService`](../sdk/decentralised-runtime/src/main/java/uk/gov/hmcts/ccd/sdk/impl/SupplementaryDataService.java), using PostgreSQL’s JSON functions to apply `$set`/`$inc` style updates atomically.

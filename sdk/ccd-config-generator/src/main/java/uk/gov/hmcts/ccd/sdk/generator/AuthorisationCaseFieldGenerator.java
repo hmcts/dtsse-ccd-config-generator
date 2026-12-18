@@ -1,8 +1,5 @@
 package uk.gov.hmcts.ccd.sdk.generator;
 
-import static com.google.common.base.Strings.isNullOrEmpty;
-import static org.springframework.util.StringUtils.capitalize;
-import static uk.gov.hmcts.ccd.sdk.FieldUtils.getCaseFields;
 import static uk.gov.hmcts.ccd.sdk.FieldUtils.getFieldId;
 import static uk.gov.hmcts.ccd.sdk.FieldUtils.isUnwrappedField;
 import static uk.gov.hmcts.ccd.sdk.api.Permission.CRU;
@@ -34,6 +31,7 @@ import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.ccd.sdk.FieldUtils;
 import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.api.Event;
@@ -45,6 +43,7 @@ import uk.gov.hmcts.ccd.sdk.api.Search;
 import uk.gov.hmcts.ccd.sdk.api.SearchField;
 import uk.gov.hmcts.ccd.sdk.api.Tab;
 import uk.gov.hmcts.ccd.sdk.api.TabField;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskListTab;
 
 @Slf4j
 @Component
@@ -95,6 +94,7 @@ class AuthorisationCaseFieldGenerator<T, S, R extends HasRole> implements Config
         }
       }
     }
+    addSummaryRead(config, fieldRolePermissions);
     SetMultimap<String, String> readWithheld = HashMultimap.create();
     Set<String> fieldsDeclaringAccess = config.isTabsRespectDeclaredFieldAccess()
         ? fieldsDeclaringAccess(config.getCaseClass())
@@ -109,8 +109,8 @@ class AuthorisationCaseFieldGenerator<T, S, R extends HasRole> implements Config
       // Add read for any tab fields
       for (Tab<T, R> tab : config.getTabs()) {
         for (TabField field : tab.getFields()) {
-          boolean giveReadPermission =
-              tab.getForRolesAsString().contains(role) || tab.getForRoles().isEmpty();
+          boolean giveReadPermission = tab.getForRoles().isEmpty()
+              ? readableBy(tab, role) : tab.getForRolesAsString().contains(role);
           if (!giveReadPermission || fieldRolePermissions.contains(field.getId(), role)) {
             continue;
           }
@@ -148,6 +148,7 @@ class AuthorisationCaseFieldGenerator<T, S, R extends HasRole> implements Config
     addPermissionsFromFields(fieldRolePermissions, config.getCaseClass());
 
     reportWithheldTabRead(config, readWithheld, fieldRolePermissions);
+    limitStartAgainLink(config, fieldRolePermissions);
 
     File folder = new File(root.getPath(), "AuthorisationCaseField");
     folder.mkdir();
@@ -185,6 +186,57 @@ class AuthorisationCaseFieldGenerator<T, S, R extends HasRole> implements Config
       JsonUtils.mergeInto(output, permissions, new JsonUtils.AddMissing(), "CaseFieldID",
           "UserRole");
     }
+  }
+
+  /**
+   * A task list's summary field is generated, so no annotation can say who reads it, and under explicit grants the
+   * event's permissions are not applied to its fields. The roles of the event that are not history-only read it.
+   */
+  private void addSummaryRead(ResolvedCCDConfig<T, S, R> config,
+                              Table<String, String, Set<Permission>> fieldRolePermissions) {
+    for (Event<T, R, S> event : config.getEvents().values()) {
+      if (event.getTaskList() == null || event.getTaskList().getSummaryPage() == null) {
+        continue;
+      }
+      String field = TaskListTab.summaryField(event.getTaskList());
+      for (R role : event.getGrants().keySet()) {
+        if (event.getHistoryOnlyRoles().contains(role.getRole())) {
+          fieldRolePermissions.remove(field, role.getRole());
+          continue;
+        }
+        Set<Permission> granted = new HashSet<>(Optional.ofNullable(fieldRolePermissions.get(field, role.getRole()))
+            .orElse(Set.of()));
+        granted.add(Permission.R);
+        fieldRolePermissions.put(field, role.getRole(), granted);
+      }
+    }
+  }
+
+  /**
+   * The link to a start again event is on the tab every role of the task list reads, but only the roles of the start
+   * again event can follow it, so only they read the link.
+   */
+  private void limitStartAgainLink(ResolvedCCDConfig<T, S, R> config,
+                                   Table<String, String, Set<Permission>> fieldRolePermissions) {
+    for (Event<T, R, S> event : config.getEvents().values()) {
+      if (event.getTaskList() == null || event.getTaskList().getStartAgain() == null) {
+        continue;
+      }
+      Event<T, R, S> startAgain = config.getEvents().get(TaskListTab.startAgainEventId(event.getTaskList()));
+      Set<String> allowed = startAgain == null ? Set.of()
+          : startAgain.getGrants().keySet().stream().map(R::getRole).collect(Collectors.toSet());
+      String link = TaskListTab.startAgainLinkField(event.getTaskList());
+      for (String role : ImmutableSet.copyOf(fieldRolePermissions.row(link).keySet())) {
+        if (!allowed.contains(role)) {
+          fieldRolePermissions.remove(link, role);
+        }
+      }
+    }
+  }
+
+  private static boolean readableBy(Tab<?, ?> tab, String role) {
+    return tab.getReadRoles() == null || tab.getReadRoles().isEmpty()
+        || tab.getReadRoles().stream().anyMatch(readRole -> readRole.getRole().equals(role));
   }
 
   /**
@@ -303,18 +355,13 @@ class AuthorisationCaseFieldGenerator<T, S, R extends HasRole> implements Config
       Class<? extends HasAccessControl>[] defaultAccessControl,
       BiConsumer<String, Class<? extends HasAccessControl>[]> sink
   ) {
-    for (java.lang.reflect.Field field : getCaseFields(parent)) {
-      CCD ccdAnnotation = field.getAnnotation(CCD.class);
-      Class<? extends HasAccessControl>[] access = mergeAccess(defaultAccessControl, ccdAnnotation);
-      JsonUnwrapped unwrapped = field.getAnnotation(JsonUnwrapped.class);
-
-      if (null != unwrapped) {
-        String newPrefix = isNullOrEmpty(prefix) ? unwrapped.prefix() : prefix.concat(capitalize(unwrapped.prefix()));
-        walkCaseFields(field.getType(), newPrefix, access, sink);
-      } else if (null != access) {
-        sink.accept(getFieldId(field, prefix), access);
-      }
-    }
+    FieldUtils.walkCaseFields(parent, prefix, defaultAccessControl,
+        (inherited, field) -> mergeAccess(inherited, field.getAnnotation(CCD.class)),
+        (field, fieldPrefix, access) -> {
+          if (null != access) {
+            sink.accept(getFieldId(field, fieldPrefix), access);
+          }
+        });
   }
 
   /**

@@ -1,0 +1,68 @@
+[
+  {
+    "CallBackURLMidEvent": "/callbacks/mid-event?page=aboutPage&eventId=makeClaim",
+    "CaseEventID": "makeClaim",
+    "CaseFieldID": "country",
+    "CaseTypeID": "TaskListExtrasGolden",
+    "DisplayContext": "MANDATORY",
+    "LiveFrom": "01/01/2017",
+    "PageColumnNumber": 1,
+    "PageDisplayOrder": 1,
+    "PageFieldDisplayOrder": 1,
+    "PageID": "aboutPage",
+    "ShowSummaryChangeOption": "Y"
+  },
+  {
+    "CallBackURLMidEvent": "/callbacks/mid-event?page=checkAnswers&eventId=makeClaim",
+    "CaseEventID": "makeClaim",
+    "CaseFieldID": "makeClaimSummary",
+    "CaseTypeID": "TaskListExtrasGolden",
+    "DisplayContext": "READONLY",
+    "FieldShowCondition": "[STATE]=\"NEVER_SHOW\"",
+    "LiveFrom": "01/01/2017",
+    "PageColumnNumber": 1,
+    "PageDisplayOrder": 2,
+    "PageFieldDisplayOrder": 1,
+    "PageID": "checkAnswers",
+    "PageShowCondition": "makeClaimSummary=\"*\"",
+    "PageLabel": "Check your answers",
+    "RetainHiddenValue": "Y"
+  },
+  {
+    "CaseEventID": "makeClaim",
+    "CaseFieldID": "makeClaimSummaryAnswers",
+    "CaseTypeID": "TaskListExtrasGolden",
+    "DisplayContext": "READONLY",
+    "LiveFrom": "01/01/2017",
+    "PageColumnNumber": 1,
+    "PageDisplayOrder": 2,
+    "PageFieldDisplayOrder": 3,
+    "PageID": "checkAnswers",
+    "PageLabel": "Check your answers"
+  },
+  {
+    "CaseEventID": "makeClaim",
+    "CaseFieldID": "makeClaimSummaryIntro",
+    "CaseTypeID": "TaskListExtrasGolden",
+    "DisplayContext": "READONLY",
+    "LiveFrom": "01/01/2017",
+    "PageColumnNumber": 1,
+    "PageDisplayOrder": 2,
+    "PageFieldDisplayOrder": 2,
+    "PageID": "checkAnswers",
+    "PageLabel": "Check your answers"
+  },
+  {
+    "CallBackURLMidEvent": "/callbacks/mid-event?page=sotPage&eventId=makeClaim",
+    "CaseEventID": "makeClaim",
+    "CaseFieldID": "statementOfTruth",
+    "CaseTypeID": "TaskListExtrasGolden",
+    "DisplayContext": "MANDATORY",
+    "LiveFrom": "01/01/2017",
+    "PageColumnNumber": 1,
+    "PageDisplayOrder": 3,
+    "PageFieldDisplayOrder": 1,
+    "PageID": "sotPage",
+    "ShowSummaryChangeOption": "Y"
+  }
+]

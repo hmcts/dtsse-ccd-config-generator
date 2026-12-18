@@ -1,0 +1,67 @@
+[
+  {
+    "CaseEventID": "makeClaim",
+    "CaseFieldID": "claimsRent",
+    "CaseTypeID": "TaskListGolden",
+    "DisplayContext": "OPTIONAL",
+    "LiveFrom": "01/01/2017",
+    "PageColumnNumber": 1,
+    "PageDisplayOrder": 1,
+    "PageFieldDisplayOrder": 2,
+    "PageID": "aboutPage",
+    "ShowSummaryChangeOption": "Y"
+  },
+  {
+    "CallBackURLMidEvent": "/callbacks/mid-event?page=aboutPage&eventId=makeClaim",
+    "CaseEventID": "makeClaim",
+    "CaseFieldID": "country",
+    "CaseTypeID": "TaskListGolden",
+    "DisplayContext": "MANDATORY",
+    "LiveFrom": "01/01/2017",
+    "PageColumnNumber": 1,
+    "PageDisplayOrder": 1,
+    "PageFieldDisplayOrder": 1,
+    "PageID": "aboutPage",
+    "ShowSummaryChangeOption": "Y"
+  },
+  {
+    "CallBackURLMidEvent": "/callbacks/mid-event?page=rentPage&eventId=makeClaim",
+    "CaseEventID": "makeClaim",
+    "CaseFieldID": "rentDue",
+    "CaseTypeID": "TaskListGolden",
+    "DisplayContext": "MANDATORY",
+    "LiveFrom": "01/01/2017",
+    "PageColumnNumber": 1,
+    "PageDisplayOrder": 3,
+    "PageFieldDisplayOrder": 1,
+    "PageID": "rentPage",
+    "ShowSummaryChangeOption": "Y"
+  },
+  {
+    "CallBackURLMidEvent": "/callbacks/mid-event?page=sotPage&eventId=makeClaim",
+    "CaseEventID": "makeClaim",
+    "CaseFieldID": "statementOfTruth",
+    "CaseTypeID": "TaskListGolden",
+    "DisplayContext": "MANDATORY",
+    "LiveFrom": "01/01/2017",
+    "PageColumnNumber": 1,
+    "PageDisplayOrder": 4,
+    "PageFieldDisplayOrder": 1,
+    "PageID": "sotPage",
+    "PageShowCondition": "[STATE]=\"Open\"",
+    "ShowSummaryChangeOption": "Y"
+  },
+  {
+    "CallBackURLMidEvent": "/callbacks/mid-event?page=contactPage&eventId=makeClaim",
+    "CaseEventID": "makeClaim",
+    "CaseFieldID": "yourName",
+    "CaseTypeID": "TaskListGolden",
+    "DisplayContext": "MANDATORY",
+    "LiveFrom": "01/01/2017",
+    "PageColumnNumber": 1,
+    "PageDisplayOrder": 2,
+    "PageFieldDisplayOrder": 1,
+    "PageID": "contactPage",
+    "ShowSummaryChangeOption": "Y"
+  }
+]

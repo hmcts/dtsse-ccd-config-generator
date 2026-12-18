@@ -112,6 +112,7 @@ import uk.gov.hmcts.divorce.divorcecase.model.CaseData;
 import uk.gov.hmcts.divorce.stubs.StubDocumentStore;
 import uk.gov.hmcts.divorce.divorcecase.model.State;
 import uk.gov.hmcts.divorce.divorcecase.NoFaultDivorce;
+import uk.gov.hmcts.divorce.simplecase.SimpleCaseClaims;
 import uk.gov.hmcts.divorce.simplecase.SimpleCaseConfiguration;
 import uk.gov.hmcts.divorce.simplecase.UrlCallbackController;
 import uk.gov.hmcts.divorce.simplecase.model.SimpleCaseData;
@@ -199,6 +200,9 @@ public class TestWithCCD extends CftlibTest {
     private JpaCaseNoteRepository jpaCaseNoteRepository;
 
     @Autowired
+    private SimpleCaseClaims claims;
+
+    @Autowired
     private CaseReindexingService reindexQueueService;
 
     @Autowired
@@ -234,6 +238,7 @@ public class TestWithCCD extends CftlibTest {
 
     private long firstEventId;
     private static final String BASE_URL = "http://localhost:4452";
+    private static final String TASK_LIST_SUMMARY_FIELD = "simpleCaseClaimSummary";
     private static final String SERVICE_BASE_URL = "http://localhost:4013";
     private static final String CDAM_BASE_URL = "http://localhost:4455";
     private static final String EXTERNAL_CALLBACK_HOST = "127.0.0.1";
@@ -3884,6 +3889,7 @@ public class TestWithCCD extends CftlibTest {
         withCcdAccept(validate, ACCEPT_CASE_DATA_VALIDATE);
         validate.setEntity(new StringEntity(mapper.writeValueAsString(Map.of(
             "data", data,
+            "event_data", data,
             "event", Map.of("id", eventId),
             "event_token", startEvent.getToken(),
             "case_reference", String.valueOf(simpleCaseRef),
@@ -3995,7 +4001,7 @@ public class TestWithCCD extends CftlibTest {
         var tabIds = ((List<Map<String, Object>>) caseView.get("tabs")).stream()
             .map(tab -> tab.get("id"))
             .toList();
-        assertThat(tabIds, contains(SimpleCaseConfiguration.HISTORY_TAB));
+        assertThat(tabIds, containsInAnyOrder(SimpleCaseConfiguration.HISTORY_TAB, SimpleCaseConfiguration.CLAIM_TAB));
 
         var banners = getAsCaseworker(
             BASE_URL + "/internal/banners?ids=" + SimpleCaseConfiguration.JURISDICTION, ACCEPT_UI_BANNERS);
@@ -5023,6 +5029,159 @@ public class TestWithCCD extends CftlibTest {
         data.put("sdkEventPayload", payload);
         return HttpClientBuilder.create().build().execute(
             prepareEventRequestWithToken(EXTERNAL_EVENT_USER, eventId, data, token, reference));
+    }
+
+    @SneakyThrows
+    @Order(60)
+    @Test
+    void taskListEventKeepsAnswersAcrossPagesAndHoldsSubmissionUntilEverySectionIsDone() {
+        String user = "TEST_CASE_WORKER_USER@mailinator.com";
+        String eventId = SimpleCaseConfiguration.CLAIM_EVENT;
+        long reference = Long.parseLong(
+            (String) mapper.readValue(createSimpleCase(user, Map.of("subject", "Task list case")).body(), Map.class)
+                .get("id"));
+
+        Map<String, Object> view = taskListView(user, reference);
+        assertThat(view.get("aboutYouStatus"), equalTo("AVAILABLE"));
+        assertThat(view.get("aboutYouEntryPage"), equalTo("aboutPage"));
+        assertThat(view.get("tenancyStatus"), equalTo("NOT_AVAILABLE_YET"));
+        assertThat(view.get("checkAndSubmitStatus"), equalTo("NOT_AVAILABLE_YET"));
+
+        // Manage Case sends only the pages visited in its session, so a later page's payload lacks the earlier answers.
+        var startEvent = ccdApi.startEvent(getAuthorisation(user), getServiceAuth(), String.valueOf(reference), eventId);
+        taskListPage(user, reference, startEvent.getToken(), "aboutPage", Map.of("claimantName", "Ada"));
+        taskListPage(user, reference, startEvent.getToken(), "contactPage",
+            Map.of("claimantEmail", "ada@example.com"), Map.of("claimantName", "Ada"));
+
+        view = taskListView(user, reference);
+        assertThat(view.get("aboutYouStatus"), equalTo("DONE"));
+        assertThat(view.get("tenancyStatus"), equalTo("AVAILABLE"));
+        assertThat(view.get("checkAndSubmitStatus"), equalTo("NOT_AVAILABLE_YET"));
+
+        var secondSession = ccdApi.startEvent(getAuthorisation(user), getServiceAuth(), String.valueOf(reference),
+            eventId);
+        var startData = mapper.convertValue(secondSession.getCaseDetails().getData(), SimpleCaseData.class);
+        assertThat("saved answers come back when the event starts", startData.getClaimantName(), equalTo("Ada"));
+
+        // The final page is entered in a fresh session, so its payload carries only its own answer.
+        var finalPage = taskListPage(user, reference, secondSession.getToken(), "sotPage",
+            Map.of("statementOfTruth", "I believe it"));
+        assertThat(finalPage.get("claimantName"), equalTo("Ada"));
+
+        var refused = HttpClientBuilder.create().build().execute(prepareEventRequestWithToken(
+            user, eventId, Map.of("statementOfTruth", "I believe it"), secondSession.getToken(), reference));
+        assertThat(EntityUtils.toString(refused.getEntity()),
+            containsString("Complete every section of the task list before submitting"));
+        assertThat(refused.getStatusLine().getStatusCode(), equalTo(422));
+
+        var summaryPage = taskListPage(user, reference, secondSession.getToken(), "tenancyPage",
+            Map.of("rentAmount", "750"));
+        assertThat("the page before the summary page returns the summary of every saved answer",
+            (String) summaryPage.get(TASK_LIST_SUMMARY_FIELD), allOf(containsString("About you"),
+                containsString("Claimant name"), containsString("Ada"), containsString("ada@example.com"),
+                containsString("750")));
+        view = taskListView(user, reference);
+        assertThat(view.get("tenancyStatus"), equalTo("DONE"));
+        // The statement of truth was answered and saved before, so the submit section is Done once the others are.
+        assertThat(view.get("checkAndSubmitStatus"), equalTo("DONE"));
+
+        var accepted = HttpClientBuilder.create().build().execute(prepareEventRequestWithToken(
+            user, eventId, Map.of("statementOfTruth", "I believe it"), secondSession.getToken(), reference));
+        assertThat(EntityUtils.toString(accepted.getEntity()), accepted.getStatusLine().getStatusCode(), equalTo(201));
+
+        var submitted = claims.submitted(reference);
+        assertThat(submitted.getClaimantName(), equalTo("Ada"));
+        assertThat(submitted.getRentAmount(), equalTo("750"));
+        assertThat(submitted.getStatementOfTruth(), equalTo("I believe it"));
+    }
+
+    @SneakyThrows
+    @Order(61)
+    @Test
+    void startAgainEmptiesTheSavedAnswersOnlyWhenConfirmedAndLeavesTheCaseState() {
+        String user = "TEST_CASE_WORKER_USER@mailinator.com";
+        long reference = Long.parseLong(
+            (String) mapper.readValue(createSimpleCase(user, Map.of("subject", "Start again case")).body(), Map.class)
+                .get("id"));
+        var startEvent = ccdApi.startEvent(getAuthorisation(user), getServiceAuth(), String.valueOf(reference),
+            SimpleCaseConfiguration.CLAIM_EVENT);
+        taskListPage(user, reference, startEvent.getToken(), "aboutPage", Map.of("claimantName", "Ada"));
+        assertThat(taskListView(user, reference).get("simpleCaseClaimTaskListStarted"), equalTo("Yes"));
+        String stateBefore = ccdApi.getCase(getAuthorisation(user), getServiceAuth(), String.valueOf(reference))
+            .getState();
+
+        assertThat("a No changes nothing", startAgain(user, reference, "No"), equalTo(201));
+        var kept = ccdApi.startEvent(getAuthorisation(user), getServiceAuth(), String.valueOf(reference),
+            SimpleCaseConfiguration.CLAIM_EVENT);
+        assertThat(mapper.convertValue(kept.getCaseDetails().getData(), SimpleCaseData.class).getClaimantName(),
+            equalTo("Ada"));
+        assertThat(taskListView(user, reference).get("aboutYouStatus"), equalTo("IN_PROGRESS"));
+
+        assertThat("a Yes empties the draft", startAgain(user, reference, "Yes"), equalTo(201));
+        var emptied = ccdApi.startEvent(getAuthorisation(user), getServiceAuth(), String.valueOf(reference),
+            SimpleCaseConfiguration.CLAIM_EVENT);
+        assertThat(mapper.convertValue(emptied.getCaseDetails().getData(), SimpleCaseData.class).getClaimantName(),
+            nullValue());
+        var view = taskListView(user, reference);
+        assertThat(view.get("aboutYouStatus"), equalTo("AVAILABLE"));
+        assertThat(view.get("simpleCaseClaimTaskListStarted"), equalTo("No"));
+        assertThat(view.containsKey(TASK_LIST_SUMMARY_FIELD), equalTo(false));
+        assertThat(ccdApi.getCase(getAuthorisation(user), getServiceAuth(), String.valueOf(reference)).getState(),
+            equalTo(stateBefore));
+    }
+
+    @SneakyThrows
+    private int startAgain(String user, long reference, String answer) {
+        var token = ccdApi.startEvent(getAuthorisation(user), getServiceAuth(), String.valueOf(reference),
+            SimpleCaseConfiguration.CLAIM_START_AGAIN_EVENT).getToken();
+        try (var response = HttpClientBuilder.create().build().execute(prepareEventRequestWithToken(user,
+            SimpleCaseConfiguration.CLAIM_START_AGAIN_EVENT, Map.of("simpleCaseClaimStartAgainConfirm", answer),
+            token, reference))) {
+            EntityUtils.consume(response.getEntity());
+            return response.getStatusLine().getStatusCode();
+        }
+    }
+
+    @SneakyThrows
+    private Map<String, Object> taskListView(String user, long reference) {
+        var viewed = ccdApi.getCase(getAuthorisation(user), getServiceAuth(), String.valueOf(reference));
+        return new LinkedHashMap<>(viewed.getData());
+    }
+
+    @SneakyThrows
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> taskListPage(String user, long reference, String token, String page,
+                                             Map<String, Object> data) {
+        return taskListPage(user, reference, token, page, data, Map.of());
+    }
+
+    /**
+     * Posts a page as Manage Case does: data holds the current page and event_data every page visited in the session
+     * so far. For an existing case CCD merges only event_data over the stored case and ignores data.
+     */
+    @SneakyThrows
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> taskListPage(String user, long reference, String token, String page,
+                                             Map<String, Object> data, Map<String, Object> earlierPages) {
+        String eventId = SimpleCaseConfiguration.CLAIM_EVENT;
+        var eventData = new HashMap<String, Object>(earlierPages);
+        eventData.putAll(data);
+        var validate = buildRequest(user, BASE_URL + "/case-types/" + SimpleCaseConfiguration.CASE_TYPE
+            + "/validate?pageId=" + eventId + page, HttpPost::new);
+        withCcdAccept(validate, ACCEPT_CASE_DATA_VALIDATE);
+        validate.setEntity(new StringEntity(mapper.writeValueAsString(Map.of(
+            "data", data,
+            "event_data", eventData,
+            "event", Map.of("id", eventId),
+            "event_token", token,
+            "case_reference", String.valueOf(reference),
+            "ignore_warning", false
+        )), ContentType.APPLICATION_JSON));
+        try (var response = HttpClientBuilder.create().build().execute(validate)) {
+            var body = EntityUtils.toString(response.getEntity());
+            assertThat("validate returned " + body, response.getStatusLine().getStatusCode(), equalTo(200));
+            return (Map<String, Object>) mapper.readValue(body, Map.class).get("data");
+        }
     }
 
     @SneakyThrows
