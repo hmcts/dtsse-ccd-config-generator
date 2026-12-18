@@ -8,6 +8,28 @@ The central retain and dispose component remains responsible for retention via l
 
 Decentralised services are responsible for the deletion of locally held case data within their own databases.
 
+## What disposal deletes
+
+Disposal deletes the case's row in `ccd.case_data`. Foreign keys with `on delete cascade` then remove every row the
+SDK holds for that case:
+
+| Module | Tables removed with the case |
+| --- | --- |
+| `decentralised-runtime` | `ccd.case_event`, `ccd.case_event_audit`, `ccd.audit_log`, `ccd.case_event_significant_items`, `ccd.message_queue_candidates` |
+| `ccd-runtime-indexing` (tables created by `decentralised-runtime`) | `ccd.es_queue`, `ccd.es_dead_letter_queue` |
+| `task-management` (tables created by `decentralised-runtime`) | `ccd.task_outbox`, `ccd.task_outbox_history` |
+| `doc-toolkit` | `bundling.doc_job`, `bundling.doc_rendered` |
+
+Service tables are removed too if they reference `ccd.case_data` with `on delete cascade`. Otherwise the service's
+policy deletes them.
+
+Disposal does not delete:
+
+- documents the doc-toolkit has handed to the service. The service stores them and deletes them;
+- `ccd_data_migration.*` bookkeeping, which holds case ids and row versions, not case data;
+- `job_utils.case_job_run`, whose failure text can include the message of an exception thrown while processing a case;
+- anything held centrally, such as CCD case pointers and CDAM documents, which central retain and dispose handles.
+
 ## CCD definition configuration
 
 A decentralised case type must provide:

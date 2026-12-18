@@ -118,7 +118,7 @@ public final class DocumentConverter {
             Files.createDirectory(work.resolve("attempt-2")));
         warnings.addAll(letter.warnings());
         warnings.add(new ConversionWarning(Code.COLOUR_REDUCED_FOR_SIZE,
-            title + " was " + cmykSize + " bytes in CMYK, above " + threshold + " bytes ("
+            "The letter was " + cmykSize + " bytes in CMYK, above " + threshold + " bytes ("
                 + Math.round(options.greyscaleAboveFraction() * 100) + "% of the "
                 + options.maxOutputBytes() + " byte limit); it was converted in greyscale ("
                 + letter.size() + " bytes)."));
@@ -128,7 +128,7 @@ public final class DocumentConverter {
       }
       if (options.maxOutputBytes() > 0 && letter.size() > options.maxOutputBytes()) {
         throw new ConversionException(Reason.OUTPUT_TOO_LARGE,
-            title + " is " + letter.size() + " bytes as a print-ready PDF, above the "
+            "The letter is " + letter.size() + " bytes as a print-ready PDF, above the "
                 + options.maxOutputBytes() + " byte limit even in " + (letter.options().colour()
                 == PrintColour.GRAYSCALE ? "greyscale" : "CMYK") + ".");
       }
@@ -137,10 +137,10 @@ public final class DocumentConverter {
       succeeded = true;
       return result;
     } catch (IOException e) {
-      throw localIoFailure(title, e);
+      throw localIoFailure(e);
     } catch (RuntimeException e) {
       throw new ConversionException(Reason.INVALID_CONTENT,
-          title + " could not be converted: " + e.getClass().getSimpleName(), e);
+          "The letter could not be converted: " + e.getClass().getSimpleName(), e);
     } finally {
       // Also on an Error, such as running out of memory on a huge page.
       if (!succeeded) {
@@ -180,11 +180,7 @@ public final class DocumentConverter {
           mediaType = parts.size() == 1 ? converted.mediaType() : SupportedMediaTypes.PDF;
         }
         case PrintPart.AsIs asIs -> {
-          try {
-            PdfChecks.requireUsablePdf(asIs.pdf(), dir);
-          } catch (ConversionException e) {
-            throw new ConversionException(e.reason(), asIs.name() + ": " + e.getMessage(), e);
-          }
+          PdfChecks.requireUsablePdf(asIs.pdf(), dir);
           pieces.add(asIs.pdf());
           allPrintReady = false;
         }
@@ -194,10 +190,8 @@ public final class DocumentConverter {
           Path piece = WorkDirectory.createFile(dir, ".pdf");
           ConversionSource routed = new ConversionSource(source.file(), source.fileName(), type);
           if (SupportedMediaTypes.PDF.equals(type)) {
-            try (PDDocument document =
-                named(source, () -> PdfChecks.openUsablePdf(source.file(), dir))) {
-              pages = PdfPageFitter.fit(document, source.file(), source.fileName(), options, dir,
-                  piece);
+            try (PDDocument document = PdfChecks.openUsablePdf(source.file(), dir)) {
+              pages = PdfPageFitter.fit(document, source.file(), options, dir, piece);
             }
             allPrintReady = false;
           } else {
@@ -217,7 +211,7 @@ public final class DocumentConverter {
       output = WorkDirectory.createFile(dir, ".pdf");
       pages = PrintAssembler.join(pieces, title, options, allPrintReady, dir, output);
       if (!allPrintReady && options.standard() == PdfStandard.PDF_X_1A_2001) {
-        warnings.add(new ConversionWarning(Code.STANDARD_NOT_CLAIMED, title + " includes pages"
+        warnings.add(new ConversionWarning(Code.STANDARD_NOT_CLAIMED, "The letter includes pages"
             + " added or fitted as they are, which may not meet " + PdfX1a.CONFORMANCE
             + ", so it is not identified as " + PdfX1a.CONFORMANCE
             + ". Its converted pages meet it."));
@@ -240,10 +234,10 @@ public final class DocumentConverter {
       succeeded = true;
       return result;
     } catch (IOException e) {
-      throw localIoFailure(source.fileName(), e);
+      throw localIoFailure(e);
     } catch (RuntimeException e) {
       throw new ConversionException(Reason.INVALID_CONTENT,
-          source.fileName() + " could not be converted: " + e.getClass().getSimpleName(), e);
+          "The document could not be converted: " + e.getClass().getSimpleName(), e);
     } finally {
       if (!succeeded) {
         WorkDirectory.deleteRecursively(work);
@@ -252,9 +246,9 @@ public final class DocumentConverter {
   }
 
   /** Local disk trouble (full, unwritable) says nothing about the document: worth a retry. */
-  private static ConversionException localIoFailure(String name, IOException e) {
+  private static ConversionException localIoFailure(IOException e) {
     return new ConversionException(Reason.IO_FAILURE,
-        "Local I/O failed while converting " + name, true, e);
+        "Local I/O failed while converting a document", true, e);
   }
 
   private record Converted(int pages, String mediaType) {
@@ -273,7 +267,7 @@ public final class DocumentConverter {
     ConversionSource routed = new ConversionSource(source.file(), source.fileName(), type);
     if (print == null) {
       runConverter(converter, routed, output);
-      return new Converted(requireUsableOutput(converter, routed, output, work), type);
+      return new Converted(requireUsableOutput(converter, output, work), type);
     }
     PrintRenderer renderer = new PrintRenderer(print, work);
     if (converter instanceof BuiltInConverters.PrintsDirectly direct) {
@@ -281,7 +275,7 @@ public final class DocumentConverter {
       if (pages == 0) {
         // Zero is even, so nothing later would notice a letter part that prints nothing.
         throw new ConversionException(Reason.INVALID_CONTENT,
-            source.fileName() + " produced no pages to print");
+            "The document produced no pages to print");
       }
       return new Converted(pages, type);
     }
@@ -294,8 +288,8 @@ public final class DocumentConverter {
         intermediates.byPart().put(part, pdf);
       }
     }
-    try (PDDocument document = openUsableOutput(converter, routed, pdf, work)) {
-      return new Converted(renderer.renderPdf(document, source.fileName(), title, output), type);
+    try (PDDocument document = openUsableOutput(converter, pdf, work)) {
+      return new Converted(renderer.renderPdf(document, title, output), type);
     } finally {
       if (!keep) {
         Files.deleteIfExists(pdf);
@@ -311,12 +305,12 @@ public final class DocumentConverter {
     }
     if (SupportedMediaTypes.OFFICE.contains(type) && !docmosisConverts) {
       throw new ConversionException(Reason.CONVERTER_NOT_CONFIGURED,
-          source.fileName() + " is '" + type + "', which needs Docmosis, and no Docmosis "
+          "The document is '" + type + "', which needs Docmosis, and no Docmosis "
               + "client is configured. Set ccd.doc-toolkit.docmosis.convert-endpoint and "
               + "access-key, or call docmosis(...) on the DocToolkit builder.", type);
     }
     throw new ConversionException(Reason.UNSUPPORTED_MEDIA_TYPE,
-        source.fileName() + " is '" + (type.isEmpty() ? "of no known type" : type)
+        "The document is '" + (type.isEmpty() ? "of no known type" : type)
             + "', which cannot be converted. Supported types: " + supportedMediaTypes(), type);
   }
 
@@ -329,11 +323,11 @@ public final class DocumentConverter {
    * Checks a converter's output is a usable PDF, returning its page count. A restricted PDF is
    * saved again without its encryption, as PDFBox will not re-save it later with it.
    */
-  private static int requireUsableOutput(PdfConverter converter, ConversionSource source,
-      Path pdf, Path work) throws ConversionException, IOException {
+  private static int requireUsableOutput(PdfConverter converter, Path pdf, Path work)
+      throws ConversionException, IOException {
     Path unrestricted;
     int pages;
-    try (PDDocument document = openUsableOutput(converter, source, pdf, work)) {
+    try (PDDocument document = openUsableOutput(converter, pdf, work)) {
       pages = document.getNumberOfPages();
       if (!document.isEncrypted()) {
         return pages;
@@ -346,16 +340,14 @@ public final class DocumentConverter {
     return pages;
   }
 
-  private static PDDocument openUsableOutput(PdfConverter converter, ConversionSource source,
-      Path pdf, Path work) throws ConversionException {
+  private static PDDocument openUsableOutput(PdfConverter converter, Path pdf, Path work) throws ConversionException {
     try {
       return PdfChecks.openUsablePdf(pdf, work);
     } catch (ConversionException e) {
       // A PDF source's problems are the source's; any other converter produced a bad PDF.
       String what = converter instanceof BuiltInConverters.Pdf ? ""
-          : "the PDF it was converted to is unusable: ";
-      throw new ConversionException(e.reason(), source.fileName() + ": " + what + e.getMessage(),
-          e);
+          : "The PDF it was converted to is unusable: ";
+      throw new ConversionException(e.reason(), what + e.getMessage(), e);
     }
   }
 
@@ -368,18 +360,6 @@ public final class DocumentConverter {
     }
   }
 
-  interface Check<T> {
-    T run() throws ConversionException;
-  }
-
-  /** Runs a check, naming the source in any failure. */
-  static <T> T named(ConversionSource source, Check<T> check) throws ConversionException {
-    try {
-      return check.run();
-    } catch (ConversionException e) {
-      throw new ConversionException(e.reason(), source.fileName() + ": " + e.getMessage(), e);
-    }
-  }
 
   private static String effectiveType(ConversionSource source, List<ConversionWarning> warnings)
       throws ConversionException {
@@ -392,7 +372,7 @@ public final class DocumentConverter {
       length = in.readNBytes(head, 0, head.length);
     } catch (IOException e) {
       throw new ConversionException(Reason.IO_FAILURE,
-          "Could not read " + source.fileName(), true, e);
+          "Could not read the document", true, e);
     }
     // What the caller told us, for messages: an inferred type was never declared.
     String claim = inferred.isPresent()
@@ -401,25 +381,25 @@ public final class DocumentConverter {
     return switch (MediaTypeDetection.route(inferred.orElse(declared), head, length)) {
       case MediaTypeDetection.Routing.Route route -> {
         inferred.ifPresent(type -> warnings.add(new ConversionWarning(Code.MEDIA_TYPE_INFERRED,
-            source.fileName() + " has no usable media type; '" + type
+            "The document has no usable media type; '" + type
                 + "' was inferred from its file name.")));
         yield route.mediaType();
       }
       case MediaTypeDetection.Routing.RouteWithMismatch mismatch -> {
         warnings.add(UNTYPED.contains(declared)
             ? new ConversionWarning(Code.MEDIA_TYPE_INFERRED,
-                source.fileName() + " has no usable media type"
+                "The document has no usable media type"
                     + inferred.map(type -> " and its file name suggests '" + type + "'").orElse("")
                     + "; its content is '" + mismatch.detected() + "'.")
             : new ConversionWarning(Code.MEDIA_TYPE_MISMATCH,
-                source.fileName() + " was declared '" + declared
+                "The document was declared '" + declared
                     + "' but its content is '" + mismatch.detected()
                     + "'; it was converted as '" + mismatch.mediaType() + "'."));
         yield mismatch.mediaType();
       }
       case MediaTypeDetection.Routing.Irreconcilable conflict ->
           throw new ConversionException(Reason.MEDIA_TYPE_CONFLICT,
-              source.fileName() + " " + claim + " but is " + conflict.detectedDescription() + ".");
+              "The document " + claim + " but is " + conflict.detectedDescription() + ".");
     };
   }
 

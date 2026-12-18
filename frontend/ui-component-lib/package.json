@@ -1,6 +1,7 @@
 {
   "name": "@hmcts-cft/cft-ui-component-lib",
   "version": "0.1.0-alpha.3",
+  "license": "MIT",
   "description": "Shared SSR-first HMCTS CFT UI component library",
   "private": false,
   "type": "module",
@@ -14,7 +15,8 @@
     "src/nunjucks",
     "src/styles",
     "src/create-case/create-case-cascade.mjs",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && node ./scripts/prepare-cjs.mjs",
@@ -118,15 +120,13 @@
     "oxlint": "^1.98.0",
     "postcss-scss": "4.0.9",
     "sass-embedded": "2.1.0",
-    "stylelint": "16.26.1",
-    "stylelint-config-gds": "2.0.0",
+    "stylelint": "18.2.0",
+    "stylelint-config-gds": "github:Nooshu/stylelint-config-gds#576dd54aa40fb0ba47123851dae5cad296de32d1",
     "stylelint-order": "9.0.0",
     "typescript": "^7.0.0"
   },
   "overrides": {
     "glob": "^15.0.0",
-    "minimatch": "^11.0.8",
-    "stylelint-config-standard": "36.0.1",
-    "stylelint-config-standard-scss": "13.1.0"
+    "minimatch": "^11.0.8"
   }
 }

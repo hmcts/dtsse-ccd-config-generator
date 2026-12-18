@@ -149,3 +149,14 @@ Source for each part in the diagram is listed here:
 | SDK services | Task management | [`taskmanagement/`](../sdk/task-management/src/main/java/uk/gov/hmcts/ccd/sdk/taskmanagement) |
 | | Task outbox | [`TaskOutboxService.java`](../sdk/task-management/src/main/java/uk/gov/hmcts/ccd/sdk/taskmanagement/TaskOutboxService.java) |
 | | Bank holidays | [`bankholidays/`](../sdk/bank-holidays/src/main/java/uk/gov/hmcts/ccd/sdk/bankholidays) |
+
+The diagram leaves out these modules:
+
+| Module | Purpose |
+| --- | --- |
+| [`sdk/ccd-gradle-plugin`](../sdk/ccd-gradle-plugin) | Gradle plugin services apply. It adds `generateCCDConfig` and wires the SDK into the build |
+| [`sdk/ccd-data-migration-support`](../sdk/ccd-data-migration-support) | Moves existing case data from CCD into a decentralised service ([guide](ccd-data-migration-task.md)) |
+| [`sdk/ccd-sdk-test-support`](../sdk/ccd-sdk-test-support) | Integration-test helpers that drive events through the real runtime ([guide](testing-support.md)) |
+| [`sdk/job-utils`](../sdk/job-utils) | One-off jobs over a service's cases, such as backfills ([guide](job-utils.md)) |
+| [`sdk/ccd-sdk-bom`](../sdk/ccd-sdk-bom) | Bill of materials that aligns the versions of every SDK module |
+| [`frontend/ui-component-lib`](../frontend/ui-component-lib) | Server-rendered Nunjucks Manage Cases chrome and page shells, published as `@hmcts-cft/cft-ui-component-lib` |

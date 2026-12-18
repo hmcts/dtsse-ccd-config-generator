@@ -66,6 +66,23 @@ subprojects {
                 }
             }
         }
+        // Licence and source metadata in every published POM, the BOM included, so consumers' licence scanners
+        // do not report these artifacts as unlicensed.
+        publications.withType(MavenPublication).configureEach {
+            pom {
+                url = 'https://github.com/hmcts/dtsse-ccd-config-generator'
+                licenses {
+                    license {
+                        name = 'MIT License'
+                        url = 'https://opensource.org/licenses/MIT'
+                    }
+                }
+                scm {
+                    url = 'https://github.com/hmcts/dtsse-ccd-config-generator'
+                    connection = 'scm:git:https://github.com/hmcts/dtsse-ccd-config-generator.git'
+                }
+            }
+        }
     }
 }
 

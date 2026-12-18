@@ -6,7 +6,7 @@ plugins {
   id 'io.spring.dependency-management' version '1.1.7'
   id 'jacoco'
   id 'hmcts.ccd.sdk'
-  id 'com.github.hmcts.rse-cft-lib' version '0.19.2639'
+  id 'com.github.hmcts.rse-cft-lib' version '0.19.2643'
 }
 
 group = 'uk.gov.hmcts'
@@ -14,7 +14,7 @@ version = '0.0.1'
 
 dependencyManagement {
   imports {
-    mavenBom 'org.springframework.cloud:spring-cloud-dependencies:2026.0.0'
+    mavenBom 'org.springframework.cloud:spring-cloud-dependencies:2026.0.1'
     mavenBom 'com.azure.spring:spring-cloud-azure-dependencies:7.5.0'
   }
 }

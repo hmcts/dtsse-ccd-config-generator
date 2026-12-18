@@ -226,16 +226,15 @@ public final class PdfBundleAssembler {
             coverIndex >= 0 ? coverIndex : startIndex);
         if (!source.generated() && outline.copySourceOutline(documentOutlineItem, sourceOutline,
             newDoc.getDocumentCatalog(), startIndex)) {
-          log.warn("The document '{}' has an outline with a circular reference or nesting"
+          log.warn("Document {} has an outline with a circular reference or nesting"
               + " deeper than {} levels; the excess was dropped from the bundle's bookmarks.",
-              item.title(), OutlineBuilder.MAX_COPY_DEPTH);
+              itemOrdinal, OutlineBuilder.MAX_COPY_DEPTH);
         }
         recordPlacement(item, coverIndex, startIndex, pages);
         currentPage += pages;
       } catch (IOException | RuntimeException e) {
-        throw new IOException(String.format(
-            "Error processing, document title: %s, file name: %s",
-            item.title(), source.path().getFileName()), e);
+        // By position: titles and file names are the service's and can name the parties.
+        throw new IOException("Error processing document " + itemOrdinal + " of the bundle", e);
       }
     }
 
