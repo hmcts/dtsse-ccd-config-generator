@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.jms.JMSException;
 import jakarta.jms.Message;
 import java.lang.reflect.Proxy;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -76,12 +77,13 @@ class CcdCaseEventPublisherIntegrationTest {
   void publishesAMessageAsSoonAsItIsCommittedWhenListening() throws Exception {
     seedCases(CASE_A, CASE_B);
     var broker = new RecordingJmsTemplate(any -> false);
-    var listener = new CcdCaseEventNotificationListener(dataSource, publisher(broker, 3), 10_000);
-    listener.start();
+    // Longer than the waits below, so only a notification can publish in time.
+    var poller = poller(broker, Duration.ofMinutes(1), true);
+    poller.start();
     try {
       awaitListening();
-      // The first may be sent by the catch-up run after LISTEN; once it is published, only a notification can
-      // send the second, as nothing in this test runs the schedule.
+      // The first may be sent by the run on connecting; once it is published, only a notification can send the
+      // second within the poll interval.
       long first = enqueue(CASE_A);
       awaitUntil(() -> publishedIds().contains(first));
       long second = enqueue(CASE_B);
@@ -91,24 +93,24 @@ class CcdCaseEventPublisherIntegrationTest {
       assertThat(broker.sentIds()).containsExactly(first, second);
       assertThat(publishedIds()).containsExactlyInAnyOrder(first, second);
     } finally {
-      listener.stop();
+      poller.stop();
     }
   }
 
   @Test
-  void defersPublishingAfterTheBrokerFailsUntilTheBackOffEnds() throws Exception {
+  void defersPublishingForAPollIntervalAfterTheBrokerFails() throws Exception {
     seedCases(CASE_A, CASE_B);
     var firstSend = new AtomicBoolean(true);
     var broker = new RecordingJmsTemplate(id -> firstSend.getAndSet(false));
-    var listener = new CcdCaseEventNotificationListener(dataSource, publisher(broker, 3), 3_000);
-    listener.start();
+    var poller = poller(broker, Duration.ofSeconds(3), true);
+    poller.start();
     try {
       awaitListening();
       long failed = enqueue(CASE_A);
       awaitUntil(() -> !broker.sentIds().isEmpty());
       assertThat(broker.sentIds()).containsExactly(failed);
 
-      // Every send in that run failed, so this commit waits for the back-off rather than publishing at once.
+      // Every send in that run failed, so this commit waits for the poll interval rather than publishing at once.
       long next = enqueue(CASE_B);
       Thread.sleep(1_000);
       assertThat(broker.sentIds()).containsExactly(failed);
@@ -116,7 +118,7 @@ class CcdCaseEventPublisherIntegrationTest {
       awaitUntil(() -> publishedIds().size() == 2);
       assertThat(publishedIds()).containsExactlyInAnyOrder(failed, next);
     } finally {
-      listener.stop();
+      poller.stop();
     }
   }
 
@@ -132,6 +134,28 @@ class CcdCaseEventPublisherIntegrationTest {
     assertThat(publisher(new RecordingJmsTemplate(id -> true), 3).publishPendingCaseEvents()).isFalse();
   }
 
+  @Test
+  void publishesOnThePollWhenNotListening() throws Exception {
+    seedCases(CASE_A);
+    var broker = new RecordingJmsTemplate(any -> false);
+    var poller = poller(broker, Duration.ofMillis(200), false);
+    poller.start();
+    try {
+      long id = enqueue(CASE_A);
+      awaitUntil(() -> publishedIds().contains(id));
+      assertThat(broker.sentIds()).containsExactly(id);
+    } finally {
+      poller.stop();
+    }
+  }
+
+  private CcdCaseEventPoller poller(JmsTemplate broker, Duration pollInterval, boolean listen) {
+    var properties = properties(3);
+    properties.setPollInterval(pollInterval);
+    properties.setListenEnabled(listen);
+    return new CcdCaseEventPoller(dataSource, publisher(broker, 3), properties);
+  }
+
   private static void awaitUntil(BooleanSupplier condition) throws InterruptedException {
     long deadline = System.currentTimeMillis() + 10_000;
     while (!condition.getAsBoolean() && System.currentTimeMillis() < deadline) {
@@ -144,7 +168,7 @@ class CcdCaseEventPublisherIntegrationTest {
     while (System.currentTimeMillis() < deadline) {
       Integer listeners = jdbc.queryForObject(
           "select count(*) from pg_stat_activity where state = 'idle' and query = 'LISTEN "
-              + CcdCaseEventNotificationListener.CHANNEL + "'", Integer.class);
+              + CcdCaseEventPoller.CHANNEL + "'", Integer.class);
       if (listeners != null && listeners > 0) {
         return;
       }

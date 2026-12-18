@@ -308,7 +308,7 @@ The startup check is skipped for `generateCCDConfig`, cftlib tasks and Gradle `T
 The SDK's `ccd-servicebus-support` module provides:
 
 - a `JmsTemplate` configured for Azure Service Bus
-- a publisher governed by the `ccd.servicebus.*` properties. It sends case events as soon as they are committed, woken by PostgreSQL `LISTEN`/`NOTIFY` on its own thread and connection. `CcdCaseEventScheduler` still runs on its schedule as a backstop for missed notifications. Set `ccd.servicebus.listen-enabled: false` to publish on the schedule only, for example behind a connection pooler in transaction mode, which does not support `LISTEN`
+- a publisher governed by the `ccd.servicebus.*` properties. It runs on its own thread and sends case events as soon as they are committed, woken by PostgreSQL `LISTEN`/`NOTIFY` in the same way as the ES indexer. It also publishes every 10 seconds (`ccd.servicebus.poll-interval`), so a missed notification only delays a message until the next poll. Services do not need to configure a schedule. Set `ccd.servicebus.listen-enabled: false` to rely on the poll alone, for example behind a connection pooler in transaction mode, which does not support `LISTEN`
 - a startup validator that simply opens a producer on the configured destination and closes it immediately.
 
 Add it without a version; the SDK plugin's BOM supplies it:
@@ -332,11 +332,10 @@ Several SDK modules run work from Spring's `@Scheduled`:
 | Job | Module | Default schedule | Runs on |
 |---|---|---|---|
 | `TaskOutboxPoller` | `task-management` | every second | every replica; each claims a different batch |
-| `CcdCaseEventScheduler` | `ccd-servicebus-support` | every 10 seconds, as a backstop to publishing on commit | every replica; each claims different cases |
 | `RetainAndDisposeTask` | `decentralised-runtime` | 02:00 daily | one replica at a time (advisory lock) |
 | `BankHolidaysRefresher` | `bank-holidays` | daily | every replica |
 
-All of them, and any `@Scheduled` methods of your own, share the application's one task scheduler. Spring Boot gives it **one thread** unless you configure more, so a job that runs for a long time delays every other job on that replica. For example, a retain and dispose run that makes thousands of CCD calls stops task outbox and Service Bus publishing on its replica until it finishes. If Task Management is slow, the outbox poller does the same to Service Bus publishing.
+All of them, and any `@Scheduled` methods of your own, share the application's one task scheduler. Spring Boot gives it **one thread** unless you configure more, so a job that runs for a long time delays every other job on that replica. For example, a retain and dispose run that makes thousands of CCD calls stops task outbox publishing on its replica until it finishes. Service Bus publishing runs on its own thread and is not affected.
 
 Give the scheduler a thread for each SDK job you use, plus your own:
 

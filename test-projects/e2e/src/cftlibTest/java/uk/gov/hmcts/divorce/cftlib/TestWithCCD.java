@@ -169,7 +169,6 @@ import uk.gov.hmcts.rse.ccd.lib.test.CftlibTest;
     "spring.jms.servicebus.enabled=true",
     "ccd.servicebus.destination=ccd-case-events-test",
     "ccd.servicebus.scheduler-enabled=true",
-    "ccd.servicebus.schedule=*/1 * * * * *",
     "ccd.decentralised-runtime.retain-and-dispose.mode=live",
     "ccd.decentralised-runtime.retain-and-dispose.cron=-",
     "ccd.decentralised-runtime.retain-and-dispose.system-user.username=dummysystemupdate@test.com",
