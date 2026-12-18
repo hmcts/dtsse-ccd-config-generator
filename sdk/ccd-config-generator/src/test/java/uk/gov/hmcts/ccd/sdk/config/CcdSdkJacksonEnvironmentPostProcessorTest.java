@@ -2,8 +2,11 @@ package uk.gov.hmcts.ccd.sdk.config;
 
 import java.util.Map;
 import org.junit.Test;
+import org.springframework.boot.EnvironmentPostProcessor;
 import org.springframework.boot.SpringApplication;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
+import org.springframework.core.io.support.SpringFactoriesLoader;
+import org.springframework.core.io.support.SpringFactoriesLoader.FailureHandler;
 import org.springframework.mock.env.MockEnvironment;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -13,6 +16,16 @@ public class CcdSdkJacksonEnvironmentPostProcessorTest {
 
   private final CcdSdkJacksonEnvironmentPostProcessor processor =
       new CcdSdkJacksonEnvironmentPostProcessor();
+
+  @Test
+  public void isRegisteredUnderTheSpringBoot4EnvironmentPostProcessorKey() {
+    // The post-processors Spring Boot registers need constructor arguments; skip the ones that fail.
+    FailureHandler skipUninstantiable = FailureHandler.handleMessage((message, failure) -> { });
+
+    assertThat(SpringFactoriesLoader.forDefaultResourceLocation()
+        .load(EnvironmentPostProcessor.class, skipUninstantiable))
+        .hasAtLeastOneElementOfType(CcdSdkJacksonEnvironmentPostProcessor.class);
+  }
 
   @Test
   public void defaultsSpringBoot4HttpConversionToJackson2() {
