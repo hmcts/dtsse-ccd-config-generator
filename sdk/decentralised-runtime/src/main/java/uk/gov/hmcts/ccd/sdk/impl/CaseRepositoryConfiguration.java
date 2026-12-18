@@ -16,10 +16,13 @@ import uk.gov.hmcts.ccd.sdk.CaseRepository;
 @Configuration(proxyBeanMethods = false)
 class CaseRepositoryConfiguration {
 
-  @Bean
+  static final String CCD_SDK_CASE_REPOSITORY = "ccdSdkCaseRepository";
+
+  /** Named so that it does not clash with a service's own bean called {@code caseRepository}. */
+  @Bean(CCD_SDK_CASE_REPOSITORY)
   @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   @SuppressWarnings({"rawtypes", "unchecked"})
-  CaseRepository caseRepository(InjectionPoint injectionPoint, CaseProjectionService projectionService) {
+  CaseRepository ccdSdkCaseRepository(InjectionPoint injectionPoint, CaseProjectionService projectionService) {
     ResolvableType declared = declaredType(injectionPoint).as(CaseRepository.class);
     Class caseType = declared.getGeneric(0).resolve(Object.class);
     Class stateType = declared.getGeneric(1).resolve(Enum.class);

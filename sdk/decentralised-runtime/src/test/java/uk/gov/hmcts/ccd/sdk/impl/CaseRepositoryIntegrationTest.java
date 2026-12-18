@@ -252,6 +252,12 @@ class CaseRepositoryIntegrationTest {
       return new ObjectMapper();
     }
 
+    /** A service's own repository, named as services often name theirs. */
+    @Bean
+    Object caseRepository() {
+      return new Object();
+    }
+
     @Bean
     AppealView appealView() {
       return new AppealView();
