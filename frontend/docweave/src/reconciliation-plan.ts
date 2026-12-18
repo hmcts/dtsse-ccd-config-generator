@@ -84,7 +84,8 @@ export function createChangePlan(
     }
   }
 
-  for (const [id, previousChild] of previous) {
+  // Last first, as a closing paragraph may not outlive the nested list it follows.
+  for (const [id, previousChild] of [...previous].reverse()) {
     if (!target.has(id)) {
       changes.push({
         kind: "removed",
