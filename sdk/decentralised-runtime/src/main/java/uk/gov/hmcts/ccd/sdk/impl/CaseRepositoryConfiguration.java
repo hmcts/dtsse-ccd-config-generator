@@ -3,6 +3,7 @@ package uk.gov.hmcts.ccd.sdk.impl;
 import org.springframework.beans.factory.InjectionPoint;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
+import org.springframework.beans.factory.config.DependencyDescriptor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Scope;
@@ -29,9 +30,9 @@ class CaseRepositoryConfiguration {
   @SuppressWarnings({"rawtypes", "unchecked"})
   CaseRepository ccdSdkCaseRepository(InjectionPoint injectionPoint,
                                      ObjectProvider<CaseProjectionService> projectionService) {
-    ResolvableType declared = (injectionPoint.getField() == null
-        ? ResolvableType.forMethodParameter(injectionPoint.getMethodParameter())
-        : ResolvableType.forField(injectionPoint.getField())).as(CaseRepository.class);
+    // Spring's descriptor resolves the types against the injecting class, so a repository declared with type
+    // variables in a generic superclass gets its subclass's types.
+    ResolvableType declared = ((DependencyDescriptor) injectionPoint).getResolvableType().as(CaseRepository.class);
     Class caseType = declared.getGeneric(0).resolve();
     Class stateType = declared.getGeneric(1).resolve();
     if (caseType == null || stateType == null || !stateType.isEnum()) {

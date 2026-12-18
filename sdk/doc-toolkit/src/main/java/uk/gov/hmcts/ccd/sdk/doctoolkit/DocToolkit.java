@@ -52,9 +52,10 @@ public final class DocToolkit {
   }
 
   /**
-   * A rendered document in CDAM, not yet attached; {@code hashToken} is what attaching needs.
+   * A rendered document in CDAM, not yet attached; {@code hashToken} is what attaching needs, and
+   * {@code caseReference} the case it was stored for and is attached to.
    */
-  public record Stored(UploadedDoc uploaded, String hashToken) {
+  public record Stored(UploadedDoc uploaded, String hashToken, long caseReference) {
   }
 
   /**
@@ -85,7 +86,7 @@ public final class DocToolkit {
       }
       request.category().ifPresent(stored.document()::setCategoryId);
       return new Stored(new UploadedDoc(stored.document(), result.pageCount(), result.failures()),
-          stored.hashToken());
+          stored.hashToken(), caseReference);
     } finally {
       if (addedCase) {
         MDC.remove("caseReference");
@@ -93,9 +94,10 @@ public final class DocToolkit {
     }
   }
 
-  /** Attaches a stored document to its case; attaching it again does nothing. */
-  public void attach(Stored stored, long caseReference) {
+  /** Attaches a stored document to the case it was stored for; attaching it again does nothing. */
+  public void attach(Stored stored) {
     requireCdam();
+    long caseReference = stored.caseReference();
     try {
       cdam.attach(new CdamDocuments.Stored(stored.uploaded().document(), stored.hashToken()),
           caseReference);

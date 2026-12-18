@@ -310,7 +310,7 @@ transaction that records it:
 ```java
 DocToolkit.Stored stored = docToolkit.renderAndStore(request, caseReference);
 systemEvents.execute(caseReference, idempotencyKey, context -> {
-  docToolkit.attach(stored, caseReference);
+  docToolkit.attach(stored);
   notices.save(caseReference, stored.uploaded().document());
   return SystemEventResult.withoutStateTransition("noticeIssued", "Notice issued");
 });

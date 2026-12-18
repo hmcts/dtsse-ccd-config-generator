@@ -226,7 +226,7 @@ public final class DocJobWorker implements AutoCloseable {
         } catch (Exception e) {
           throw new HandlerFailed(e);
         }
-        toolkit.attach(stored, job.caseReference());
+        toolkit.attach(stored);
       });
     } catch (NotHeld notHeld) {
       log.info("Doc job {} was superseded or lost its lease; its result is handed to nobody", job);

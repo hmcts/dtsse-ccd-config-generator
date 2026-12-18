@@ -28,6 +28,7 @@ import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
     CaseRepositoryIntegrationTest.AppealView.class,
     CaseRepositoryIntegrationTest.ClaimView.class,
     CaseRepositoryIntegrationTest.Notes.class,
+    CaseRepositoryIntegrationTest.ClaimReader.class,
     CaseRepositoryIntegrationTest.OwnRepository.class
 })
 class CaseRepositoryIntegrationTest {
@@ -43,6 +44,9 @@ class CaseRepositoryIntegrationTest {
 
   @Autowired
   private CaseRepository<Claim, ClaimState> claims;
+
+  @Autowired
+  private ClaimReader claimReader;
 
   @Autowired
   private CaseRepository<Claim, AppealState> wrongCaseType;
@@ -85,6 +89,13 @@ class CaseRepositoryIntegrationTest {
 
     assertThat(found.state()).isEqualTo(ClaimState.Issued);
     assertThat(found.data()).isEqualTo(new Claim("Jane Doe", true));
+  }
+
+  @Test
+  void aRepositoryDeclaredInAGenericSuperclassGetsItsSubclassesTypes() {
+    long reference = claimEvents.seed(ClaimState.Issued, new Claim("Jane Doe", null));
+
+    assertThat(claimReader.cases.find(reference).orElseThrow().data()).isEqualTo(new Claim("Jane Doe", true));
   }
 
   @Test
@@ -167,6 +178,15 @@ class CaseRepositoryIntegrationTest {
     String summarise(Appeal appeal, AppealState state) {
       return appeal.appellant() + " at " + state;
     }
+  }
+
+  abstract static class Reader<C, S extends Enum<S>> {
+    @Autowired
+    CaseRepository<C, S> cases;
+  }
+
+  @Component
+  static class ClaimReader extends Reader<Claim, ClaimState> {
   }
 
   /** A service's own bean, named as services often name theirs. */
