@@ -11,10 +11,6 @@ public class CcdServiceBusProperties {
   @Setter
   private boolean schedulerEnabled = false;
 
-  // Publish as soon as messages are committed, using PostgreSQL LISTEN/NOTIFY; the schedule remains a backstop.
-  @Setter
-  private boolean listenEnabled = true;
-
   private final String messageType = "CASE_EVENT";
 
   @Setter

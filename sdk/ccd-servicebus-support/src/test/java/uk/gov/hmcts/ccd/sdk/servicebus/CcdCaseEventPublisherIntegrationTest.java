@@ -19,6 +19,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import javax.sql.DataSource;
@@ -75,17 +76,14 @@ class CcdCaseEventPublisherIntegrationTest {
   void publishesAMessageAsSoonAsItIsCommittedWhenListening() throws Exception {
     seedCases(CASE_A);
     var broker = new RecordingJmsTemplate(any -> false);
-    var listener = new CcdCaseEventNotificationListener(dataSource, publisher(broker, 3), properties(3));
+    var listener = new CcdCaseEventNotificationListener(dataSource, publisher(broker, 3));
     listener.start();
     try {
       awaitListening();
       long id = enqueue(CASE_A);
 
-      long deadline = System.currentTimeMillis() + 5_000;
       // A send is recorded before its row is marked published, so wait for the row.
-      while (publishedIds().isEmpty() && System.currentTimeMillis() < deadline) {
-        Thread.sleep(20);
-      }
+      awaitUntil(() -> !publishedIds().isEmpty());
       assertThat(broker.sentIds()).containsExactly(id);
       assertThat(publishedIds()).containsExactly(id);
     } finally {
@@ -94,29 +92,46 @@ class CcdCaseEventPublisherIntegrationTest {
   }
 
   @Test
-  void ignoresNotificationsForAWhileAfterAFailedSend() throws Exception {
+  void defersPublishingAfterTheBrokerFailsUntilTheBackOffEnds() throws Exception {
     seedCases(CASE_A, CASE_B);
     var firstSend = new AtomicBoolean(true);
     var broker = new RecordingJmsTemplate(id -> firstSend.getAndSet(false));
-    var listener = new CcdCaseEventNotificationListener(dataSource, publisher(broker, 3), properties(3));
+    var listener = new CcdCaseEventNotificationListener(dataSource, publisher(broker, 3), 3_000);
     listener.start();
     try {
       awaitListening();
-      long poisoned = enqueue(CASE_A);
-      long deadline = System.currentTimeMillis() + 5_000;
-      while (broker.sentIds().isEmpty() && System.currentTimeMillis() < deadline) {
-        Thread.sleep(20);
-      }
-      assertThat(broker.sentIds()).containsExactly(poisoned);
+      long failed = enqueue(CASE_A);
+      awaitUntil(() -> !broker.sentIds().isEmpty());
+      assertThat(broker.sentIds()).containsExactly(failed);
 
-      // Without the back-off this commit would publish, and retry the failed message, straight away.
+      // Every send in that run failed, so this commit waits for the back-off rather than publishing at once.
       long next = enqueue(CASE_B);
-      Thread.sleep(1_500);
+      Thread.sleep(1_000);
+      assertThat(broker.sentIds()).containsExactly(failed);
 
-      assertThat(broker.sentIds()).containsExactly(poisoned);
-      assertThat(unpublishedIds()).containsExactlyInAnyOrder(poisoned, next);
+      awaitUntil(() -> publishedIds().size() == 2);
+      assertThat(publishedIds()).containsExactlyInAnyOrder(failed, next);
     } finally {
       listener.stop();
+    }
+  }
+
+  @Test
+  void treatsTheBrokerAsAvailableWhenOnlySomeCasesFail() {
+    seedCases(CASE_A, CASE_B);
+    long poisoned = enqueue(CASE_A);
+    enqueue(CASE_B);
+
+    // A message that always fails must not stop other cases being published on commit.
+    assertThat(publisher(new RecordingJmsTemplate(id -> id == poisoned), 3).publishPendingWithoutCleanup())
+        .isTrue();
+    assertThat(publisher(new RecordingJmsTemplate(id -> true), 3).publishPendingWithoutCleanup()).isFalse();
+  }
+
+  private static void awaitUntil(BooleanSupplier condition) throws InterruptedException {
+    long deadline = System.currentTimeMillis() + 10_000;
+    while (!condition.getAsBoolean() && System.currentTimeMillis() < deadline) {
+      Thread.sleep(20);
     }
   }
 
@@ -124,8 +139,8 @@ class CcdCaseEventPublisherIntegrationTest {
     long deadline = System.currentTimeMillis() + 5_000;
     while (System.currentTimeMillis() < deadline) {
       Integer listeners = jdbc.queryForObject(
-          "select count(*) from pg_stat_activity where query = 'LISTEN " + CcdCaseEventNotificationListener.CHANNEL
-              + "'", Integer.class);
+          "select count(*) from pg_stat_activity where state = 'idle' and query = 'LISTEN "
+              + CcdCaseEventNotificationListener.CHANNEL + "'", Integer.class);
       if (listeners != null && listeners > 0) {
         return;
       }

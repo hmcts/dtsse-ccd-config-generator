@@ -11,6 +11,8 @@ import javax.sql.DataSource;
 import lombok.extern.slf4j.Slf4j;
 import org.postgresql.PGConnection;
 import org.postgresql.PGNotification;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
@@ -28,48 +30,52 @@ import org.springframework.stereotype.Component;
     name = {"spring.jms.servicebus.enabled", "ccd.servicebus.scheduler-enabled"},
     havingValue = "true"
 )
+@ConditionalOnBooleanProperty(name = "ccd.servicebus.listen-enabled", matchIfMissing = true)
 public class CcdCaseEventNotificationListener implements SmartLifecycle {
 
   static final String CHANNEL = "ccd_message_queue_changed";
   // How long to wait for a notification before checking for shutdown; nothing is queried when it expires.
-  private static final int WAIT_MS = 1000;
-  private static final int RECONNECT_DELAY_MS = 1000;
-  // After a failed send, notifications are ignored for this long so that an unavailable broker or a poisoned
-  // message is not retried on every commit. The scheduled run keeps retrying meanwhile.
-  private static final long FAILURE_BACKOFF_MS = 10_000;
+  private static final long WAIT_MS = 1000;
+  private static final long RECONNECT_DELAY_MS = 1000;
+  // While the broker looks unavailable, publishing waits this long rather than retrying on every commit.
+  private static final long BROKER_BACKOFF_MS = 10_000;
 
   private final DataSource dataSource;
   private final CcdCaseEventPublisher publisher;
-  private final CcdServiceBusProperties properties;
+  private final long brokerBackoffMs;
   private final AtomicBoolean running = new AtomicBoolean(false);
-  private volatile boolean stopping;
-  private long ignoreNotificationsUntil;
+  private AtomicBoolean stopWorker;
   private ExecutorService worker;
+  // Only touched by the worker thread.
+  private long backOffUntil;
+  private boolean notified;
 
-  public CcdCaseEventNotificationListener(DataSource dataSource, CcdCaseEventPublisher publisher,
-                                          CcdServiceBusProperties properties) {
+  @Autowired
+  public CcdCaseEventNotificationListener(DataSource dataSource, CcdCaseEventPublisher publisher) {
+    this(dataSource, publisher, BROKER_BACKOFF_MS);
+  }
+
+  CcdCaseEventNotificationListener(DataSource dataSource, CcdCaseEventPublisher publisher, long brokerBackoffMs) {
     this.dataSource = dataSource;
     this.publisher = publisher;
-    this.properties = properties;
+    this.brokerBackoffMs = brokerBackoffMs;
   }
 
   @Override
   public void start() {
-    if (!properties.isListenEnabled()) {
-      log.info("CCD Service Bus notification listener disabled; publishing on the schedule only");
-      return;
-    }
     if (running.compareAndSet(false, true)) {
-      stopping = false;
+      // Each worker has its own flag, so one that outlives stop() still ends rather than running alongside the next.
+      AtomicBoolean stop = new AtomicBoolean(false);
+      stopWorker = stop;
       worker = Executors.newSingleThreadExecutor(runnable -> new Thread(runnable, "ccd-servicebus-listener"));
-      worker.submit(this::listen);
+      worker.submit(() -> listen(stop));
     }
   }
 
   @Override
   public void stop() {
     if (running.compareAndSet(true, false)) {
-      stopping = true;
+      stopWorker.set(true);
       worker.shutdownNow();
       try {
         if (!worker.awaitTermination(30, TimeUnit.SECONDS)) {
@@ -86,8 +92,8 @@ public class CcdCaseEventNotificationListener implements SmartLifecycle {
     return running.get();
   }
 
-  private void listen() {
-    while (!stopping) {
+  private void listen(AtomicBoolean stop) {
+    while (!stop.get()) {
       try (Connection connection = dataSource.getConnection()) {
         connection.setAutoCommit(true);
         try (Statement statement = connection.createStatement()) {
@@ -97,36 +103,45 @@ public class CcdCaseEventNotificationListener implements SmartLifecycle {
           PGConnection pgConnection = connection.unwrap(PGConnection.class);
           log.info("CCD Service Bus publisher listening for PostgreSQL notifications on {}", CHANNEL);
 
-          while (!stopping) {
-            PGNotification[] notifications = pgConnection.getNotifications(WAIT_MS);
-            if (notifications != null && notifications.length > 0
-                && System.currentTimeMillis() >= ignoreNotificationsUntil) {
+          // Catches up on anything committed while not listening.
+          notified = true;
+          while (!stop.get()) {
+            long backOffRemaining = backOffUntil - System.currentTimeMillis();
+            if (notified && backOffRemaining <= 0) {
+              notified = false;
               publish();
+              continue;
+            }
+            // getNotifications(0) would block until a notification arrives, so always wait at least 1ms.
+            long waitMs = notified ? Math.max(1, Math.min(WAIT_MS, backOffRemaining)) : WAIT_MS;
+            PGNotification[] notifications = pgConnection.getNotifications((int) waitMs);
+            if (notifications != null && notifications.length > 0) {
+              notified = true;
             }
           }
         } finally {
           unlistenQuietly(connection);
         }
       } catch (Throwable ex) {
-        if (stopping) {
+        if (stop.get()) {
           log.debug("CCD Service Bus notification listener stopped after shutdown signal", ex);
         } else {
           log.warn("CCD Service Bus notification listener failed; reconnecting", ex);
-          sleepBeforeReconnect();
+          sleepBeforeReconnect(stop);
         }
       }
     }
   }
 
   private void publish() {
-    boolean succeeded = false;
+    boolean brokerAvailable = false;
     try {
-      succeeded = publisher.publishPendingWithoutCleanup();
+      brokerAvailable = publisher.publishPendingWithoutCleanup();
     } catch (RuntimeException ex) {
       log.error("CCD Service Bus publish after notification failed", ex);
     }
-    if (!succeeded) {
-      ignoreNotificationsUntil = System.currentTimeMillis() + FAILURE_BACKOFF_MS;
+    if (!brokerAvailable) {
+      backOffUntil = System.currentTimeMillis() + brokerBackoffMs;
     }
   }
 
@@ -143,12 +158,12 @@ public class CcdCaseEventNotificationListener implements SmartLifecycle {
     }
   }
 
-  private void sleepBeforeReconnect() {
+  private void sleepBeforeReconnect(AtomicBoolean stop) {
     try {
       Thread.sleep(RECONNECT_DELAY_MS);
     } catch (InterruptedException ex) {
       Thread.currentThread().interrupt();
-      stopping = true;
+      stop.set(true);
     }
   }
 }

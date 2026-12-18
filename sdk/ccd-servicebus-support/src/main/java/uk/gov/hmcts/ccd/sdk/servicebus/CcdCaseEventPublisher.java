@@ -44,7 +44,10 @@ public class CcdCaseEventPublisher {
     publish(true);
   }
 
-  /** Publishes pending messages without the retention clean-up. Returns false if any send failed. */
+  /**
+   * Publishes pending messages without the retention clean-up. Returns false if the broker looks unavailable: a
+   * batch of sends failed in a row, or every send failed. A single failing case alone does not count.
+   */
   boolean publishPendingWithoutCleanup() {
     return publish(false);
   }
@@ -94,7 +97,7 @@ public class CcdCaseEventPublisher {
     } else if (removeExpired) {
       log.info("No CCD case event messages published in this run");
     }
-    return run.failedCases.isEmpty();
+    return !run.brokerUnavailable() && (totalPublished > 0 || run.failedCases.isEmpty());
   }
 
   private BatchResult publishBatch(PublishRun run) {
