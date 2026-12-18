@@ -86,8 +86,8 @@
     "oxlint": "^1.98.0",
     "postcss-scss": "4.0.9",
     "sass-embedded": "2.1.0",
-    "stylelint": "16.26.1",
-    "stylelint-config-gds": "2.0.0",
+    "stylelint": "18.2.0",
+    "stylelint-config-gds": "github:Nooshu/stylelint-config-gds#576dd54aa40fb0ba47123851dae5cad296de32d1",
     "stylelint-order": "9.0.0",
     "supertest": "7.3.2",
     "tsx": "4.23.16",
@@ -97,9 +97,5 @@
   "allowScripts": {
     "esbuild@0.28.2": true,
     "fsevents@2.3.3": true
-  },
-  "overrides": {
-    "stylelint-config-standard": "36.0.1",
-    "stylelint-config-standard-scss": "13.1.0"
   }
 }

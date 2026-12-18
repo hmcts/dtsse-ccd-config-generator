@@ -2,30 +2,49 @@
 // frontend packages peer on (govuk-frontend v6.6.0):
 // https://github.com/alphagov/govuk-frontend/blob/v6.6.0/stylelint.config.js
 //
-// The code govuk-frontend ships is the standard we write CSS to, so its config,
-// plugin and package versions are copied as they are, not taken from the
-// published stylelint-config-gds alone. When the govuk-frontend peer is bumped,
-// diff its stylelint.config.js and the stylelint* versions in its
-// package-lock.json, and bring this file and each package's pinned
-// devDependencies and overrides into step.
+// The code govuk-frontend ships is the standard we write CSS to, so its rules
+// (property order, custom property pattern, Sass rules) are copied as they are.
+// When the govuk-frontend peer is bumped, diff its stylelint.config.js and
+// bring this file into step.
+//
+// Temporary deviation (CFTD-144): Stylelint 18 and a fork of
+// stylelint-config-gds. govuk-frontend v6.6.0 runs Stylelint 16 with
+// stylelint-config-gds 2.0.0, and the published stylelint-config-gds (3.0.0)
+// stops at Stylelint 17. Until GDS publish a release for Stylelint 18, each
+// package installs the fork at a pinned commit:
+//
+//   npm install --save-dev stylelint@18 "github:Nooshu/stylelint-config-gds#576dd54aa40fb0ba47123851dae5cad296de32d1"
+//
+// The fork is upstream stylelint-config-gds with Stylelint 18 support: it
+// depends on stylelint-config-standard 41 and stylelint-config-standard-scss 18,
+// drops declaration-block-single-line-max-declarations (removed in Stylelint
+// 18), and needs the .js extension in extends paths. Once GDS release it,
+// swap the github: dependency for the npm version in both packages. Nothing
+// else here should need to change.
 //
 // One change of shape, not of rules: govuk-frontend has only Sass sources, so
 // it applies stylelint-config-gds/scss to everything. Our packages also ship
 // plain .css, where Sass rules such as scss/comment-no-loud would demand
-// comments CSS cannot parse. Plain CSS therefore takes stylelint-config-gds/css,
-// Sass takes stylelint-config-gds/scss, and both take govuk-frontend's own rules.
+// comments CSS cannot parse. Plain CSS therefore takes stylelint-config-gds/css.js,
+// Sass takes stylelint-config-gds/scss.js, and both take govuk-frontend's own rules.
 //
 // Left out: govuk-frontend's postcss-markdown overrides for its own docs, and
 // the ignore globs for its repository layout.
 //
 // Each package's stylelint.config.mjs builds its config from this file. Plugins
 // and extends resolve from that package's node_modules.
+//
+// classPattern replaces the GDS class name pattern in both syntaxes. The Sass
+// config turns off the core selector-class-pattern and uses
+// scss/selector-class-pattern in its place, so the Sass override does the same
+// with classPattern. Otherwise the CSS rule would carry on in .scss files too.
+// stylelint-config-test-suite.mjs checks that each package's config behaves.
 
 /** @param {{ classPattern?: unknown[] }} [options] */
 export function govukFrontendStylelintConfig({ classPattern } = {}) {
   /** @type {import('stylelint').Config} */
   return {
-    extends: 'stylelint-config-gds/css',
+    extends: 'stylelint-config-gds/css.js',
     ignoreFiles: ['**/dist/**', '**/build/**', '**/coverage/**', '**/node_modules/**'],
     plugins: ['stylelint-order'],
     rules: {
@@ -307,10 +326,14 @@ export function govukFrontendStylelintConfig({ classPattern } = {}) {
       {
         customSyntax: 'postcss-scss',
         files: ['**/*.scss'],
-        extends: 'stylelint-config-gds/scss',
+        extends: 'stylelint-config-gds/scss.js',
         rules: {
           'scss/function-disallowed-list': ['if'],
-          'scss/no-global-function-names': true
+          'scss/no-global-function-names': true,
+          ...(classPattern && {
+            'selector-class-pattern': null,
+            'scss/selector-class-pattern': classPattern
+          })
         }
       }
     ]

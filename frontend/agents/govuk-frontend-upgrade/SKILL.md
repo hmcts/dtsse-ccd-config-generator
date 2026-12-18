@@ -115,6 +115,12 @@ standard our CSS is written to:
    `stylelint-config-standard-scss` versions from that tag's
    `package-lock.json`. Pin the first four as exact devDependencies, and the
    last two in `overrides`, in both packages.
+   While the CFTD-144 stopgap is in place (Stylelint 18 with the
+   `Nooshu/stylelint-config-gds` fork, see the header of
+   `frontend/govuk-frontend-stylelint.mjs`), keep Stylelint and the fork as
+   they are unless the new release lints with Stylelint 18 or later. If it
+   does, and GDS have published a release for it, move to that and drop the
+   fork.
 3. Run `npm run lint:css:fix` then `npm run lint` in each package.
 
 ### 3. Confirm install paths still match how we wire Nunjucks and Sass

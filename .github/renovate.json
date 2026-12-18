@@ -93,44 +93,24 @@
       "allowedVersions": "/^[0-5]\\./"
     },
     {
-      "description": "The frontend packages (frontend/docweave, frontend/ui-component-lib) follow govuk-frontend v6.6.0, which lints with stylelint 16 and stylelint-config-gds 2.0.0. stylelint-config-gds 3 needs stylelint ^17.4.0 and is not compatible with stylelint 18 (#1510 and #1511 broke the frontend checks on master). stylelint-config-gds 2 needs stylelint ^16 and the overrides pin stylelint-config-standard 36 and stylelint-config-standard-scss 13, so all four stay on their current major until govuk-frontend moves. Remove this rule to have Renovate propose them again.",
+      "description": "CFTD-144: the frontend packages (frontend/docweave, frontend/ui-component-lib) run Stylelint 18 with a fork of stylelint-config-gds pinned to a commit (github:Nooshu/stylelint-config-gds#576dd54…), a stopgap until GDS publish a stylelint-config-gds release for Stylelint 18. See frontend/govuk-frontend-stylelint.mjs. Stylelint stays on 18 because that is what the fork supports. When GDS release, swap the fork for the npm version and remove this rule.",
       "matchManagers": [
         "npm"
       ],
       "matchPackageNames": [
         "stylelint"
       ],
-      "allowedVersions": "<17.0.0"
+      "allowedVersions": "<19.0.0"
     },
     {
-      "description": "The frontend packages (frontend/docweave, frontend/ui-component-lib) follow govuk-frontend v6.6.0, which lints with stylelint 16 and stylelint-config-gds 2.0.0. stylelint-config-gds 3 needs stylelint ^17.4.0 and is not compatible with stylelint 18 (#1510 and #1511 broke the frontend checks on master). stylelint-config-gds 2 needs stylelint ^16 and the overrides pin stylelint-config-standard 36 and stylelint-config-standard-scss 13, so all four stay on their current major until govuk-frontend moves. Remove this rule to have Renovate propose them again.",
+      "description": "CFTD-144: the frontend packages (frontend/docweave, frontend/ui-component-lib) run Stylelint 18 with a fork of stylelint-config-gds pinned to a commit (github:Nooshu/stylelint-config-gds#576dd54…), a stopgap until GDS publish a stylelint-config-gds release for Stylelint 18. See frontend/govuk-frontend-stylelint.mjs. Renovate must not move the pinned commit. Swap the fork for the GDS npm release by hand, then remove this rule.",
       "matchManagers": [
         "npm"
       ],
-      "matchPackageNames": [
+      "matchDepNames": [
         "stylelint-config-gds"
       ],
-      "allowedVersions": "<3.0.0"
-    },
-    {
-      "description": "The frontend packages (frontend/docweave, frontend/ui-component-lib) follow govuk-frontend v6.6.0, which lints with stylelint 16 and stylelint-config-gds 2.0.0. stylelint-config-gds 3 needs stylelint ^17.4.0 and is not compatible with stylelint 18 (#1510 and #1511 broke the frontend checks on master). stylelint-config-gds 2 needs stylelint ^16 and the overrides pin stylelint-config-standard 36 and stylelint-config-standard-scss 13, so all four stay on their current major until govuk-frontend moves. Remove this rule to have Renovate propose them again.",
-      "matchManagers": [
-        "npm"
-      ],
-      "matchPackageNames": [
-        "stylelint-config-standard"
-      ],
-      "allowedVersions": "<37.0.0"
-    },
-    {
-      "description": "The frontend packages (frontend/docweave, frontend/ui-component-lib) follow govuk-frontend v6.6.0, which lints with stylelint 16 and stylelint-config-gds 2.0.0. stylelint-config-gds 3 needs stylelint ^17.4.0 and is not compatible with stylelint 18 (#1510 and #1511 broke the frontend checks on master). stylelint-config-gds 2 needs stylelint ^16 and the overrides pin stylelint-config-standard 36 and stylelint-config-standard-scss 13, so all four stay on their current major until govuk-frontend moves. Remove this rule to have Renovate propose them again.",
-      "matchManagers": [
-        "npm"
-      ],
-      "matchPackageNames": [
-        "stylelint-config-standard-scss"
-      ],
-      "allowedVersions": "<14.0.0"
+      "enabled": false
     }
   ]
 }
