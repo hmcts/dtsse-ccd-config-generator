@@ -41,39 +41,25 @@ public class CcdCaseEventPublisher {
 
   /** Publishes pending messages, then removes published ones past the retention period. */
   public void publishPendingCaseEvents() {
-    int published = publishPending();
-    if (published < 0) {
-      return;
-    }
-
-    if (properties.getPublishedRetentionDays() > 0) {
-      LocalDateTime cutoff = LocalDateTime.now().minusDays(properties.getPublishedRetentionDays());
-      int removed = repository.deletePublishedBefore(properties.getMessageType(), cutoff);
-      if (removed > 0) {
-        log.info("Removed {} published message_queue_candidates record(s) older than {}", removed, cutoff);
-      }
-    }
-
-    if (published == 0) {
-      log.info("No CCD case event messages published in this run");
-    }
+    publish(true);
   }
 
-  /**
-   * Publishes pending messages without the retention clean-up, and returns how many were published, or -1 if no
-   * destination is configured.
-   */
-  int publishPending() {
+  /** Publishes pending messages without the retention clean-up. Returns false if any send failed. */
+  boolean publishPendingWithoutCleanup() {
+    return publish(false);
+  }
+
+  private boolean publish(boolean removeExpired) {
     String destination = properties.getDestination();
     if (destination == null || destination.isBlank()) {
       log.warn("No CCD Service Bus destination configured; skipping publish run");
-      return -1;
+      return true;
     }
 
     int totalPublished = 0;
     PublishRun run = new PublishRun(properties.getBatchSize());
 
-    while (!run.brokerUnavailable()) {
+    while (!run.brokerUnavailable() && !Thread.currentThread().isInterrupted()) {
       BatchResult result = transactionTemplate.execute(status -> publishBatch(run));
       if (result == null) {
         break;
@@ -94,10 +80,21 @@ public class CcdCaseEventPublisher {
       log.error("Failed to publish message_queue_candidates for {} case(s); they will be retried in a later run",
           run.failedCases.size());
     }
+
+    if (removeExpired && properties.getPublishedRetentionDays() > 0) {
+      LocalDateTime cutoff = LocalDateTime.now().minusDays(properties.getPublishedRetentionDays());
+      int removed = repository.deletePublishedBefore(properties.getMessageType(), cutoff);
+      if (removed > 0) {
+        log.info("Removed {} published message_queue_candidates record(s) older than {}", removed, cutoff);
+      }
+    }
+
     if (totalPublished > 0) {
       log.info("Published {} CCD case event message(s) to {}", totalPublished, destination);
+    } else if (removeExpired) {
+      log.info("No CCD case event messages published in this run");
     }
-    return totalPublished;
+    return run.failedCases.isEmpty();
   }
 
   private BatchResult publishBatch(PublishRun run) {

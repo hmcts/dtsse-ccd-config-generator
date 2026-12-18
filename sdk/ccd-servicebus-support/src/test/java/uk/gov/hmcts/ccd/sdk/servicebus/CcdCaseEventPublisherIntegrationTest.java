@@ -18,6 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import javax.sql.DataSource;
@@ -81,11 +82,39 @@ class CcdCaseEventPublisherIntegrationTest {
       long id = enqueue(CASE_A);
 
       long deadline = System.currentTimeMillis() + 5_000;
-      while (broker.sentIds().isEmpty() && System.currentTimeMillis() < deadline) {
+      // A send is recorded before its row is marked published, so wait for the row.
+      while (publishedIds().isEmpty() && System.currentTimeMillis() < deadline) {
         Thread.sleep(20);
       }
       assertThat(broker.sentIds()).containsExactly(id);
       assertThat(publishedIds()).containsExactly(id);
+    } finally {
+      listener.stop();
+    }
+  }
+
+  @Test
+  void ignoresNotificationsForAWhileAfterAFailedSend() throws Exception {
+    seedCases(CASE_A, CASE_B);
+    var firstSend = new AtomicBoolean(true);
+    var broker = new RecordingJmsTemplate(id -> firstSend.getAndSet(false));
+    var listener = new CcdCaseEventNotificationListener(dataSource, publisher(broker, 3), properties(3));
+    listener.start();
+    try {
+      awaitListening();
+      long poisoned = enqueue(CASE_A);
+      long deadline = System.currentTimeMillis() + 5_000;
+      while (broker.sentIds().isEmpty() && System.currentTimeMillis() < deadline) {
+        Thread.sleep(20);
+      }
+      assertThat(broker.sentIds()).containsExactly(poisoned);
+
+      // Without the back-off this commit would publish, and retry the failed message, straight away.
+      long next = enqueue(CASE_B);
+      Thread.sleep(1_500);
+
+      assertThat(broker.sentIds()).containsExactly(poisoned);
+      assertThat(unpublishedIds()).containsExactlyInAnyOrder(poisoned, next);
     } finally {
       listener.stop();
     }

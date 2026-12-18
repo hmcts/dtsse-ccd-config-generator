@@ -1,6 +1,7 @@
 package uk.gov.hmcts.ccd.sdk.servicebus;
 
 import java.sql.Connection;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -33,12 +34,16 @@ public class CcdCaseEventNotificationListener implements SmartLifecycle {
   // How long to wait for a notification before checking for shutdown; nothing is queried when it expires.
   private static final int WAIT_MS = 1000;
   private static final int RECONNECT_DELAY_MS = 1000;
+  // After a failed send, notifications are ignored for this long so that an unavailable broker or a poisoned
+  // message is not retried on every commit. The scheduled run keeps retrying meanwhile.
+  private static final long FAILURE_BACKOFF_MS = 10_000;
 
   private final DataSource dataSource;
   private final CcdCaseEventPublisher publisher;
   private final CcdServiceBusProperties properties;
   private final AtomicBoolean running = new AtomicBoolean(false);
   private volatile boolean stopping;
+  private long ignoreNotificationsUntil;
   private ExecutorService worker;
 
   public CcdCaseEventNotificationListener(DataSource dataSource, CcdCaseEventPublisher publisher,
@@ -88,14 +93,19 @@ public class CcdCaseEventNotificationListener implements SmartLifecycle {
         try (Statement statement = connection.createStatement()) {
           statement.execute("LISTEN " + CHANNEL);
         }
-        PGConnection pgConnection = connection.unwrap(PGConnection.class);
-        log.info("CCD Service Bus publisher listening for PostgreSQL notifications on {}", CHANNEL);
+        try {
+          PGConnection pgConnection = connection.unwrap(PGConnection.class);
+          log.info("CCD Service Bus publisher listening for PostgreSQL notifications on {}", CHANNEL);
 
-        while (!stopping) {
-          PGNotification[] notifications = pgConnection.getNotifications(WAIT_MS);
-          if (notifications != null && notifications.length > 0) {
-            publish();
+          while (!stopping) {
+            PGNotification[] notifications = pgConnection.getNotifications(WAIT_MS);
+            if (notifications != null && notifications.length > 0
+                && System.currentTimeMillis() >= ignoreNotificationsUntil) {
+              publish();
+            }
           }
+        } finally {
+          unlistenQuietly(connection);
         }
       } catch (Throwable ex) {
         if (stopping) {
@@ -109,11 +119,27 @@ public class CcdCaseEventNotificationListener implements SmartLifecycle {
   }
 
   private void publish() {
+    boolean succeeded = false;
     try {
-      publisher.publishPending();
+      succeeded = publisher.publishPendingWithoutCleanup();
     } catch (RuntimeException ex) {
-      // Keep listening; the scheduled run retries whatever was left unpublished.
       log.error("CCD Service Bus publish after notification failed", ex);
+    }
+    if (!succeeded) {
+      ignoreNotificationsUntil = System.currentTimeMillis() + FAILURE_BACKOFF_MS;
+    }
+  }
+
+  // The connection goes back to the pool, so it must not stay subscribed.
+  private void unlistenQuietly(Connection connection) {
+    try {
+      if (!connection.isClosed()) {
+        try (Statement statement = connection.createStatement()) {
+          statement.execute("UNLISTEN " + CHANNEL);
+        }
+      }
+    } catch (SQLException ex) {
+      log.debug("Failed to unlisten CCD Service Bus notification channel", ex);
     }
   }
 
