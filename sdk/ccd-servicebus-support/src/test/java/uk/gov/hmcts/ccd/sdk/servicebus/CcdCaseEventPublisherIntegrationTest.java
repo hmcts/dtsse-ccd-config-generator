@@ -76,7 +76,7 @@ class CcdCaseEventPublisherIntegrationTest {
   void publishesAMessageAsSoonAsItIsCommittedWhenListening() throws Exception {
     seedCases(CASE_A, CASE_B);
     var broker = new RecordingJmsTemplate(any -> false);
-    var listener = new CcdCaseEventNotificationListener(dataSource, publisher(broker, 3));
+    var listener = new CcdCaseEventNotificationListener(dataSource, publisher(broker, 3), 10_000);
     listener.start();
     try {
       awaitListening();
