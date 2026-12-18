@@ -51,6 +51,19 @@ For a map of the repository's main parts and how they relate, see the [architect
 
 ## Local development (this repository)
 
+You need:
+
+* Java 21. The Gradle wrapper fetches Gradle itself.
+* Docker, for the local CCD stack (`bootWithCCD`) and the Testcontainers-based tests.
+* SSH access to GitHub: most submodules under `test-projects/` use `git@github.com:` URLs.
+* Node 26 (the version CI uses) for the frontend packages. `./gradlew check` runs `:ui-component-lib:check`
+  and `:docweave:check`, which need it.
+* Optional: Ghostscript (`GhostscriptCrossCheckTest` is skipped without it) and the PostgreSQL client tools
+  (`verifyCcdMigration`).
+
+`./gradlew check` is the full suite, including the consumer services under `test-projects/`. For a change
+to the SDK alone, `./gradlew :sdk:check` is much quicker.
+
 Clone with submodules, then bring up the local CCD stack from the e2e project:
 
 ```bash
@@ -80,8 +93,18 @@ and [`frontend/AGENTS.md`](frontend/AGENTS.md).
 
 ## Requirements
 
-* Gradle 8.14.9 for Spring Boot 4
+* Gradle 8.14.5 or later for Spring Boot 4 (this repository uses 8.14.9)
 * Java 21
+
+## Versions and branches
+
+| Branch | Releases | Spring Boot |
+|---|---|---|
+| `master` | 8.x | 4 |
+| `7.x` | 7.x | 3 |
+
+New work goes to `master`. Fixes that services still on Spring Boot 3 need are also made on `7.x`. A
+doc-toolkit change that alters rendered output must go to both (see [AGENTS.md](AGENTS.md)).
 
 Services moving to Spring Boot 4 should follow the
 [Spring Boot 4 upgrade guide](docs/upgrading-to-spring-boot-4.md). It covers the required Jackson 2
@@ -193,11 +216,12 @@ dependencies {
 Once created it can be converted to an XLSX by using the [ccd-definition-processor](https://github.com/hmcts/ccd-definition-processor/):
 
 ```shell
+mkdir -p build/xlsx
 docker run --pull always --user $UID --rm \
-  -v build/ccd-definition:/tmp/ccd-definition \
-  -v build/xslx:/tmp/ccd-definition.xlsx \
+  -v "$PWD/build/ccd-definition:/tmp/ccd-definition" \
+  -v "$PWD/build/xlsx:/tmp/xlsx" \
   hmctspublic.azurecr.io/ccd/definition-processor:latest \
-  json2xlsx -D /tmp/ccd-definition -o /tmp/ccd-definition.xlsx
+  json2xlsx -D /tmp/ccd-definition -o /tmp/xlsx/ccd-definition.xlsx
 
 ```
 ## Getting started
@@ -953,3 +977,7 @@ To link a local build of the CCD config generator into another service, use `pub
 ```
 
 To the project dependencies.
+
+## License
+
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.

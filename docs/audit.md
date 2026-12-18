@@ -92,3 +92,11 @@ where audit.id = :audit_id
 Audit entries are deleted with their `ccd.case_event` during case disposal. The disposal transaction sets
 `ccd.audit_disabled` while invoking the service disposal policy and deleting `ccd.case_data`. This lets foreign-key
 cascades remove audited service rows without creating audit entries that would immediately be deleted.
+
+## Case event data history
+
+Separately from `ccd.audit_log`, the runtime always keeps a history of event data, without any opt-in. The
+`audit_case_event_changes` trigger on `ccd.case_event` copies the full event data JSON, with the IDAM id of the
+user making the change, into `ccd.case_event_audit` whenever an event's `data` is updated. That table therefore holds
+copies of personal data. Its rows are deleted with their `ccd.case_event` during case disposal, through the same
+cascade as `ccd.audit_log`.

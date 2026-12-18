@@ -86,8 +86,9 @@ public final class Renderer {
       Rendered rendered = request.print().isPresent() && !request.assembled()
           ? printedJoin(request, request.print().get(), job)
           : assembled(request, job);
-      log.info("Rendered {}: {} pages, {} document(s) missing", request.fileName(),
-          rendered.pages(), rendered.failures().size());
+      // The file name stays at debug: services choose it, and it can name the parties.
+      log.info("Rendered a PDF: {} pages, {} document(s) missing", rendered.pages(), rendered.failures().size());
+      log.debug("Rendered {}", request.fileName());
       PdfResult result = new PdfResult(rendered.file(), request.fileName(), rendered.pages(),
           rendered.failures(), () -> JobDirectory.deleteRecursively(job));
       handedOver = true;
