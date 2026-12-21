@@ -39,15 +39,11 @@ public class CcdCaseEventPublisher {
     this.transactionTemplate.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
   }
 
-  /**
-   * Publishes pending messages, then removes published ones past the retention period. Returns false if the broker
-   * looks unavailable: a batch of sends failed in a row, or sends failed and none succeeded.
-   */
-  public boolean publishPendingCaseEvents() {
+  public void publishPendingCaseEvents() {
     String destination = properties.getDestination();
     if (destination == null || destination.isBlank()) {
       log.warn("No CCD Service Bus destination configured; skipping publish run");
-      return true;
+      return;
     }
 
     int totalPublished = 0;
@@ -88,7 +84,6 @@ public class CcdCaseEventPublisher {
     } else {
       log.debug("No CCD case event messages published in this run");
     }
-    return !run.brokerUnavailable() && (totalPublished > 0 || run.failedCases.isEmpty());
   }
 
   private BatchResult publishBatch(PublishRun run) {

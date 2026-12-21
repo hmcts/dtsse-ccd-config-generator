@@ -308,7 +308,7 @@ The startup check is skipped for `generateCCDConfig`, cftlib tasks and Gradle `T
 The SDK's `ccd-servicebus-support` module provides:
 
 - a `JmsTemplate` configured for Azure Service Bus
-- a publisher governed by the `ccd.servicebus.*` properties. It runs on its own thread and sends case events as soon as they are committed, woken by PostgreSQL `LISTEN`/`NOTIFY` in the same way as the ES indexer. It also publishes every 10 seconds (`ccd.servicebus.poll-interval`), so a missed notification only delays a message until the next poll. Services do not need to configure a schedule. Set `ccd.servicebus.listen-enabled: false` to rely on the poll alone, for example behind a connection pooler in transaction mode, which does not support `LISTEN`
+- a publisher governed by the `ccd.servicebus.*` properties. It runs on its own thread and sends case events as soon as they are committed, woken by PostgreSQL `LISTEN`/`NOTIFY` in the same way as the ES indexer. It also publishes every 10 seconds (`ccd.servicebus.poll-interval`), so a missed notification only delays a message until the next poll. Services do not need to configure a schedule
 - a startup validator that simply opens a producer on the configured destination and closes it immediately.
 
 Add it without a version; the SDK plugin's BOM supplies it:

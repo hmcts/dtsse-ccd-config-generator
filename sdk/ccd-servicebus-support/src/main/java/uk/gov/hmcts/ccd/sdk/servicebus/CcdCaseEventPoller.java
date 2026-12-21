@@ -50,7 +50,7 @@ public class CcdCaseEventPoller implements SmartLifecycle {
   @Override
   public void start() {
     if (!terminated.get() && running.compareAndSet(false, true)) {
-      worker.submit(this::pollAndListen);
+      worker.submit(this::listenAndPoll);
     }
   }
 
@@ -70,20 +70,21 @@ public class CcdCaseEventPoller implements SmartLifecycle {
     return running.get();
   }
 
-  private void pollAndListen() {
+  private void listenAndPoll() {
     long pollMs = properties.getPollInterval().toMillis();
     try {
       while (!terminated.get()) {
-        try (Connection connection = properties.isListenEnabled() ? listen() : null) {
-          PGConnection notifications = connection == null ? null : connection.unwrap(PGConnection.class);
+        try (Connection connection = dataSource.getConnection()) {
+          connection.setAutoCommit(true);
+          try (Statement statement = connection.createStatement()) {
+            statement.execute("LISTEN " + CHANNEL);
+          }
           try {
+            PGConnection notifications = connection.unwrap(PGConnection.class);
+            log.info("CCD Service Bus publisher listening for PostgreSQL notifications on {}", CHANNEL);
             while (!terminated.get()) {
-              if (!publish() || notifications == null) {
-                // Polling only, or the broker looks unavailable. Notifications are held meanwhile.
-                Thread.sleep(pollMs);
-              } else {
-                awaitNotification(notifications, pollMs);
-              }
+              publish();
+              awaitNotification(notifications, pollMs);
             }
           } finally {
             unlistenQuietly(connection);
@@ -92,7 +93,7 @@ public class CcdCaseEventPoller implements SmartLifecycle {
           if (terminated.get()) {
             log.debug("CCD Service Bus poller stopped after shutdown signal", ex);
           } else {
-            log.warn("CCD Service Bus poller failed; restarting", ex);
+            log.warn("CCD Service Bus poller failed; reconnecting", ex);
             sleepBeforeReconnect();
           }
         }
@@ -113,32 +114,17 @@ public class CcdCaseEventPoller implements SmartLifecycle {
     }
   }
 
-  private Connection listen() throws SQLException {
-    Connection connection = dataSource.getConnection();
-    try (Statement statement = connection.createStatement()) {
-      connection.setAutoCommit(true);
-      statement.execute("LISTEN " + CHANNEL);
-    } catch (SQLException ex) {
-      connection.close();
-      throw ex;
-    }
-    log.info("CCD Service Bus publisher listening for PostgreSQL notifications on {}", CHANNEL);
-    return connection;
-  }
-
-  /** Returns false if the broker looks unavailable. */
-  private boolean publish() {
+  private void publish() {
     try {
-      return publisher.publishPendingCaseEvents();
+      publisher.publishPendingCaseEvents();
     } catch (RuntimeException ex) {
       log.error("CCD Service Bus publish failed", ex);
-      return false;
     }
   }
 
   private void unlistenQuietly(Connection connection) {
     try {
-      if (connection != null && !connection.isClosed()) {
+      if (!connection.isClosed()) {
         try (Statement statement = connection.createStatement()) {
           statement.execute("UNLISTEN " + CHANNEL);
         }

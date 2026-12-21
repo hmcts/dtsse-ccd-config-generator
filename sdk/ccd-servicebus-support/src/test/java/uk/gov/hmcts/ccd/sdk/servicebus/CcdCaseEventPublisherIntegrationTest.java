@@ -19,7 +19,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -78,7 +77,7 @@ class CcdCaseEventPublisherIntegrationTest {
     seedCases(CASE_A, CASE_B);
     var broker = new RecordingJmsTemplate(any -> false);
     // Longer than the waits below, so only a notification can publish in time.
-    var poller = poller(broker, Duration.ofMinutes(1), true);
+    var poller = poller(broker, Duration.ofMinutes(1));
     poller.start();
     try {
       awaitListening();
@@ -97,62 +96,9 @@ class CcdCaseEventPublisherIntegrationTest {
     }
   }
 
-  @Test
-  void defersPublishingForAPollIntervalAfterTheBrokerFails() throws Exception {
-    seedCases(CASE_A, CASE_B);
-    var firstSend = new AtomicBoolean(true);
-    var broker = new RecordingJmsTemplate(id -> firstSend.getAndSet(false));
-    var poller = poller(broker, Duration.ofSeconds(3), true);
-    poller.start();
-    try {
-      awaitListening();
-      long failed = enqueue(CASE_A);
-      awaitUntil(() -> !broker.sentIds().isEmpty());
-      assertThat(broker.sentIds()).containsExactly(failed);
-
-      // Every send in that run failed, so this commit waits for the poll interval rather than publishing at once.
-      long next = enqueue(CASE_B);
-      Thread.sleep(1_000);
-      assertThat(broker.sentIds()).containsExactly(failed);
-
-      awaitUntil(() -> publishedIds().size() == 2);
-      assertThat(publishedIds()).containsExactlyInAnyOrder(failed, next);
-    } finally {
-      poller.stop();
-    }
-  }
-
-  @Test
-  void treatsTheBrokerAsAvailableWhenOnlySomeCasesFail() {
-    seedCases(CASE_A, CASE_B);
-    long poisoned = enqueue(CASE_A);
-    enqueue(CASE_B);
-
-    // A message that always fails must not stop other cases being published on commit.
-    assertThat(publisher(new RecordingJmsTemplate(id -> id == poisoned), 3).publishPendingCaseEvents())
-        .isTrue();
-    assertThat(publisher(new RecordingJmsTemplate(id -> true), 3).publishPendingCaseEvents()).isFalse();
-  }
-
-  @Test
-  void publishesOnThePollWhenNotListening() throws Exception {
-    seedCases(CASE_A);
-    var broker = new RecordingJmsTemplate(any -> false);
-    var poller = poller(broker, Duration.ofMillis(200), false);
-    poller.start();
-    try {
-      long id = enqueue(CASE_A);
-      awaitUntil(() -> publishedIds().contains(id));
-      assertThat(broker.sentIds()).containsExactly(id);
-    } finally {
-      poller.stop();
-    }
-  }
-
-  private CcdCaseEventPoller poller(JmsTemplate broker, Duration pollInterval, boolean listen) {
+  private CcdCaseEventPoller poller(JmsTemplate broker, Duration pollInterval) {
     var properties = properties(3);
     properties.setPollInterval(pollInterval);
-    properties.setListenEnabled(listen);
     return new CcdCaseEventPoller(dataSource, publisher(broker, 3), properties);
   }
 
