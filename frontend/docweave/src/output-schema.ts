@@ -5,7 +5,7 @@ import {
 } from "prosemirror-schema-basic";
 import { bulletList, listItem, orderedList } from "prosemirror-schema-list";
 
-import { LIST_ITEM_CONTENT, validHeadingLevel } from "./schema.js";
+import { validHeadingLevel } from "./schema.js";
 
 /**
  * What a final document may contain: the editor schema without its editing
@@ -24,7 +24,7 @@ export const outputSchema = new Schema({
     hard_break: { ...basicNodes.hard_break, leafText: () => "\n" },
     ordered_list: { ...orderedList, content: "list_item+", group: "block" },
     bullet_list: { ...bulletList, content: "list_item+", group: "block" },
-    list_item: { ...listItem, content: LIST_ITEM_CONTENT },
+    list_item: { ...listItem, content: "paragraph+ ((ordered_list | bullet_list) paragraph?)?" },
   },
   marks: {
     em: basicMarks.em,
@@ -39,8 +39,8 @@ type NodeJSON = Record<string, unknown> & {
 };
 
 /**
- * Converts editor-schema JSON: facts become text with their formatting, and
- * IDs are left behind. A fact with no value becomes nothing, since a text node
+ * Converts editor-schema JSON: facts become text with their formatting,
+ * closing paragraphs become ordinary ones, and IDs are left behind. A fact with no value becomes nothing, since a text node
  * may not be empty.
  */
 function toOutputJSON(node: NodeJSON): NodeJSON | undefined {
@@ -50,6 +50,7 @@ function toOutputJSON(node: NodeJSON): NodeJSON | undefined {
   }
   const { id: _id, ...attrs } = node.attrs ?? {};
   const output: NodeJSON = { ...node, attrs };
+  if (node.type === "closing_paragraph") output.type = "paragraph";
   if (Array.isArray(node.content)) {
     output.content = node.content
       .map((child) => toOutputJSON(child as NodeJSON))
