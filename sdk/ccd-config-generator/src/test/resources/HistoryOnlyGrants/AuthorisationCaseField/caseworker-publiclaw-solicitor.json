@@ -1,0 +1,30 @@
+[
+  {
+    "CRUD" : "R",
+    "CaseFieldID" : "aField",
+    "CaseTypeID" : "HistoryOnlyGrants",
+    "LiveFrom" : "01/01/2017",
+    "UserRole" : "caseworker-publiclaw-solicitor"
+  },
+  {
+    "CRUD" : "CRU",
+    "CaseFieldID" : "caseHistory",
+    "CaseTypeID" : "HistoryOnlyGrants",
+    "LiveFrom" : "01/01/2017",
+    "UserRole" : "caseworker-publiclaw-solicitor"
+  },
+  {
+    "CRUD" : "R",
+    "CaseFieldID" : "createLabel",
+    "CaseTypeID" : "HistoryOnlyGrants",
+    "LiveFrom" : "01/01/2017",
+    "UserRole" : "caseworker-publiclaw-solicitor"
+  },
+  {
+    "CRUD" : "R",
+    "CaseFieldID" : "notes",
+    "CaseTypeID" : "HistoryOnlyGrants",
+    "LiveFrom" : "01/01/2017",
+    "UserRole" : "caseworker-publiclaw-solicitor"
+  }
+]
