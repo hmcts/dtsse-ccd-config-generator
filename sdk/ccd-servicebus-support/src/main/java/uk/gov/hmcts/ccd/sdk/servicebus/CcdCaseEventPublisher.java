@@ -49,7 +49,7 @@ public class CcdCaseEventPublisher {
     int totalPublished = 0;
     PublishRun run = new PublishRun(properties.getBatchSize());
 
-    while (!run.brokerUnavailable()) {
+    while (!run.brokerUnavailable() && !Thread.currentThread().isInterrupted()) {
       BatchResult result = transactionTemplate.execute(status -> publishBatch(run));
       if (result == null) {
         break;
@@ -82,7 +82,7 @@ public class CcdCaseEventPublisher {
     if (totalPublished > 0) {
       log.info("Published {} CCD case event message(s) to {}", totalPublished, destination);
     } else {
-      log.info("No CCD case event messages published in this run");
+      log.debug("No CCD case event messages published in this run");
     }
   }
 
