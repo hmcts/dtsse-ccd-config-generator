@@ -61,7 +61,7 @@
     "prosemirror-schema-list": "1.6.1",
     "prosemirror-state": "1.4.4",
     "prosemirror-transform": "1.13.0",
-    "prosemirror-view": "1.44.4"
+    "prosemirror-view": "1.45.0"
   },
   "peerDependencies": {
     "express": ">=5"
