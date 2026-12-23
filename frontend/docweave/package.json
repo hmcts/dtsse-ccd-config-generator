@@ -91,7 +91,7 @@
     "stylelint-order": "9.0.0",
     "supertest": "7.3.2",
     "tsx": "4.23.16",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vite": "8.4.4"
   },
   "allowScripts": {
