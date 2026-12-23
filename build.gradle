@@ -9,7 +9,7 @@ project(':adoption') {
         ccdSdk {
             jackson2ClasspathGuard {
                 allowedComponents = [
-                    'com.github.hmcts:core-case-data-store-client:6.1.0'
+                    'com.github.hmcts:core-case-data-store-client:6.2.0'
                 ]
             }
         }
