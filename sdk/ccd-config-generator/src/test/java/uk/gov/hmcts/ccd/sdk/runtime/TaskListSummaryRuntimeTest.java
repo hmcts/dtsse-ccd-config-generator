@@ -228,11 +228,11 @@ public class TaskListSummaryRuntimeTest {
     assertThat(data.get(SUMMARY).asText()).isEmpty();
     assertThat(data.get(NOT_READY).asText())
         .contains("before you can start “Check and submit”")
-        .contains("<a class=\"govuk-link\" href=\"../../../909#Next%20steps\">Return to the task list</a>");
+        .contains("<a class=\"govuk-link\" href=\"cases/case-details/TLJ/TL_CASE/909#Next%20steps\">Return to the task list</a>");
   }
 
   @Test
-  public void theLinkBackToTheTaskListLoadsTheCaseAgainFromEitherFormOfTheEventPageAddress() throws Exception {
+  public void theLinkBackToTheTaskListLoadsTheCaseAgainFromManageCaseBaseAddress() throws Exception {
     JsonNode data = midEvent("contactPage", Map.of("yourEmail", "ada@example.com"));
     Matcher link = Pattern.compile("href=\"([^\"]+)\"").matcher(data.get(NOT_READY).asText());
     assertThat(link.find()).isTrue();
@@ -241,10 +241,9 @@ public class TaskListSummaryRuntimeTest {
     // Manage Case routes a link that starts with / inside the app, where it shows the case as it was when the
     // event started
     assertThat(href).doesNotStartWith("/");
-    URI longForm = URI.create("https://mc/cases/case-details/TLJ/TL_CASE/909/trigger/makeClaim/makeClaimcheckNotReady");
-    URI shortForm = URI.create("https://mc/cases/case-details/909/trigger/makeClaim/makeClaimcheckNotReady?tid=1");
-    assertThat(longForm.resolve(href)).hasToString("https://mc/cases/case-details/TLJ/TL_CASE/909#Next%20steps");
-    assertThat(shortForm.resolve(href)).hasToString("https://mc/cases/case-details/909#Next%20steps");
+    // Manage Case pages carry <base href="/">, so the link resolves from the site root
+    assertThat(URI.create("https://mc/").resolve(href))
+        .hasToString("https://mc/cases/case-details/TLJ/TL_CASE/909#Next%20steps");
   }
 
   @Test
