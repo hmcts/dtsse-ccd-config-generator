@@ -82,15 +82,19 @@ public class TaskListRuntime {
   }
 
   /**
-   * The case's page in Manage Case, open at the tab the task list is drawn on.
+   * The case's page in Manage Case, open at the tab the task list is drawn on, relative to the page of the event
+   * the link is on ({@code /cases/case-details/[jurisdiction/case type/]case/trigger/event/page}).
+   *
+   * <p>Manage Case follows a link that starts with {@code /} inside the app, and shows the case as it loaded it when
+   * the event started, so the task list would show the statuses from before the event's pages were saved. It loads
+   * a relative link as a new page, which reads the case again.
    */
   private static String taskListPath(ResolvedCCDConfig<?, ?, ?> config, Event<?, ?, ?> event, long caseReference) {
     String tabId = event.getTaskList().getTabId();
     String tabLabel = Optional.ofNullable(config.getTabs()).orElse(List.of()).stream()
         .filter(tab -> tabId.equals(tab.getTabID()) && tab.getLabelText() != null)
         .map(Tab::getLabelText).findFirst().orElse(event.getTaskList().getTabLabel());
-    return "/cases/case-details/" + config.getJurId() + "/" + config.getCaseType() + "/" + caseReference + "#"
-        + URLEncoder.encode(tabLabel, StandardCharsets.UTF_8).replace("+", "%20");
+    return "../../../" + caseReference + "#" + URLEncoder.encode(tabLabel, StandardCharsets.UTF_8).replace("+", "%20");
   }
 
   /**
