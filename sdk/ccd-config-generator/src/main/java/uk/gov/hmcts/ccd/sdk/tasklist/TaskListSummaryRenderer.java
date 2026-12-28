@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -178,6 +179,9 @@ public final class TaskListSummaryRenderer {
       return List.of();
     }
     String label = labelHtml(field.label(), context.answers());
+    if (label == null) {
+      label = labelHtml(slot == null ? "" : slot.declaredLabel(), context.answers());
+    }
     return List.of(new Row(label == null ? multiline(fallbackLabel) : label, valueHtml));
   }
 
@@ -272,7 +276,7 @@ public final class TaskListSummaryRenderer {
     }
     Slot itemSlot = new Slot(elementType, slot.money(), "", slot.member());
     List<String> parts = new ArrayList<>();
-    for (JsonNode item : items) {
+    for (JsonNode item : inListOrder(items, elementType, wrapped)) {
       JsonNode element = wrapped ? item.get("value") : item;
       if (AnswerValues.isEmpty(element)) {
         continue;
@@ -293,6 +297,27 @@ public final class TaskListSummaryRenderer {
     StringBuilder blocks = new StringBuilder();
     parts.forEach(part -> blocks.append(part.startsWith("<dl") ? part : "<p class=\"govuk-body\">" + part + "</p>\n"));
     return blocks.toString();
+  }
+
+  /**
+   * The choices of a multi-select list in the order the list offers them, which is the order of the enum's constants,
+   * as the answer can come from a set. Anything else keeps its order.
+   */
+  private List<JsonNode> inListOrder(JsonNode items, JavaType elementType, boolean wrapped) {
+    List<JsonNode> ordered = new ArrayList<>();
+    items.forEach(ordered::add);
+    Class<?> raw = elementType.getRawClass();
+    if (wrapped || !raw.isEnum() || !ordered.stream().allMatch(JsonNode::isTextual)) {
+      return ordered;
+    }
+    Map<JsonNode, Integer> ordinals = new HashMap<>();
+    try {
+      ordered.forEach(item -> ordinals.put(item, ((Enum<?>) mapper.convertValue(item, raw)).ordinal()));
+    } catch (IllegalArgumentException e) {
+      return ordered;
+    }
+    ordered.sort(Comparator.comparing(ordinals::get));
+    return ordered;
   }
 
   private static boolean isKnownObject(JsonNode value) {
@@ -366,12 +391,31 @@ public final class TaskListSummaryRenderer {
     return multiline(text);
   }
 
+  /**
+   * The constant's label as the definition's fixed list holds it: from {@link HasLabel}, otherwise the constant's
+   * {@code @CCD} label, otherwise its {@code @CCD} hint.
+   */
   private static String enumLabel(Object constant) {
     if (constant instanceof HasLabel hasLabel && hasLabel.getLabel() != null) {
       return hasLabel.getLabel();
     }
+    CCD annotation = constantAnnotation((Enum<?>) constant);
+    if (annotation != null && !annotation.label().isBlank()) {
+      return annotation.label();
+    }
+    if (annotation != null && !annotation.hint().isBlank()) {
+      return annotation.hint();
+    }
     String name = ((Enum<?>) constant).name().replace('_', ' ').toLowerCase(Locale.UK);
     return Character.toUpperCase(name.charAt(0)) + name.substring(1);
+  }
+
+  private static CCD constantAnnotation(Enum<?> constant) {
+    try {
+      return constant.getDeclaringClass().getField(constant.name()).getAnnotation(CCD.class);
+    } catch (NoSuchFieldException e) {
+      return null;
+    }
   }
 
   private static String listHtml(List<Row> rows, String classes) {

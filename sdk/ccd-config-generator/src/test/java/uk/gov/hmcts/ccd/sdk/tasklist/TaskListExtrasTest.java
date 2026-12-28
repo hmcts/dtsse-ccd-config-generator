@@ -53,7 +53,8 @@ public class TaskListExtrasTest {
         .build();
     var event = config.getEvents().get(TaskListFixtures.EVENT);
 
-    assertThat(event.getTaskList().getSections().get(1).getPageIds()).containsExactly("checkAnswers", "sotPage");
+    assertThat(event.getTaskList().getSections().get(1).getPageIds())
+        .containsExactly("checkAnswers", "checkAnswersNotReady", "sotPage");
     assertThat(event.getFields().getPageLabels()).containsEntry("checkAnswers", "Check your answers");
     assertThat(event.getFields().getPagesToMidEvent()).containsKey("checkAnswers");
     List<Field> page = fieldsOnPage(event, "checkAnswers").stream().map(Field.FieldBuilder::build).toList();
@@ -66,19 +67,38 @@ public class TaskListExtrasTest {
   }
 
   @Test
+  public void aPageAfterTheSummaryPageIsShownInItsPlaceWhileItsSectionIsNotAvailable() {
+    var config = declare(t -> t.summaryPage("checkAnswers", "Check your answers", "Check before you submit."))
+        .build();
+    var event = config.getEvents().get(TaskListFixtures.EVENT);
+
+    assertThat(event.getFields().getPageLabels())
+        .containsEntry("checkAnswersNotReady", "Complete the other sections first");
+    assertThat(event.getFields().getPageShowConditions())
+        .containsEntry("checkAnswersNotReady", "makeClaimSummaryNotReady=\"*\"");
+    assertThat(event.getFields().getPagesToMidEvent()).containsKey("checkAnswersNotReady");
+    List<Field> page = fieldsOnPage(event, "checkAnswersNotReady").stream().map(Field.FieldBuilder::build).toList();
+    assertThat(page).extracting(Field::getId)
+        .containsExactly("makeClaimSummaryNotReady", "makeClaimSummaryNotReadyText");
+    assertThat(page.get(0).getShowCondition()).isEqualTo(TaskListTab.NEVER_SHOW);
+    assertThat(page.get(0).isRetainHiddenValue()).isTrue();
+    assertThat(page.get(1).getLabel()).isEqualTo("${makeClaimSummaryNotReady}");
+  }
+
+  @Test
   public void thePagesAfterTheSummaryPageKeepTheirOrderAndTheEarlierOnesAreUntouched() {
     var config = declare(t -> t.summaryPage("aboutYou", "checkAnswers", "Check your answers", "Check.")).build();
     var event = config.getEvents().get(TaskListFixtures.EVENT);
 
     assertThat(event.getTaskList().getSections().getFirst().getPageIds())
-        .containsExactly("checkAnswers", "aboutPage", "contactPage");
+        .containsExactly("checkAnswers", "checkAnswersNotReady", "aboutPage", "contactPage");
     java.util.Map<String, Integer> order = new java.util.LinkedHashMap<>();
     for (Object builder : event.getFields().getFields()) {
       Field field = ((Field.FieldBuilder) builder).build();
       order.put(field.getPage(), field.getPageDisplayOrder());
     }
-    assertThat(order).containsEntry("checkAnswers", 1).containsEntry("aboutPage", 2)
-        .containsEntry("contactPage", 3).containsEntry("sotPage", 4);
+    assertThat(order).containsEntry("checkAnswers", 1).containsEntry("checkAnswersNotReady", 2)
+        .containsEntry("aboutPage", 3).containsEntry("contactPage", 4).containsEntry("sotPage", 5);
   }
 
   @Test

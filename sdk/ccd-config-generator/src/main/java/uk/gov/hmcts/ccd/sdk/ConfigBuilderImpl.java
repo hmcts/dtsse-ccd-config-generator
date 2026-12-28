@@ -243,6 +243,7 @@ public class ConfigBuilderImpl<T, S, R extends HasRole> implements Decentralised
       if (taskList.getSummaryPage() != null) {
         labels.add(GeneratedPages.summaryIntroLabel(event.getId()));
         labels.add(GeneratedPages.summaryAnswersLabel(event.getId()));
+        labels.add(GeneratedPages.summaryNotReadyLabel(event.getId()));
       }
       if (taskList.getStartAgain() != null) {
         labels.add(GeneratedPages.startAgainWarningLabel(event.getId()));

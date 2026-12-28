@@ -391,6 +391,27 @@ public class TaskListSummaryRendererTest {
   }
 
   @Test
+  public void aQuestionWithNoLabelOnThePageTakesTheLabelItsFieldDeclaresBeforeThePageLabel() {
+    section("one", "Section", "page");
+    field("page", "serviceAddress", "");
+    pageLabels.put("page", "Contact preferences");
+    answers.putObject("serviceAddress").put("AddressLine1", "10 Downing Street").put("PostTown", "London");
+
+    assertThat(render()).contains(row("Enter address details", "10 Downing Street, London"))
+        .doesNotContain("Contact preferences");
+  }
+
+  @Test
+  public void writesTheChoicesOfAListAsThePageLabelsThemAndInThePageOrder() {
+    section("one", "Section", "page");
+    field("page", "grounds", "What are your grounds for possession?");
+    answers.putArray("grounds").add("PERSISTENT_GROUND11").add("SERIOUS_GROUND8");
+
+    assertThat(render()).contains(row("What are your grounds for possession?",
+        "Serious rent arrears (ground 8)<br>Persistent delay in paying rent (ground 11)"));
+  }
+
+  @Test
   public void letsTheServiceFormatAFieldAndEscapesWhatItReturns() {
     section("one", "Section", "page");
     field("page", "text", "Text");

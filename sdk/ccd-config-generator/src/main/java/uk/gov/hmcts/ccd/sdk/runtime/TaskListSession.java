@@ -15,13 +15,17 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.util.HtmlUtils;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.api.callback.MidEvent;
 import uk.gov.hmcts.ccd.sdk.tasklist.AnswerValues;
 import uk.gov.hmcts.ccd.sdk.tasklist.EventPages;
+import uk.gov.hmcts.ccd.sdk.tasklist.GeneratedPages;
 import uk.gov.hmcts.ccd.sdk.tasklist.SectionStatus;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskList;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListDraftChanges;
@@ -58,6 +62,8 @@ public final class TaskListSession {
 
   private static final String EMPTY_SUMMARY = "<div></div>";
 
+  private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([^}]+)}");
+
   private final long caseReference;
   private final String eventId;
   private final TaskList<Object> taskList;
@@ -72,13 +78,15 @@ public final class TaskListSession {
   private final Map<String, String> metadata;
   private final TaskListSummaryRenderer summaryRenderer;
   private final Set<String> generatedKeys;
+  private final String taskListPath;
   private JsonNode draftAtRead;
   private Optional<String> loadedDraft;
 
   TaskListSession(long caseReference, String eventId, TaskList<?> taskList, TaskListHooks<?> hooks,
                   TaskListDraftStore store, Class<?> caseClass, ObjectMapper mapper, ObjectMapper snapshotMapper,
                   ObjectMapper nullsMapper,
-                  JsonNode defaults, Map<String, String> metadata, TaskListSummaryRenderer summaryRenderer) {
+                  JsonNode defaults, Map<String, String> metadata, TaskListSummaryRenderer summaryRenderer,
+                  String taskListPath) {
     this.caseReference = caseReference;
     this.eventId = eventId;
     this.taskList = (TaskList<Object>) taskList;
@@ -93,6 +101,7 @@ public final class TaskListSession {
     this.metadata = metadata;
     this.summaryRenderer = summaryRenderer;
     this.generatedKeys = TaskListTab.fieldTypes(this.taskList).keySet();
+    this.taskListPath = taskListPath;
   }
 
   public String eventId() {
@@ -202,12 +211,25 @@ public final class TaskListSession {
   }
 
   /**
-   * Runs the page's handler between merging and saving, as every page of a task list event does.
+   * Runs the page's handler between merging and saving, as every page of a task list event does. A page with a
+   * mandatory question that is shown but not answered is refused first, without running the handler: Manage Case
+   * reads the condition of a question for its own check against the page's fields alone, so it lets through one whose
+   * condition reads an answer from another page.
    */
   public AboutToStartOrSubmitResponse midEvent(String pageId, CaseDetails details, CaseDetails detailsBefore,
                                                MidEvent handler) {
     details.setData(mergeSavedAnswers(details.getData(), pageId));
+    if (isNotReadyPage(pageId) && !summarySectionReached(details.getData())) {
+      return AboutToStartOrSubmitResponse.builder().data(details.getData())
+          .errors(List.of(taskList.getIncompleteMessage())).build();
+    }
     JsonNode answersBeforeCallback = snapshot(details.getData());
+
+    List<String> unanswered = unansweredErrors(pageId, answersBeforeCallback);
+    if (!unanswered.isEmpty()) {
+      saveAnswers(pageId, false, details.getData(), answersBeforeCallback);
+      return AboutToStartOrSubmitResponse.builder().data(details.getData()).errors(unanswered).build();
+    }
 
     AboutToStartOrSubmitResponse response = handler == null ? null
         : handler.handle(details, detailsBefore);
@@ -225,6 +247,60 @@ public final class TaskListSession {
       result.setData(withSummary(result.getData()));
     }
     return result;
+  }
+
+  /**
+   * An error for each mandatory question of the page that is shown, as the statuses work it out from the merged
+   * answers with the routing the service derives, but has no answer.
+   */
+  private List<String> unansweredErrors(String pageId, JsonNode answers) {
+    JsonNode data = withMetadata(snapshot(withDerivedRouting(answers)));
+    return pages.unansweredMandatory(pageId, answers, data).stream()
+        .map(field -> requiredMessage(field, data, pages.pageLabel(pageId).orElse("")))
+        .distinct()
+        .toList();
+  }
+
+  /**
+   * "Select an answer for", "Upload a file for" or "Enter an answer for" the question as the page asks it, as plain
+   * text, or for the page's title when the question has no label of its own.
+   */
+  private static String requiredMessage(EventPages.AnswerField field, JsonNode data, String pageLabel) {
+    String question = plainText(field.label(), data);
+    if (question.isEmpty()) {
+      question = plainText(pageLabel, data);
+    }
+    if (question.isEmpty()) {
+      return "Answer every question on this page that is not marked as optional";
+    }
+    String verb = switch (field.type()) {
+      case CHOICE -> "Select an answer for";
+      case UPLOAD -> "Upload a file for";
+      case ENTRY -> "Enter an answer for";
+    };
+    return verb + " “" + question + "”";
+  }
+
+  /**
+   * The label without its markup, with its {@code ${field}} placeholders replaced by the answers, or empty when a
+   * placeholder has no answer.
+   */
+  private static String plainText(String label, JsonNode data) {
+    if (label == null) {
+      return "";
+    }
+    Matcher matcher = PLACEHOLDER.matcher(label);
+    StringBuilder text = new StringBuilder();
+    while (matcher.find()) {
+      JsonNode value = data.get(matcher.group(1));
+      if (AnswerValues.isEmpty(value) || !value.isValueNode()) {
+        return "";
+      }
+      matcher.appendReplacement(text, Matcher.quoteReplacement(value.asText()));
+    }
+    matcher.appendTail(text);
+    return text.toString().replaceAll("<[^>]*>", " ").replaceAll("(?m)^\\s*#+\\s*", "")
+        .replaceAll("\\s+", " ").strip();
   }
 
   /**
@@ -252,8 +328,9 @@ public final class TaskListSession {
    * <p>Only keys of the event's pages are written: the keys the page owns, and the other answers that differ from
    * the draft as it was read, so a value merged in from the draft and left alone cannot overwrite what a colleague
    * saved since. A key the page does not own is never written as an empty list, an empty object or the type's
-   * default, and a key the user cannot answer only when a callback changed it. Case fields outside the event never
-   * enter the draft.
+   * default, and a key the user cannot answer only when a callback changed it or it is on the page. One on the page,
+   * such as a flag the event's start set that the page's show conditions read, is kept so that a later page, whose
+   * payload Manage Case sends without it, still has it. Case fields outside the event never enter the draft.
    */
   void saveAnswers(String pageId, boolean pageAccepted, Object caseData, JsonNode before) {
     JsonNode after = snapshot(caseData);
@@ -267,7 +344,7 @@ public final class TaskListSession {
       if (pageId != null) {
         unsaved.add(pageId);
       }
-      patch(after, before, ownedKeys, Set.of(), clearedByUser, Set.of(), unsaved);
+      patch(pageId, after, before, ownedKeys, Set.of(), clearedByUser, Set.of(), unsaved);
       return;
     }
 
@@ -298,11 +375,14 @@ public final class TaskListSession {
       savedPages.add(pageId);
     }
     savedPages.removeAll(unsaved);
-    patch(after, before, ownedKeys, replaced, removed, savedPages, unsaved);
+    patch(pageId, after, before, ownedKeys, replaced, removed, savedPages, unsaved);
   }
 
-  private void patch(JsonNode after, JsonNode before, Set<String> ownedKeys, Set<String> alwaysWritten,
-                     Set<String> removed, Set<String> savedPages, Set<String> unsavedPages) {
+  private void patch(String pageId, JsonNode after, JsonNode before, Set<String> ownedKeys,
+                     Set<String> alwaysWritten, Set<String> removed, Set<String> savedPages,
+                     Set<String> unsavedPages) {
+    Set<String> pageKeys = new HashSet<>(pages.fieldKeys(pageId));
+    pageKeys.removeAll(hooks.ignoredDraftKeys(after));
     Map<String, JsonNode> values = new HashMap<>();
     after.properties().forEach(entry -> {
       String key = entry.getKey();
@@ -313,7 +393,7 @@ public final class TaskListSession {
       boolean written = alwaysWritten.contains(key)
           || (ownedKeys.contains(key) || !isUnansweredDefault(key, value))
           && (draftAtRead == null || !value.equals(draftAtRead.get(key)))
-          && (pages.isAnswerKey(key) || before == null || !value.equals(before.get(key)));
+          && (pages.isAnswerKey(key) || pageKeys.contains(key) || before == null || !value.equals(before.get(key)));
       if (written) {
         values.put(key, value);
       }
@@ -541,6 +621,9 @@ public final class TaskListSession {
    * cannot be built, which is logged without the cause, as it can quote answers, and leaves the user unstopped: the
    * field then holds the summary page's unavailable text when the service declared one, and is empty otherwise, which
    * hides the page and replaces the summary CCD retained from an earlier page.
+   *
+   * <p>While the summary page's section is not available yet the summary is empty, and the page shown in its place
+   * instead says so and links back to the task list. Otherwise that page's field is empty, which hides it.
    */
   public Object withSummary(Object caseData) {
     if (caseData == null || !hasSummary()) {
@@ -548,6 +631,9 @@ public final class TaskListSession {
     }
     String html;
     try {
+      if (!summarySectionReached(caseData)) {
+        return withSummaryFields(caseData, "", notReadyHtml());
+      }
       html = summary(caseData).orElse(null);
     } catch (RuntimeException e) {
       log.warn("The summary of the answers of case {} event {} could not be built, so {}: {} at {}", caseReference,
@@ -555,13 +641,39 @@ public final class TaskListSession {
           e.getClass().getName(), stackTop(e));
       html = Objects.requireNonNullElse(taskList.getSummaryUnavailable(), "");
     }
-    return html == null ? caseData : withSummaryField(caseData, html);
+    return html == null ? caseData : withSummaryFields(caseData, html, "");
   }
 
-  private Object withSummaryField(Object caseData, String html) {
+  private boolean isNotReadyPage(String pageId) {
+    return hasSummary() && GeneratedPages.summaryNotReadyPage(taskList.getSummaryPage()).equals(pageId);
+  }
+
+  /**
+   * Whether the summary page's section is available, as the task list would show it for {@code caseData} with the
+   * saved draft merged in. A section that does not apply is not held back.
+   */
+  private boolean summarySectionReached(Object caseData) {
+    String sectionId = taskList.getSummaryPage().sectionId();
+    return sectionStatuses(mergedAnswers(caseData)).stream()
+        .noneMatch(status -> status.section().getId().equals(sectionId)
+            && status.status() == TaskStatus.NOT_AVAILABLE_YET);
+  }
+
+  private String notReadyHtml() {
+    String title = taskList.getSections().stream()
+        .filter(section -> section.getId().equals(taskList.getSummaryPage().sectionId()))
+        .map(TaskListSection::getTitle).findFirst().orElse("");
+    return "<p class=\"govuk-body\">You need to complete every other section of the task list before you can start “"
+        + HtmlUtils.htmlEscape(title, "UTF-8") + "”.</p>"
+        + "<p class=\"govuk-body\"><a class=\"govuk-link\" href=\"" + HtmlUtils.htmlEscape(taskListPath, "UTF-8")
+        + "\">Return to the task list</a></p>";
+  }
+
+  private Object withSummaryFields(Object caseData, String html, String notReadyHtml) {
     try {
       if (mapper.valueToTree(caseData) instanceof ObjectNode object) {
         object.put(summaryField(), html);
+        object.put(TaskListTab.summaryNotReadyField(taskList), notReadyHtml);
         return object;
       }
     } catch (RuntimeException e) {
@@ -588,13 +700,19 @@ public final class TaskListSession {
     if (!hasSummary()) {
       return Optional.empty();
     }
-    ObjectNode base = (ObjectNode) snapshot(caseData);
-    JsonNode answers = loadDraft().map(this::readTree)
-        .map(draft -> (JsonNode) mergeDraft(draft, base, null, true)).orElse(base);
-    Object evaluated = withDerivedRouting(answers);
+    Object evaluated = withDerivedRouting(mergedAnswers(caseData));
     JsonNode data = withMetadata(snapshot(evaluated));
     String html = summaryRenderer.render(taskList, evaluated, data, hiddenPagesOf(data), hooks::formatSummaryValue);
     return Optional.of(html.isEmpty() ? EMPTY_SUMMARY : html);
+  }
+
+  /**
+   * The case data with the saved draft merged over it as a submission merges it.
+   */
+  private JsonNode mergedAnswers(Object caseData) {
+    ObjectNode base = (ObjectNode) snapshot(caseData);
+    return loadDraft().map(this::readTree)
+        .map(draft -> (JsonNode) mergeDraft(draft, base, null, true)).orElse(base);
   }
 
   private Set<String> savedPageIds(JsonNode draft) {

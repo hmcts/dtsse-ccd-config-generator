@@ -27,6 +27,9 @@ public final class GeneratedPages {
   /** The length CCD allows an event name. */
   public static final int MAX_EVENT_NAME_LENGTH = 30;
 
+  /** The title of the page shown in place of the summary page while its section is not available yet. */
+  public static final String NOT_READY_TITLE = "Complete the other sections first";
+
   /** The ID of the page of the start again event. */
   public static final String START_AGAIN_PAGE = "startAgain";
 
@@ -44,6 +47,17 @@ public final class GeneratedPages {
     return TaskListTab.camelCase(eventId) + "SummaryAnswers";
   }
 
+  public static String summaryNotReadyLabel(String eventId) {
+    return TaskListTab.camelCase(eventId) + "SummaryNotReadyText";
+  }
+
+  /**
+   * The page shown in place of the summary page while its section is not available yet.
+   */
+  public static String summaryNotReadyPage(TaskListBuilder.SummaryPage summary) {
+    return summary.pageId() + "NotReady";
+  }
+
   public static String startAgainWarningLabel(String eventId) {
     return TaskListTab.camelCase(eventId) + "StartAgainWarning";
   }
@@ -53,6 +67,11 @@ public final class GeneratedPages {
    * page holds the hidden field the runtime fills with the rendered answers, a label for the intro and a label that
    * shows the field. Does nothing when the event declares no summary page or its section is not declared, which the
    * task list factory then refuses.
+   *
+   * <p>The page after it is shown in its place while its section is not available yet. Manage Case cannot be sent
+   * elsewhere by a callback, so a user who continues from the last section they can answer reaches this page, which
+   * links back to the task list, rather than the summary of a section they cannot start. The runtime fills one field
+   * or the other, and each page is shown only while its field has a value.
    */
   @SuppressWarnings({"rawtypes", "unchecked"})
   public static void addSummaryPage(String eventId, TaskListBuilder config, FieldCollection fields,
@@ -69,12 +88,17 @@ public final class GeneratedPages {
     }
     String problem = "Event '%s' task list: ".formatted(eventId);
     String pageId = summary.pageId();
-    boolean taken = ((List<Field.FieldBuilder>) fields.getFields()).stream()
-        .anyMatch(builder -> pageId.equals(builder.build().getPage()))
-        || fields.getSections().stream().anyMatch(declared -> declared.containsPage(pageId));
-    if (taken) {
-      throw new IllegalStateException(problem + "the summary page '" + pageId + "' is also a page the event"
-          + " declares; choose another page ID");
+    String notReadyPageId = summaryNotReadyPage(summary);
+    for (String generated : List.of(pageId, notReadyPageId)) {
+      boolean taken = ((List<Field.FieldBuilder>) fields.getFields()).stream()
+          .anyMatch(builder -> generated.equals(builder.build().getPage()))
+          || fields.getSections().stream().anyMatch(declared -> declared.containsPage(generated));
+      if (taken) {
+        throw new IllegalStateException(problem + "the summary page '" + pageId + "' "
+            + (generated.equals(pageId) ? "is also a page the event declares"
+                : "generates the page '" + generated + "', which is also a page the event declares")
+            + "; choose another page ID");
+      }
     }
 
     List<Field.FieldBuilder> existing = fields.getFields();
@@ -91,7 +115,7 @@ public final class GeneratedPages {
     for (Field.FieldBuilder builder : existing) {
       int current = builder.build().getPageDisplayOrder();
       if (current >= order) {
-        builder.pageDisplayOrder(current + 1);
+        builder.pageDisplayOrder(current + 2);
       }
     }
 
@@ -110,12 +134,29 @@ public final class GeneratedPages {
           .showSummary(false);
       position++;
     }
+    String notReadyField = camel + "SummaryNotReady";
+    List<Field.FieldBuilder> notReady = new ArrayList<>();
+    notReady.add(Field.FieldBuilder.builder(null, parent, notReadyField)
+        .context(DisplayContext.ReadOnly)
+        .showCondition(TaskListTab.NEVER_SHOW)
+        .retainHiddenValue(true));
+    notReady.add(label(parent, summaryNotReadyLabel(eventId), "${" + notReadyField + "}"));
+    position = 1;
+    for (Field.FieldBuilder builder : notReady) {
+      builder.page(notReadyPageId).pageDisplayOrder(order + 1).pageFieldDisplayOrder(position)
+          .fieldDisplayOrder(position).showSummary(false);
+      position++;
+    }
+    added.addAll(notReady);
     existing.addAll(insertAt, added);
-    fields.getExplicitFields().addAll(added.subList(1, 3));
+    fields.getExplicitFields().addAll(List.of(added.get(1), added.get(2), notReady.get(1)));
+    section.prependPage(notReadyPageId);
     section.prependPage(pageId);
     fields.getPageLabels().put(pageId, summary.label());
+    fields.getPageLabels().put(notReadyPageId, NOT_READY_TITLE);
     // Only while the summary has been filled, so the page is not shown, empty, when the runtime does not fill it.
     fields.getPageShowConditions().put(pageId, camel + "Summary=\"*\"");
+    fields.getPageShowConditions().put(notReadyPageId, notReadyField + "=\"*\"");
   }
 
   /**

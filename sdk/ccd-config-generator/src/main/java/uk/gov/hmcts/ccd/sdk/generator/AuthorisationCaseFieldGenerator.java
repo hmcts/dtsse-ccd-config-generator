@@ -198,16 +198,18 @@ class AuthorisationCaseFieldGenerator<T, S, R extends HasRole> implements Config
       if (event.getTaskList() == null || event.getTaskList().getSummaryPage() == null) {
         continue;
       }
-      String field = TaskListTab.summaryField(event.getTaskList());
-      for (R role : event.getGrants().keySet()) {
-        if (event.getHistoryOnlyRoles().contains(role.getRole())) {
-          fieldRolePermissions.remove(field, role.getRole());
-          continue;
+      for (String field : List.of(TaskListTab.summaryField(event.getTaskList()),
+          TaskListTab.summaryNotReadyField(event.getTaskList()))) {
+        for (R role : event.getGrants().keySet()) {
+          if (event.getHistoryOnlyRoles().contains(role.getRole())) {
+            fieldRolePermissions.remove(field, role.getRole());
+            continue;
+          }
+          Set<Permission> granted = new HashSet<>(Optional.ofNullable(fieldRolePermissions.get(field,
+              role.getRole())).orElse(Set.of()));
+          granted.add(Permission.R);
+          fieldRolePermissions.put(field, role.getRole(), granted);
         }
-        Set<Permission> granted = new HashSet<>(Optional.ofNullable(fieldRolePermissions.get(field, role.getRole()))
-            .orElse(Set.of()));
-        granted.add(Permission.R);
-        fieldRolePermissions.put(field, role.getRole(), granted);
       }
     }
   }

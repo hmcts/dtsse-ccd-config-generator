@@ -119,8 +119,12 @@ public final class TaskList<T> {
     return eventPages.get();
   }
 
+  /**
+   * The summary page, or the page shown in its place.
+   */
   private boolean isSummaryPage(String pageId) {
-    return summaryPage != null && summaryPage.pageId().equals(pageId);
+    return summaryPage != null && (summaryPage.pageId().equals(pageId)
+        || GeneratedPages.summaryNotReadyPage(summaryPage).equals(pageId));
   }
 
   public boolean isSubmitSection(TaskListSection<T> section) {
@@ -154,7 +158,8 @@ public final class TaskList<T> {
 
   /**
    * As {@link #statuses(Object, Set, Function)}, where a section with no declared completing pages is completed by
-   * its last page that is not in {@code hiddenPages}. A section whose pages are all hidden does not apply.
+   * its last page that is not in {@code hiddenPages}. A section whose pages are all hidden, apart from the summary
+   * page and the page shown in its place, does not apply.
    */
   public List<SectionStatus<T>> statuses(T data, Set<String> savedPageIds, Set<String> hiddenPages,
                                          Function<TaskListSection<T>, QuestionProgress> progress) {

@@ -154,6 +154,7 @@ public final class TaskListTab {
     }
     if (taskList.getSummaryPage() != null) {
       types.put(summaryField(taskList), "TextArea");
+      types.put(summaryNotReadyField(taskList), "TextArea");
     }
     if (taskList.getStartAgain() != null) {
       types.put(startAgainConfirmField(taskList), "YesOrNo");
@@ -249,6 +250,14 @@ public final class TaskListTab {
    */
   public static String summaryField(TaskList<?> taskList) {
     return camelCase(taskList.getEventId()) + "Summary";
+  }
+
+  /**
+   * The hidden field the page shown instead of the summary page reads, which holds what to do instead while the
+   * summary page's section is not available yet, and is empty otherwise.
+   */
+  public static String summaryNotReadyField(TaskList<?> taskList) {
+    return camelCase(taskList.getEventId()) + "SummaryNotReady";
   }
 
   /**

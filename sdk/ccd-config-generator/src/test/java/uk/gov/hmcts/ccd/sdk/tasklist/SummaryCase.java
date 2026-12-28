@@ -2,6 +2,7 @@ package uk.gov.hmcts.ccd.sdk.tasklist;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
@@ -33,9 +34,21 @@ public class SummaryCase {
   private List<ListValue<Details>> detailsList;
   private Details details;
   private Details secondDetails;
+  @CCD(label = "Enter address details")
+  private AddressUK serviceAddress;
+  private Set<Ground> grounds;
 
   public enum Frequency {
     FORTNIGHTLY
+  }
+
+  public enum Ground {
+    @CCD(label = "Serious rent arrears (ground 8)")
+    SERIOUS_GROUND8,
+    @CCD(label = "Rent arrears (ground 10)")
+    RENT_GROUND10,
+    @CCD(hint = "Persistent delay in paying rent (ground 11)")
+    PERSISTENT_GROUND11
   }
 
   public enum Reason implements HasLabel {

@@ -7,6 +7,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 
 /** A small case with a nested complex, as task list tests need. */
 @Data
@@ -35,6 +36,9 @@ public class TaskListCase {
 
   @CCD(label = "Rent due")
   private String rentDue;
+
+  @CCD(label = "Is the rent paid?")
+  private YesOrNo rentPaid;
 
   @CCD(label = "Statement of truth")
   private String statementOfTruth;

@@ -5,6 +5,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -20,6 +22,7 @@ import org.springframework.util.ClassUtils;
 import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
 import uk.gov.hmcts.ccd.sdk.ResolvedConfigRegistry;
 import uk.gov.hmcts.ccd.sdk.api.Event;
+import uk.gov.hmcts.ccd.sdk.api.Tab;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListDraftStore;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListHooks;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListSummaryRenderer;
@@ -75,7 +78,19 @@ public class TaskListRuntime {
     CaseTypeJson json = caseTypeJson.computeIfAbsent(config.getCaseType(), type -> caseTypeJson(config));
     return Optional.of(new TaskListSession(caseReference, event.getId(), event.getTaskList(), eventHooks, store,
         config.getCaseClass(), mapper, json.snapshotMapper(), json.nullsMapper(), json.defaults(),
-        metadata(config, caseReference, state), summaryRenderer));
+        metadata(config, caseReference, state), summaryRenderer, taskListPath(config, event, caseReference)));
+  }
+
+  /**
+   * The case's page in Manage Case, open at the tab the task list is drawn on.
+   */
+  private static String taskListPath(ResolvedCCDConfig<?, ?, ?> config, Event<?, ?, ?> event, long caseReference) {
+    String tabId = event.getTaskList().getTabId();
+    String tabLabel = Optional.ofNullable(config.getTabs()).orElse(List.of()).stream()
+        .filter(tab -> tabId.equals(tab.getTabID()) && tab.getLabelText() != null)
+        .map(Tab::getLabelText).findFirst().orElse(event.getTaskList().getTabLabel());
+    return "/cases/case-details/" + config.getJurId() + "/" + config.getCaseType() + "/" + caseReference + "#"
+        + URLEncoder.encode(tabLabel, StandardCharsets.UTF_8).replace("+", "%20");
   }
 
   /**

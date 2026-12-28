@@ -22,6 +22,7 @@ import uk.gov.hmcts.ccd.sdk.tasklist.TaskListCase;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListDraftStore;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListFixtures;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListHooks;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskListTab;
 import uk.gov.hmcts.reform.ccd.client.model.CallbackRequest;
 import uk.gov.hmcts.reform.fpl.enums.State;
 
@@ -31,6 +32,7 @@ public class TaskListSummaryRuntimeTest {
 
   private static final long CASE = 909L;
   private static final String SUMMARY = "makeClaimSummary";
+  private static final String NOT_READY = "makeClaimSummaryNotReady";
   private static final ObjectMapper MAPPER = new ObjectMapper().registerModule(new JavaTimeModule());
 
   private final InMemoryDraftStore store = new InMemoryDraftStore();
@@ -74,6 +76,8 @@ public class TaskListSummaryRuntimeTest {
         }).fields()
         .section("aboutYou", "About you", s -> s.completedBy("contactPage"))
         .page("aboutPage").mandatory(TaskListCase::getCountry)
+        .readonly(TaskListCase::getDerivedFlag, TaskListTab.NEVER_SHOW, true)
+        .optional(TaskListCase::getClaimsRent, "derivedFlag=\"Yes\"")
         .page("contactPage").optional(TaskListCase::getYourEmail)
         .page("notesPage").showCondition("country=\"Wales\"").optional(TaskListCase::getNotes)
         .section("checkAndSubmit", "Check and submit", s -> { })
@@ -127,6 +131,15 @@ public class TaskListSummaryRuntimeTest {
   }
 
   @Test
+  public void theSummaryReachedByContinueListsAQuestionShownByAValueTheStartGaveAnEarlierPage() throws Exception {
+    midEvent("aboutPage", Map.of("country", "England", "derivedFlag", "Yes", "claimsRent", "No"));
+
+    String summary = midEvent("contactPage", Map.of("yourEmail", "ada@example.com")).get(SUMMARY).asText();
+
+    assertThat(summary).contains(">Claims rent</dt>").contains(">ada@example.com</dd>");
+  }
+
+  @Test
   public void otherPagesDoNotReturnTheSummary() throws Exception {
     assertThat(midEvent("aboutPage", Map.of("country", "England")).has(SUMMARY)).isFalse();
     assertThat(midEvent("sotPage", Map.of("statementOfTruth", "I believe")).has(SUMMARY)).isFalse();
@@ -169,6 +182,7 @@ public class TaskListSummaryRuntimeTest {
   @Test
   public void theSummaryIsSetWhenTheEventStartsFromTheSavedAnswers() throws Exception {
     midEvent("aboutPage", Map.of("country", "England"));
+    midEvent("contactPage", Map.of("yourEmail", "ada@example.com"));
 
     AboutToStartOrSubmitResponse response = executor.aboutToStart(request(Map.of("tags", List.of())), "token", null);
 
@@ -205,10 +219,43 @@ public class TaskListSummaryRuntimeTest {
   }
 
   @Test
-  public void theSummaryIsAMarkerWhenNothingIsAnswered() throws Exception {
+  public void continuingWhileTheSummarySectionIsNotAvailableShowsThePageThatLinksBackToTheTaskList() throws Exception {
+    JsonNode data = midEvent("contactPage", Map.of("yourEmail", "ada@example.com"));
+
+    assertThat(data.get(SUMMARY).asText()).isEmpty();
+    assertThat(data.get(NOT_READY).asText())
+        .contains("before you can start “Check and submit”")
+        .contains("<a class=\"govuk-link\" href=\"/cases/case-details/TLJ/TL_CASE/909#Next%20steps\">"
+            + "Return to the task list</a>");
+  }
+
+  @Test
+  public void thePageInPlaceOfTheSummaryCannotBeContinuedFrom() throws Exception {
+    midEvent("contactPage", Map.of("yourEmail", "ada@example.com"));
+
+    AboutToStartOrSubmitResponse response =
+        executor.midEvent(request(Map.of("tags", List.of())), "checkAnswersNotReady");
+
+    assertThat(response.getErrors()).containsExactly("Complete every section of the task list before submitting");
+  }
+
+  @Test
+  public void oncePreviousSectionsAreDoneTheSummaryIsShownAndThePageInItsPlaceIsNot() throws Exception {
+    midEvent("aboutPage", Map.of("country", "England"));
+
+    JsonNode data = midEvent("contactPage", Map.of("yourEmail", "ada@example.com"));
+
+    assertThat(data.get(SUMMARY).asText()).contains("England");
+    assertThat(data.get(NOT_READY).asText()).isEmpty();
+  }
+
+  @Test
+  public void theSummaryIsEmptyAtStartWhenNothingIsAnswered() throws Exception {
     AboutToStartOrSubmitResponse response = executor.aboutToStart(request(Map.of("tags", List.of())), "token", null);
 
-    assertThat(MAPPER.valueToTree(response.getData()).get(SUMMARY).asText()).isNotBlank().doesNotContain("<dl");
+    JsonNode data = MAPPER.valueToTree(response.getData());
+    assertThat(data.get(SUMMARY).asText()).isEmpty();
+    assertThat(data.get(NOT_READY).asText()).contains("Return to the task list");
   }
 
   @Test

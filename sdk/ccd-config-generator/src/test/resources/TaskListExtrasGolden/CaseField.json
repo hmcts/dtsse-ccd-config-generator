@@ -95,6 +95,23 @@
   },
   {
     "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "TextArea",
+    "ID": "makeClaimSummaryNotReady",
+    "Label": " ",
+    "LiveFrom": "01/01/2017",
+    "Searchable": "N",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
+    "FieldType": "Label",
+    "ID": "makeClaimSummaryNotReadyText",
+    "Label": "${makeClaimSummaryNotReady}",
+    "LiveFrom": "01/01/2017",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "TaskListExtrasGolden",
     "FieldType": "YesOrNo",
     "ID": "makeClaimTaskListShown",
     "Label": " ",

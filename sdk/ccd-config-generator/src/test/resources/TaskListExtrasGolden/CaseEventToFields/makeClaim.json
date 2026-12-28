@@ -53,6 +53,34 @@
     "PageLabel": "Check your answers"
   },
   {
+    "CallBackURLMidEvent": "/callbacks/mid-event?page=checkAnswersNotReady&eventId=makeClaim",
+    "CaseEventID": "makeClaim",
+    "CaseFieldID": "makeClaimSummaryNotReady",
+    "CaseTypeID": "TaskListExtrasGolden",
+    "DisplayContext": "READONLY",
+    "FieldShowCondition": "[STATE]=\"NEVER_SHOW\"",
+    "LiveFrom": "01/01/2017",
+    "PageColumnNumber": 1,
+    "PageDisplayOrder": 3,
+    "PageFieldDisplayOrder": 1,
+    "PageID": "checkAnswersNotReady",
+    "PageShowCondition": "makeClaimSummaryNotReady=\"*\"",
+    "PageLabel": "Complete the other sections first",
+    "RetainHiddenValue": "Y"
+  },
+  {
+    "CaseEventID": "makeClaim",
+    "CaseFieldID": "makeClaimSummaryNotReadyText",
+    "CaseTypeID": "TaskListExtrasGolden",
+    "DisplayContext": "READONLY",
+    "LiveFrom": "01/01/2017",
+    "PageColumnNumber": 1,
+    "PageDisplayOrder": 3,
+    "PageFieldDisplayOrder": 2,
+    "PageID": "checkAnswersNotReady",
+    "PageLabel": "Complete the other sections first"
+  },
+  {
     "CallBackURLMidEvent": "/callbacks/mid-event?page=sotPage&eventId=makeClaim",
     "CaseEventID": "makeClaim",
     "CaseFieldID": "statementOfTruth",
@@ -60,7 +88,7 @@
     "DisplayContext": "MANDATORY",
     "LiveFrom": "01/01/2017",
     "PageColumnNumber": 1,
-    "PageDisplayOrder": 3,
+    "PageDisplayOrder": 4,
     "PageFieldDisplayOrder": 1,
     "PageID": "sotPage",
     "ShowSummaryChangeOption": "Y"

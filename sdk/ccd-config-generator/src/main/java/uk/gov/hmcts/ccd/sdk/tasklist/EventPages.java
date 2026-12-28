@@ -14,6 +14,7 @@ import java.util.stream.StreamSupport;
 import uk.gov.hmcts.ccd.sdk.api.DisplayContext;
 import uk.gov.hmcts.ccd.sdk.api.Field;
 import uk.gov.hmcts.ccd.sdk.api.FieldCollection;
+import uk.gov.hmcts.ccd.sdk.type.Document;
 
 /**
  * What an event's pages ask for and when they are shown, read from the SDK's field collection. Only a page's
@@ -40,6 +41,8 @@ public final class EventPages {
   private final Set<String> fieldKeys;
   private final Map<String, String> pageLabels;
   private final Set<String> otherPageConditionKeys;
+  private final Map<String, Set<String>> pageKeys;
+  private final Map<String, List<AnswerField>> pageQuestions;
 
   /**
    * A question the user answers on a page.
@@ -52,9 +55,15 @@ public final class EventPages {
    * @param mandatory whether the user must answer the question when it is shown
    * @param memberShowCondition for a member of a complex, the condition its complex type declares, which is read
    *     against the complex that holds the member and applies only when the event sets no {@code showCondition}
+   * @param type how the user gives the answer
    */
   public record AnswerField(String id, String label, String showCondition, List<AnswerField> members,
-                            boolean mandatory, String memberShowCondition) {
+                            boolean mandatory, String memberShowCondition, AnswerType type) {
+
+    public AnswerField(String id, String label, String showCondition, List<AnswerField> members,
+                       boolean mandatory, String memberShowCondition) {
+      this(id, label, showCondition, members, mandatory, memberShowCondition, AnswerType.ENTRY);
+    }
 
     public AnswerField(String id, String label, String showCondition, List<AnswerField> members) {
       this(id, label, showCondition, members, false);
@@ -83,6 +92,26 @@ public final class EventPages {
   }
 
   /**
+   * How the user gives an answer: by choosing from options, by uploading a file, or by entering it.
+   */
+  public enum AnswerType {
+    CHOICE, UPLOAD, ENTRY;
+
+    @SuppressWarnings("rawtypes")
+    static AnswerType of(Class type) {
+      if (type == null) {
+        return ENTRY;
+      }
+      String name = type.getSimpleName();
+      if (type.isEnum() || type == Boolean.class || type == boolean.class || Set.class.isAssignableFrom(type)
+          || name.startsWith("Dynamic") && name.endsWith("List")) {
+        return CHOICE;
+      }
+      return type == Document.class ? UPLOAD : ENTRY;
+    }
+  }
+
+  /**
    * The pages of an event.
    *
    * @param answerKeys every key the user can answer on any page, including one shown on several pages
@@ -100,14 +129,18 @@ public final class EventPages {
   public EventPages(Map<String, Set<String>> ownedKeys, Map<String, String> showConditions,
                     Map<String, List<AnswerField>> members, Map<String, List<AnswerField>> pageFields,
                     Set<String> answerKeys, Set<String> fieldKeys, Map<String, String> pageLabels) {
-    this(ownedKeys, showConditions, members, pageFields, answerKeys, fieldKeys, pageLabels, Set.of());
+    this(ownedKeys, showConditions, members, pageFields, answerKeys, fieldKeys, pageLabels, Set.of(), Map.of(),
+        pageFields);
   }
 
   private EventPages(Map<String, Set<String>> ownedKeys, Map<String, String> showConditions,
                      Map<String, List<AnswerField>> members, Map<String, List<AnswerField>> pageFields,
                      Set<String> answerKeys, Set<String> fieldKeys, Map<String, String> pageLabels,
-                     Set<String> otherPageConditionKeys) {
+                     Set<String> otherPageConditionKeys, Map<String, Set<String>> pageKeys,
+                     Map<String, List<AnswerField>> pageQuestions) {
     this.otherPageConditionKeys = otherPageConditionKeys;
+    this.pageKeys = pageKeys;
+    this.pageQuestions = pageQuestions;
     this.pageLabels = pageLabels;
     this.ownedKeys = ownedKeys;
     this.showConditions = showConditions;
@@ -129,6 +162,7 @@ public final class EventPages {
     Set<String> editableKeys = new HashSet<>();
     Map<String, String> conditions = new HashMap<>();
     Map<String, List<AnswerField>> answerFields = new HashMap<>();
+    Map<String, List<AnswerField>> questionsOnPage = new HashMap<>();
     Map<String, List<AnswerField>> membersByRoot = membersByRoot(fieldCollection);
     if (fieldCollection != null) {
       if (fieldCollection.getFields() != null) {
@@ -140,6 +174,8 @@ public final class EventPages {
               editableKeys.add(field.getId());
               answerFields.computeIfAbsent(field.getPage(), page -> new ArrayList<>())
                   .add(answerField(field, membersByRoot, null));
+              questionsOnPage.computeIfAbsent(field.getPage(), page -> new ArrayList<>())
+                  .add(answerField(field, membersByRoot(fieldCollection, field.getPage()), null));
             }
           }
         }
@@ -155,7 +191,14 @@ public final class EventPages {
     return new EventPages(owned, conditions, membersByRoot, answerFields, editableKeys, pagesByKey.keySet(),
         fieldCollection == null || fieldCollection.getPageLabels() == null ? Map.of()
             : Map.copyOf(fieldCollection.getPageLabels()),
-        conditionKeysFromOtherPages(fieldCollection, pagesByKey));
+        conditionKeysFromOtherPages(fieldCollection, pagesByKey), keysByPage(pagesByKey), questionsOnPage);
+  }
+
+  private static Map<String, Set<String>> keysByPage(Map<String, Set<String>> pagesByKey) {
+    Map<String, Set<String>> byPage = new HashMap<>();
+    pagesByKey.forEach((key, keyPages) -> keyPages.forEach(
+        page -> byPage.computeIfAbsent(page, id -> new HashSet<>()).add(key)));
+    return byPage;
   }
 
   /**
@@ -226,7 +269,7 @@ public final class EventPages {
                                          String memberShowCondition) {
     return new AnswerField(field.getId(), labelOf(field), field.getShowCondition(),
         membersByRoot.getOrDefault(field.getId(), List.of()),
-        field.getContext() == DisplayContext.Mandatory, memberShowCondition);
+        field.getContext() == DisplayContext.Mandatory, memberShowCondition, AnswerType.of(field.getClazz()));
   }
 
   @SuppressWarnings("rawtypes")
@@ -251,6 +294,48 @@ public final class EventPages {
       }
     }
     return byRoot;
+  }
+
+  /**
+   * As {@link #membersByRoot(FieldCollection)}, from the complex scopes opened on the page alone, so a member another
+   * page asks is not taken for one of this page's questions.
+   */
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  private static Map<String, List<AnswerField>> membersByRoot(FieldCollection fieldCollection, String page) {
+    Map<String, List<AnswerField>> byRoot = new HashMap<>();
+    if (fieldCollection != null && fieldCollection.getComplexFields() != null) {
+      for (FieldCollection.FieldCollectionBuilder complex : fieldCollection.getComplexFields()) {
+        FieldCollection built = complex.build();
+        if (page.equals(pageOf(built))) {
+          byRoot.merge(built.getRootFieldname(), membersOf(built), EventPages::mergeMembers);
+        }
+      }
+    }
+    return byRoot;
+  }
+
+  /**
+   * The page a complex scope is opened on, which each of its fields is on, or null when it has none.
+   */
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  private static String pageOf(FieldCollection complex) {
+    if (complex.getFields() != null) {
+      for (Field.FieldBuilder builder : complex.getFields()) {
+        String page = builder.build().getPage();
+        if (page != null) {
+          return page;
+        }
+      }
+    }
+    if (complex.getComplexFields() != null) {
+      for (FieldCollection.FieldCollectionBuilder nested : complex.getComplexFields()) {
+        String page = pageOf(nested.build());
+        if (page != null) {
+          return page;
+        }
+      }
+    }
+    return null;
   }
 
   @SuppressWarnings({"rawtypes", "unchecked"})
@@ -293,7 +378,7 @@ public final class EventPages {
         AnswerField present = merged.get(index);
         merged.set(index, new AnswerField(present.id(), present.label(), present.showCondition(),
             mergeMembers(present.members(), candidate.members()), present.mandatory(),
-            present.memberShowCondition()));
+            present.memberShowCondition(), present.type()));
       }
     }
     return merged;
@@ -430,7 +515,22 @@ public final class EventPages {
     return tally.valued > 0 || visited;
   }
 
+  /**
+   * The mandatory questions of the page that are shown but have no value in {@code answers}, in the order the page
+   * asks them, with the show conditions read against {@code data} as {@link #isAnswered} reads them. Of a complex
+   * asked on several pages, only the members this page asks are its questions.
+   */
+  public List<AnswerField> unansweredMandatory(String pageId, JsonNode answers, JsonNode data) {
+    Set<String> owned = ownedKeys(pageId);
+    Tally tally = new Tally();
+    pageQuestions.getOrDefault(pageId, List.of()).stream()
+        .filter(field -> owned.contains(field.id()))
+        .forEach(field -> tally.add(field, answers, data, data));
+    return tally.unanswered;
+  }
+
   private static final class Tally {
+    private final List<AnswerField> unanswered = new ArrayList<>();
     private int mandatory;
     private int missing;
     private int valued;
@@ -454,6 +554,7 @@ public final class EventPages {
         mandatory++;
         if (!filled) {
           missing++;
+          unanswered.add(field);
         }
       }
       if (filled) {
@@ -510,6 +611,13 @@ public final class EventPages {
    */
   public Optional<String> pageLabel(String pageId) {
     return Optional.ofNullable(pageLabels.get(pageId));
+  }
+
+  /**
+   * Every key on the page, whether the user can answer it there or it is only displayed or held hidden.
+   */
+  public Set<String> fieldKeys(String pageId) {
+    return pageId == null ? Set.of() : pageKeys.getOrDefault(pageId, Set.of());
   }
 
   /**
