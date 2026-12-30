@@ -85,7 +85,7 @@
     "nunjucks": "3.2.4",
     "oxlint": "^1.98.0",
     "postcss-scss": "4.0.9",
-    "sass-embedded": "2.1.0",
+    "sass-embedded": "2.3.0",
     "stylelint": "18.2.0",
     "stylelint-config-gds": "github:Nooshu/stylelint-config-gds#576dd54aa40fb0ba47123851dae5cad296de32d1",
     "stylelint-order": "9.0.0",
