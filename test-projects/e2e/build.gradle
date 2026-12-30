@@ -15,7 +15,7 @@ version = '0.0.1'
 dependencyManagement {
   imports {
     mavenBom 'org.springframework.cloud:spring-cloud-dependencies:2026.0.1'
-    mavenBom 'com.azure.spring:spring-cloud-azure-dependencies:7.5.0'
+    mavenBom 'com.azure.spring:spring-cloud-azure-dependencies:7.6.0'
   }
 }
 
